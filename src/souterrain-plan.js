@@ -151,11 +151,21 @@ uniform highp sampler2D tCaves;`,
     cl_vE = vec4( a, 1.0 ); cl_vD = D / max( s, 1e-4 ); cl_vF = f * ( 1.0 - 0.5 * fe ); // (la fête : la salle baisse)
   } }`,
     // (la lampe du téléphone : un cône devant la caméra, au pixel)
-    pixel: `cl_l = cl_vF * ( 0.93 + 0.1 * cl_n.y ) + cl_vE.rgb * ( 0.22 + 0.78 * max( dot( cl_n, cl_vD ), 0.0 ) + 0.2 * ( 1.0 - length( cl_vD ) ) );
+    // (29/12/2026 : l'ombre portée, lue dans la carte d'ombre, dont la lumière tombe alors de la voûte, main.js placerLumiere ; sur ce
+    // qui regarde vers le haut seulement : elle rase les murs. uLampes + 8 : la carte est celle des Caves)
+    pixel: `float cl_om = 1.0;
+#ifdef CL_NIVEAU
+#if CL_NIVEAU > 1 && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    if ( receiveShadow && uLampes >= 8.0 && cl_n.y > 0.25 ) cl_om = mix( 1.0, mix( 0.34, 1.0, getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] ) ), smoothstep( 0.25, 0.7, cl_n.y ) );
+#endif
+#endif
+    cl_l = cl_vF * ( 0.93 + 0.1 * cl_n.y ) * ( 0.45 + 0.55 * cl_om ) + cl_vE.rgb * cl_om * ( 0.22 + 0.78 * max( dot( cl_n, cl_vD ), 0.0 ) + 0.2 * ( 1.0 - length( cl_vD ) ) );
     if ( mod( uLampes, 8.0 ) >= 4.0 ) { float q = dot( vViewPosition, vViewPosition ); cl_l += vec3( 1.0, 0.95, 0.86 ) * ( ( 3.1 * smoothstep( 0.80, 0.97, vViewPosition.z * inversesqrt( q ) ) + 0.10 ) / ( 1.0 + q * 0.028 ) * ( 0.4 + 0.6 * max( dot( geometryNormal, normalize( vViewPosition ) ), 0.0 ) ) ); }
-#ifdef CL_ROCHE
-    // (ce qui est mouillé, un silex : l'éclat de la lampe la plus forte, d'après la direction moyenne calculée au sommet)
+#ifdef CL_NIVEAU
+#if defined( CL_ROCHE ) || CL_NIVEAU > 1
+    // (ce qui est mouillé, un silex, un bois ciré, le verre, le fer (cl_mou) : l'éclat de la lampe la plus forte, d'après la direction moyenne calculée au sommet)
     if ( cl_mou > 0.02 ) { vec3 v = ( vec4( normalize( vViewPosition ), 0.0 ) * viewMatrix ).xyz, h = normalize( v + normalize( cl_vD + vec3( 0.0, 1e-3, 0.0 ) ) ); totalEmissiveRadiance += cl_vE.rgb * ( cl_mou * length( cl_vD ) * ( 0.4 * pow( max( dot( cl_n, h ), 0.0 ), 48.0 ) + 0.05 * pow( 1.0 - max( dot( cl_n, v ), 0.0 ), 3.0 ) ) ); }
+#endif
 #endif
     `,
   };

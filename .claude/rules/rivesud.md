@@ -32,3 +32,5 @@ Quai des Troglodytes : parapet (on l'enjambe), voie cyclable (v = 116,2), platan
 (27/12/2026) En x = 3, la remise a laissé la place au grand portail des Caves du domaine (souterrain.md) : la falaise y est ouverte (`perce: [-1, 7]`), le cadre et les vantaux sont à souterrain.js. Le pigeonnier voisin (x = 9), que la roche coupait, est retiré, et le jour de x = -3,4 mis en -6,6. Les façades murées x = -187 et 196 n'ont pas bougé ; en 196, le mur aux quatre pierres (galerie.md).
 
 (28/12/2026) Les arbres du bois du coteau arrêtent (`hautes`, 64 cm de côté), là-haut seulement au-dessus des Caves (`sur = 12`). Banc `lissage-peripherie`.
+
+(29/12/2026) La falaise refaite : `falaise(o)` monte la charpente et une grille fine de roche (tuffeau.js), avec ses feuillages (feuillages.js) ; elle rend `{ G, saillie, nu, R, F, LO }`. `platsDe` : les pans dégagés autour de chaque ouverture ; une ouverture neuve y passe, sinon la roche la mange. Les lanternes sont à côté des portes. Les couleurs de l'herbe sont celles de décembre (`HERBE`, la même que loire.js).

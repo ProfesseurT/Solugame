@@ -261,7 +261,7 @@ void main() {
 // noirs laiteux et peu de couleur ; la neige, propre et froide ; dedans, neutre, un peu chaud. Mêlés par etalonner().
 const ETALONS = {
   // (le jour, presque neutre : plus chaud ou plus saturé, les maisons blanches jaunissent, banc caves)
-  jour: [1.005, 1, 0.998, -0.004, 0, 0.01, 1, 0.995, 0.99, 1.05, 0.13],
+  jour: [1.003, 1, 1.008, -0.002, 0, 0.005, 1, 0.995, 0.99, 1.05, 0.13],
   dore: [1.035, 1, 0.955, -0.012, 0.002, 0.026, 1, 0.99, 0.97, 1.03, 0.17],
   nuit: [0.97, 0.99, 1.03, 0, 0.002, 0.008, 1, 1, 0.985, 1.02, 0.04],
   brume: [0.98, 0.99, 1, 0.016, 0.018, 0.024, 0.98, 0.98, 0.98, 0.9, 0.06],
@@ -294,7 +294,7 @@ export class Rendu {
     this.flou = { force: 0, dt: 1 / 60, groupe: null, boite: null, tenu: false }; // (tenu : on conduit, la boîte est à jour)
     this.avantVP = new THREE.Matrix4(); this.avantPos = new THREE.Vector3(1e9, 0, 0); this.calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.soleil = null; // (la lumière du soleil et sa carte d'ombre, posées par main.js : les rayons)
-    this.miroir = null; // (le miroir de la Loire : miroir.js, posé par main.js)
+    this.miroirs = []; this.pasMiroir = 0; // (ceux de la Loire et de la piste cirée des Caves : miroir.js, posés par main.js)
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); // (un seul triangle qui déborde de l'écran : pas de diagonale dessinée deux fois)
@@ -317,7 +317,7 @@ export class Rendu {
   }
   actif() { return !this.coupe && this.niveau > 0; }
   // (au niveau 0, un téléphone qui descend de palier : les images de travail rendues à la carte graphique)
-  regler(q) { this.niveau = this.coupe ? 0 : q.post || 0; this.miroir?.regler(this.niveau >= 4 ? 1 : this.niveau === 3 ? 2 : 0); if (!this.niveau) this.liberer(); }
+  regler(q) { this.niveau = this.coupe ? 0 : q.post || 0; this.pasMiroir = this.niveau >= 4 ? 1 : this.niveau === 3 ? 2 : 0; for (const m of this.miroirs) m.regler(this.pasMiroir); if (!this.niveau) this.liberer(); }
   // la netteté, d'après ce que la résolution adaptative a retiré : rien tant que l'image garde les trois quarts de la
   // finesse de l'écran (ou du double des pixels CSS : au rapport 1,5 d'un écran à double densité, elle faisait scintiller
   // les arêtes d'un quart de plus, banc crenelage : 0,59 -> 0,73), jusqu'à 0,4 quand elle est bien en dessous
@@ -373,7 +373,7 @@ export class Rendu {
     const l = this.taille.x, h = this.taille.y, occlusion = n >= 3 && V.occlusion > 0;
     this.images(l, h, n >= 3);
     // (le miroir d'abord : il met à jour les matrices de la scène et la carte d'ombre, l'image ne les refait pas)
-    const fait = this.miroir !== null && this.miroir.maj(r, this.brut, scene, camera, l, h);
+    let fait = false; for (const m of this.miroirs) if (m.maj(r, this.brut, scene, camera, l, h)) fait = true;
     scene.matrixWorldAutoUpdate = !fait;
     let image;
     const tp = this.temporel > 0 && n >= 3 && V.temporel > 0 && this.flottant; this.temporel = 0;

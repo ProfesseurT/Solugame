@@ -3,6 +3,7 @@ import './chunks.js'; // (avant modeles.js : les shaders d'origine, pour la maqu
 import * as relief from './relief.js';
 import * as THREE from 'three';
 import { construireMonde, BRUME, SOLEIL } from './monde.js';
+import { forger } from './tuffeau.js'; // la roche des falaises : ses textures, forgées par la carte graphique
 import { UNI, compacter, indexer, MAT, B, RENDU, BRUME_PLEINE } from './modeles.js';
 import { Collisions } from './collisions.js';
 import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert, casserVitres, jeterVitres, VITRES, modelesVoitures, affinerVoiture, electrique, COULEURS_E } from './engins.js';
@@ -71,6 +72,7 @@ import { VieLoire } from './loire.js'; // (la Loire : les bateaux qui dansent, l
 import { Quartier } from './quartier.js';
 import { Chariots } from './chariots.js';
 import { Souterrain } from './souterrain.js';
+import { Rive } from './rive.js'; // la rive sud : la Loire et la falaise qu'on entend, les lanternes la nuit
 import { Manege } from './manege.js';
 import { Tunnel } from './tunnel.js';
 import { modeleCar, porteDehors } from './autocar.js';
@@ -165,6 +167,7 @@ try {
   const aa = new URLSearchParams(location.search).get('aa');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: aa ? aa === '1' : tactile ? !appareilModeste() : true, stencil: false, powerPreference: 'high-performance' });
   RENDU.aa = renderer.getContext().getContextAttributes().antialias; // (les lettres découpées, modeles.js)
+  forger(renderer, tactile);
   // le post-traitement (rendu.js, 24/12/2026) : il reprend l'image du canevas, qui garde son anticrénelage ; ?post=0 le
   // coupe (essais)
   rendu = new Rendu(renderer, { aa: RENDU.aa, coupe: new URLSearchParams(location.search).get('post') === '0' || !window.WebGL2RenderingContext });
@@ -1681,9 +1684,10 @@ const tunnel = new Tunnel(monde.tunnel);
 // les Caves du domaine (souterrain.js) : le portail, les salles, la caméra ; on y entre à pied et en véhicule
 await charge.souffle();
 const GENANTS = [], GENANTS_C = () => { GENANTS.length = 0; for (const v of VEHICULES) if (v.m.groupe.parent && !(jeu.auVolant && v.p === tr)) GENANTS.push(v.m.groupe.position); return GENANTS; }; // (les véhicules posés là : les tracteurs des Caves s'arrêtent)
-const souterrain = jeu.souterrain = new Souterrain({ matBal: piste.mesh.material, jeu, monde, scene, col, camera, cam, hud, gestes, ctrl, son, regarder, isoler, emettre, remorque: att, bas: paliers.q.bas, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' && !jeu.finVue && !joueur.service, finir, garder: o => GARDES.add(o),
+const souterrain = jeu.souterrain = new Souterrain({ leger: tactile, ombres: () => !!paliers.q.ombres && renderer.shadowMap.enabled, matBal: piste.mesh.material, jeu, monde, scene, col, camera, cam, hud, gestes, ctrl, son, regarder, isoler, emettre, remorque: att, bas: paliers.q.bas, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' && !jeu.finVue && !joueur.service, finir, garder: o => GARDES.add(o),
   vehicules: () => [marque, mRem.groupe, mChariot.groupe, ...VEHICULES.map(v => v.m.groupe).filter(g => g.parent === scene && souterrain.dedans(g.position.x, g.position.z, g.position.y))], moteurChariot, genants: () => GENANTS_C(),
   cible: () => (NAV ? NAV.lieu : jeu.guide ? jeu.guide.lieu : enCours().cible) }); // (où l'on va : la télécommande du portail)
+const rive = jeu.rive = new Rive({ son, jeu, souterrain, brume: L.loire.sud?.brume });
 ETQ_ACTION.push(...souterrain.etiquettes);
 // le manège de la place (manege.js) : il tourne, s'illumine, on y monte (facultatif ; un tour est un geste : ni sauvegarde ni téléphone)
 await charge.souffle();
@@ -3479,10 +3483,18 @@ function miseAJour(dt) {
 // Le cadre d'ombre suit le joueur, décalé vers l'avant de la caméra (rien de perdu derrière elle),
 // et se cale sur la grille de texels dans le repère de la lumière (pas de scintillement en marchant).
 // La matrice d'ombre ne change que lorsque la carte est recalculée : carte et matrice restent d'accord.
+// Dans les Caves du domaine (29/12/2026), la carte d'ombre sert aux lampes : la lumière tombe de la voûte, un peu de biais, 2,5 m
+// au-dessus du sol (ce qui est plus haut, les tentures, les suspensions, le coteau, est derrière elle et ne porte pas) ; souterrain-plan.js la lit
+const DCAVE = new THREE.Vector3(0.09, 1, 0.06).normalize(), CX = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), DCAVE).normalize(), CY = new THREE.Vector3().crossVectors(DCAVE, CX);
 function placerLumiere(x, z, y = 0) {
   monde.ciel.position.copy(camera.position);
   const q = paliers.q;
   if (!q.ombres) return;
+  if (jeu.souterrain?.ombre) {
+    camera.getWorldDirection(DIR); const sc = monde.soleil.shadow.camera, p = (sc.right - sc.left) / q.ombreTaille, l = Math.hypot(DIR.x, DIR.z) || 1, av = q.boite * 0.3, px = camera.position.x + DIR.x / l * av, pz = camera.position.z + DIR.z / l * av, yc = 4.445;
+    const u = Math.round((px * CX.x + yc * CX.y + pz * CX.z) / p) * p, v = Math.round((px * CY.x + yc * CY.y + pz * CY.z) / p) * p, w = px * DCAVE.x + yc * DCAVE.y + pz * DCAVE.z;
+    CIBLE.copy(CX).multiplyScalar(u).addScaledVector(CY, v).addScaledVector(DCAVE, w); monde.soleil.target.position.copy(CIBLE); monde.soleil.position.copy(CIBLE).addScaledVector(DCAVE, 3.5); return;
+  }
   camera.getWorldDirection(DIR);
   const l = Math.hypot(DIR.x, DIR.z) || 1, av = q.boite * 0.26;
   const sc = monde.soleil.shadow.camera, px = (sc.right - sc.left) / q.ombreTaille, py = (sc.top - sc.bottom) / q.ombreTaille;
@@ -3578,6 +3590,7 @@ function majNoel() {
   if (scene.fog) { C.brume[0] = scene.fog.near; C.brume[1] = scene.fog.far; }
   monde.noel.maj(C);
   manege.eclairer(C, Math.min(1, Math.max(0, temps - tHiver)));
+  rive.maj(Math.min(1, Math.max(0, temps - tHiver)), jeu.auVolant ? tr.pos : joueur.pos);
   monde.hiver.maj(Math.min(1, Math.max(0, temps - tHiver)), C); tHiver = temps;
   son.neige(C.dedans ? 0 : TEMPS.neige);
 }
@@ -3730,7 +3743,9 @@ if (window.ResizeObserver) new ResizeObserver(retaille).observe($('jeu'));
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); sauver(); });
 renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 rendu.soleil = monde.soleil; // (ses rayons dans l'air : rendu.js)
-if (L.loire.eau && !tactile) rendu.miroir = new Miroir(L.loire.eau, LEVEE.eau); // (la Loire, un vrai miroir : miroir.js)
+if (L.loire.eau && !tactile) rendu.miroirs.push(new Miroir(L.loire.eau, LEVEE.eau)); // (la Loire, un vrai miroir : miroir.js)
+// (la piste cirée de la salle des fêtes, aux Caves : elle naît avec la salle, souterrain-decor.js)
+if (!tactile) souterrain.surPiste = m => { const q = new Miroir(m, m.userData.y, { U: m.userData.U, vu: c => souterrain.ici && m.parent.visible && Math.hypot(c.position.x - 50, c.position.z - 394.4) < 34 }); q.regler(rendu.pasMiroir); rendu.miroirs.push(q); };
 redimensionner();
 paliers.appliquer(paliers.q);
 // toujours compiler au démarrage (appliquer ne le fait que si le type d'ombre change : sinon l'image restait noire)

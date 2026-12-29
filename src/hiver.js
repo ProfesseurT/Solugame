@@ -2,10 +2,7 @@
    (meteo.js) pose déjà le givre et la neige dans les matières ; ici, ce qui en dépend dans le monde. Fiche :
    `.claude/rules/hiver.md`.
 
-   - Les cheminées qui fument : celles du bourg, du Vieux Bourg et des hameaux (pas celle de la maison du domaine : parvis.js),
-     le matin et le soir surtout ; les sept plus proches de la caméra seulement (trois au palier faible), à moins de 95 m.
-     Une réserve à elle de 96 bouffées, en instances, avec la matière des particules (le même programme, rien à compiler) :
-     un appel de dessin tant qu'il y en a, aucun sinon.
+   - Les cheminées qui fument : toutes celles de la carte (fumees.js, au GPU), le matin et le soir surtout (`feuxA`).
    - Les traces dans la neige posée : les pas du joueur et les roues du véhicule qu'il conduit, là où la neige tient (l'herbe,
      la terre des vignes, le gravier de la cour ; pas la chaussée, que le shader laisse dégagée, ni sous un toit). Des
      bandes posées au sol, en instances, dans une réserve tournante (comme `Traces`, particules.js), qui assombrissent et
@@ -21,10 +18,10 @@ import { sol } from './relief.js';
 import { hache } from './outils.js';
 import { natureSol } from './vehicules.js';
 import { ETAT } from './meteo.js';
+import { creerFumees, grouper } from './fumees.js'; // la fumée des cheminées, sur la carte graphique
 
 const NEIGE = '#cdd6e4', GLACE = '#dfe9f4';
-const fm = new THREE.Matrix4(), fq = new THREE.Quaternion(), fp = new THREE.Vector3(), fe = new THREE.Vector3(), fc = new THREE.Color(), feu = new THREE.Euler();
-const AXE = new THREE.Vector3(0.6, 1, 0.3).normalize();
+const fm = new THREE.Matrix4(), fq = new THREE.Quaternion(), fp = new THREE.Vector3(), fe = new THREE.Vector3(), feu = new THREE.Euler();
 const ty = (g, t) => { g.attributes.aMat.array.fill(t); return g; };
 // où la neige tient assez pour y laisser une trace (modeles.js, cl_hiver : l'herbe, la terre, le gravier)
 const SOLS_NEIGE = new Set(['herbe', 'vigne', 'gravier', 'terre']);
@@ -37,21 +34,13 @@ export function feuxA(minutes) {
 }
 
 export function* construireHiver(K) {
-  const { scene, col, maisons, vieuxBourg = [], hameaux = [], toits = [], sapin, chalets = [] } = K;
+  const { scene, col, maisons, toits = [], sapin, chalets = [] } = K;
   const pt = (m, lx, ly, lz) => { const co = Math.cos(m.rot), si = Math.sin(m.rot); return [m.x + lx * co + lz * si, (m.y || 0) + ly, m.z + lz * co - lx * si]; };
 
-  /* ------------------------------------------------------------ les cheminées */
+  /* ------------------------------------------------------------ les cheminées (fumees.js : au GPU ; créées par `allumer`,
+     quand tout le décor est fondu et ses souches relevées) */
   const CHEMINEES = [];
-  for (const m of maisons) if (m.chem && !m.creux) { const [x, y, z] = pt(m, ...m.chem); CHEMINEES.push({ x, y, z, q: hache(x * 0.31, z * 0.17) }); }
-  // (le Vieux Bourg et les hameaux : leurs fiches donnent le faîte, pas la souche ; la fumée part du faîtage, au tiers du toit)
-  for (const m of vieuxBourg) { const long = m.w >= m.d, [x, , z] = pt({ ...m, y: 0 }, long ? m.w * 0.28 : 0, 0, long ? 0 : m.d * 0.28); CHEMINEES.push({ x, y: m.faite + 0.9, z, q: hache(x * 0.31, z * 0.17) }); }
-  for (const m of hameaux) { const long = m.w >= m.d, [x, , z] = pt({ ...m, y: 0 }, long ? m.w * 0.3 : 0, 0, long ? 0 : m.d * 0.3); CHEMINEES.push({ x, y: m.faite + 0.7, z, q: hache(x * 0.31, z * 0.17) }); }
-  const MAX_F = 96, fumee = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshLambertMaterial({ flatShading: true }), MAX_F);
-  fumee.count = 0; fumee.frustumCulled = false; fumee.visible = false; fumee.name = 'fumées des cheminées'; fumee.setColorAt(0, new THREE.Color());
-  scene.add(fumee);
-  const bouffees = [];
-  for (let i = 0; i < MAX_F; i++) bouffees.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, vie: 0, v0: 1, s: 1, r: 0, c: 0 });
-  let nF = 0, tChoix = 0, tEmet = 0, tour = 0, actives = [], nActives = 7;
+  let fumee = null, part = -1, tChoix = 0, pres = false;
 
   /* ------------------------------------------------------------ les traces dans la neige */
   const MAX_T = 420, TEINTE = new THREE.Color(0.7, 0.76, 0.9), BLANC = new THREE.Color(1, 1, 1);
@@ -120,9 +109,11 @@ export function* construireHiver(K) {
 
   return {
     lieux: { cheminees: CHEMINEES, bonhomme: BONHOMME },
-    fumee, traces, bonhomme, congeres, feuxA,
-    get nFumee() { return nF; }, get nTraces() { return Math.min(nT, MAX_T); }, get actives() { return actives; },
-    regler(q) { faible = !!q.bas; nActives = faible ? 3 : 7; },
+    traces, bonhomme, congeres, feuxA, get fumee() { return fumee; }, get nTraces() { return Math.min(nT, MAX_T); },
+    // (celles qui fument en ce moment)
+    get actives() { return CHEMINEES.filter(ch => ch.q < part); },
+    allumer() { CHEMINEES.push(...grouper()); fumee = creerFumees(CHEMINEES); fumee.regler(faible); fumee.visible = false; scene.add(fumee); },
+    regler(q) { faible = !!q.bas; if (fumee) fumee.regler(faible); },
     neigeSous,
     // un pas du joueur en (x, z), cap h : l'empreinte d'un pied, à gauche puis à droite. Rend vrai s'il est dans la neige
     // (le son du pas : main.js)
@@ -163,45 +154,14 @@ export function* construireHiver(K) {
         if (congeres) congeres.visible = dehors && kt > 0 && cam.x > -170 && cam.x < 250 && cam.z > -160 && cam.z < 90;
       }
       traces.visible = dehors && nT > 0;
-      // les cheminées : les plus proches, choisies toutes les secondes et demie
-      if (!dehors) { if (nF) { nF = 0; fumee.count = 0; fumee.visible = false; } return; }
+      // les cheminées : la part de celles qui fument (d'une heure à l'autre, elles s'allument et s'éteignent peu à peu) ; rien
+      // de dessiné quand aucune n'est à portée
+      if (!fumee) return;
+      const f = feuxA(c.minutes); part = part < 0 || Math.abs(f - part) < 0.004 ? f : part + (f - part) * Math.min(1, dt * 1.5);
+      const U = fumee.material.uniforms; U.uFeu.value = part;
       tChoix -= dt;
-      if (tChoix <= 0) {
-        tChoix = 1.5;
-        const f = feuxA(c.minutes), l = [];
-        for (const ch of CHEMINEES) { if (ch.q >= f) continue; const d = Math.abs(ch.x - cam.x) + Math.abs(ch.z - cam.z); if (d < 95) { ch.d = d; l.push(ch); } }
-        l.sort((a, b) => a.d - b.d); l.length = Math.min(l.length, nActives); actives = l;
-      }
-      tEmet += dt;
-      while (tEmet > 0.085 && actives.length) {
-        tEmet -= 0.085;
-        const ch = actives[tour++ % actives.length];
-        if (nF < MAX_F) {
-          const p = bouffees[nF++], a = hache(tour * 1.37, ch.x), b = hache(tour * 0.71, ch.z);
-          p.x = ch.x + (a - 0.5) * 0.12; p.y = ch.y; p.z = ch.z + (b - 0.5) * 0.12;
-          p.vx = 0.2 + a * 0.16; p.vy = 0.55 + b * 0.2; p.vz = 0.05 + (a + b) * 0.05; p.vie = p.v0 = 4.6 + a * 1.2; p.s = 1.5 + b * 0.9; p.r = a * 6; p.c = b < 0.5 ? 0xa9a5a0 : 0xc2beb8;
-        }
-      }
-      if (!actives.length) tEmet = 0;
-      let n = 0;
-      for (let i = 0; i < nF; i++) {
-        const p = bouffees[i];
-        p.vie -= dt;
-        if (p.vie <= 0) continue;
-        const f = 1 - p.vie / p.v0;
-        p.vx += dt * 0.05; p.x += p.vx * dt; p.y += p.vy * dt * (1 - 0.45 * f); p.z += p.vz * dt; p.r += dt * 0.9;
-        const k = p.s * (0.45 + f * 1.7) * Math.min(1, (1 - f) * 3.2, f * 9 + 0.25);
-        fm.compose(fp.set(p.x, p.y, p.z), fq.setFromAxisAngle(AXE, p.r), fe.set(k, k, k));
-        fumee.setMatrixAt(n, fm); fumee.setColorAt(n, fc.setHex(p.c));
-        if (i !== n) { bouffees[i] = bouffees[n]; bouffees[n] = p; }
-        n++;
-      }
-      if (n) {
-        fumee.instanceMatrix.clearUpdateRanges(); fumee.instanceColor.clearUpdateRanges();
-        fumee.instanceMatrix.addUpdateRange(0, n * 16); fumee.instanceColor.addUpdateRange(0, n * 3);
-        fumee.instanceMatrix.needsUpdate = true; fumee.instanceColor.needsUpdate = true;
-      }
-      nF = n; fumee.count = n; fumee.visible = n > 0;
+      if (tChoix <= 0) { tChoix = 1; const R = U.uPortee.value ** 2; pres = CHEMINEES.some(ch => ch.q < part && (ch.x - cam.x) ** 2 + (ch.z - cam.z) ** 2 < R); }
+      fumee.visible = dehors && pres;
     },
   };
 }

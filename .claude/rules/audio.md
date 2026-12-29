@@ -44,3 +44,5 @@ Les électriques (27/12/2026) : `moteurElec` (le même graphe : un sifflement de
 (28/12/2026) `plouf` (un véhicule qui entre dans la Loire) et `clapot` (l'eau au bord, en marchant) : loire.js `VieLoire`.
 
 (27/12/2026) `recul` (le bip du camion) et `ligne` (le ronron et les bouteilles qui se touchent), mission 6.
+
+(29/12/2026) `fleuve(k, pont)` (la Loire, créée au premier besoin, débranchée loin d'elle ; `eauLoire` pour le banc), `mouette`, `choucas`, `cave(genre, k)` : appelés par rive.js (faisceaux.md).

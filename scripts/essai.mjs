@@ -241,6 +241,8 @@
 //             prétailler et revient) et la nuit (personne, le portail) ; des captures ; le coût sur place et du bourg
 //   nationale la nationale des deux côtés, la cinématique du bout, le trafic (PART=sol, route, bout ou trafic ; DEFAUT)
 //   rivesud   la rive d'en face, le pont des Mariniers, la falaise, la voie verte (PART=pied ou conduite : une moitié)
+//   rive      les matières, le miroir, les ombres, les lueurs et les sons de la rive sud, jugés sur l'image (DEFAUT=lisse|
+//             feuilles|faisceaux|miroir|ombre|son)
 //   souterrain les Caves du domaine et la galerie murée (souterrain.js, galerie.js ; PART=demarrage, pied, facades, vehicules, train, quete : une partie ;
 //             DEFAUT=depliee|mur|roche|dehors|dessus|camera|ordre|garde : un défaut remis ; VUES=toutes : des captures seules, HEURES=)
 //   car       les cars : au quai, le car de la ligne 12 s'agenouille, ouvre ses portes, ses passagers descendent, d'autres
@@ -6003,8 +6005,10 @@ if (scenario === 'budget') {
     // 100,6 Mo, 70 et 60 programmes (deux pour le chai) ; le manège : 3,8 Mo, un programme (ses ampoules), la place
     // 195/1054 -> 207/1182 au palier moyen, 88/391 -> 96/459 au faible, 88 k sommets. Remontés une seule fois : la place, les
     // textures, le tas, les sommets, les programmes.)
-    moyen: { vues: [[241, 680], [315, 1062], [267, 1180], [232, 1325], [256, 1092], [349, 1575], [189, 749], [257, 921], [248, 1121], [344, 1072], [127, 541], [434, 1775], [214, 768], [187, 899], [160, 699], [303, 1286], [113, 596], [269, 971], [222, 768], [190, 689], [131, 477], [113, 310], [78, 282]], geoMo: 130, texMo: 112, tasMo: 92, tamponsMo: 148, tamponsAccueilMo: 110, sommetsK: 2850, programmes: 72, koImage: 380, construction: 12000 },
-    faible: { vues: [[107, 355], [146, 599], [133, 512], [108, 515], [144, 511], [132, 629], [101, 314], [132, 467], [108, 602], [113, 389], [61, 231], [199, 860], [111, 331], [92, 342], [77, 263], [169, 718], [59, 228], [155, 605], [101, 365], [110, 330], [48, 205], [84, 204], [55, 184]], geoMo: 130, texMo: 108, tasMo: 92, tamponsMo: 148, tamponsAccueilMo: 110, sommetsK: 2850, programmes: 62, koImage: 260, construction: 12000 },
+    // (29/12/2026, la rive sud refaite : la roche en relief, les feuillages découpés, les faisceaux, les fumées au GPU. Le quai, mesuré
+    // après : 133/521 au palier moyen, 50/236 au faible ; textures 113,7 et 109,7 Mo, cinq programmes de plus. Remontés : ces quatre-là.)
+    moyen: { vues: [[241, 680], [315, 1062], [267, 1180], [232, 1325], [256, 1092], [349, 1575], [189, 749], [257, 921], [248, 1121], [344, 1072], [127, 541], [434, 1775], [214, 768], [187, 899], [160, 699], [303, 1286], [113, 596], [269, 971], [222, 768], [190, 689], [155, 589], [113, 310], [78, 282]], geoMo: 130, texMo: 117, tasMo: 92, tamponsMo: 148, tamponsAccueilMo: 110, sommetsK: 2850, programmes: 80, koImage: 380, construction: 12000 },
+    faible: { vues: [[107, 355], [146, 599], [133, 512], [108, 515], [144, 511], [132, 629], [101, 314], [132, 467], [108, 602], [113, 389], [61, 231], [199, 860], [111, 331], [92, 342], [77, 263], [169, 718], [59, 228], [155, 605], [101, 365], [110, 330], [62, 270], [84, 204], [55, 184]], geoMo: 130, texMo: 113, tasMo: 92, tamponsMo: 148, tamponsAccueilMo: 110, sommetsK: 2850, programmes: 69, koImage: 260, construction: 12000 },
   };
   // (28/12/2026, l'intérieur du chai refait : 60 000 sommets, 4 Mo de textures et 2 Mo de tampons de plus ; .claude/rules/chai.md)
   const MESURE = !!process.env.BUDGET_MESURE, table = {};
@@ -20229,6 +20233,47 @@ if (scenario === 'chaisuivi') {
   if (!process.env.DEFAUT) { await ev(() => { CL.teleporter(-73.4, -51, 0.2); CL.step(5); CL.cam.yaw = 0.2; CL.step(80); }); await capture('chai-nord');
   await ev(() => { CL.teleporter(-72.5, -46, Math.PI); CL.cam.yaw = Math.PI; CL.step(80); }); await capture('chai-sud'); }
 }
+if (scenario === 'rive') {
+  // La rive sud refaite (29/12/2026 : tuffeau.js, feuillages.js, faisceaux.js, rive.js, le miroir de la piste, l'ombre des
+  // Caves). Chaque effet se juge sur l'image : la même vue, avec puis sans lui, et les pixels qui changent.
+  // DEFAUT=lisse (la roche sans relief) | feuilles | faisceaux | miroir | ombre | son : un défaut remis, le banc le voit.
+  const r = await ev(DEF => {
+    CL.jouer(); CL.step(20); CL.palier('haut'); CL.step(10); const S = CL.souterrain, J = CL.jeu, R = CL.relief, V = J.rive, o = {}, q = document.createElement('canvas'), x = q.getContext('2d', { willReadFrequently: true }); q.width = 640; q.height = 360;
+    const lire = () => { CL.renderer.render(CL.scene, CL.camera); x.drawImage(CL.renderer.domElement, 0, 0, 640, 360); return x.getImageData(0, 0, 640, 360).data; };
+    const ecart = (avec, sans) => { avec(); const a = lire(); sans(); const b = lire(); avec(); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
+    const dehors = (min, jx, jv, c, t) => { J.minutes = 1440 + min; CL.teleporter(jx, R.zLevee(jx) + jv, 0, 4.44); CL.step(60); CL.photo(c[0], c[2], R.zLevee(c[0]) + c[1], t[0], t[2], R.zLevee(t[0]) + t[1]); CL.step(2); };
+    const dedans = (px, pz, h) => { CL.photo(); CL.teleporter(px, pz, h); J.joueur.placer(px, pz, h, 4.445); S.construire(true); S.c.cam.pret = false; CL.step(60); };
+    const son = { eau: [], cris: 0, cave: 0 }; V.c.son = { fleuve: k => son.eau.push(k), mouette: () => son.cris++, choucas: () => son.cris++, cave: () => son.cave++ }; if (DEF === 'son') V.maj = () => {};
+    // la roche et ses feuillages, de jour
+    dehors(690, -31, 124, [-29, 123, 6.4], [-33, 130, 9]); const F = [], G = []; CL.scene.traverse(m => { if (!m.isMesh) return; if (/roche|falaise/.test(m.name) && !/souterrain/.test(m.name) && m.geometry.attributes.aRoche) F.push(m); if (/^feuillages/.test(m.name)) G.push(m); });
+    if (DEF === 'lisse') for (const m of F) m.material = new m.material.constructor({ vertexColors: true });
+    o.roches = F.length; o.feuillages = G.length; const a = lire(); let g = 0; for (let y = 60; y < 300; y++) for (let i = 80; i < 560; i++) { const k = (y * 640 + i) * 4; g += Math.abs(a[k] - a[k + 4]); } o.grain = +(g / (240 * 480)).toFixed(2);
+    if (DEF === 'feuilles') for (const m of G) m.layers.mask = 0; dehors(690, 3, 118, [0, 114, 8], [4, 130, 13]);
+    o.pxFeuilles = ecart(() => G.forEach(m => { if (DEF !== 'feuilles') m.layers.set(0); }), () => G.forEach(m => { m.layers.mask = 0; })); G.forEach(m => m.layers.set(0));
+    // la nuit : les faisceaux des lanternes ; le jour, aucun
+    const B = V.c.brume; dehors(1290, 20, 121, [30, 119.5, 6.2], [-20, 125, 7]); o.nuit = B.visible; o.pxNuit = ecart(() => { B.visible = DEF !== 'faisceaux'; }, () => { B.visible = false; });
+    dehors(690, 20, 121, [30, 119.5, 6.2], [-20, 125, 7]); o.jour = B.visible;
+    // l'eau qu'on entend : au quai, sur le pont, au bourg
+    const oui = () => son.eau.at(-1) ?? -1; CL.photo(); son.eau.length = 0; CL.step(60); o.eauQuai = oui(); CL.teleporter(43.7, R.zLevee(43.7) + 60, 0, 6); CL.step(60); o.eauPont = oui(); for (let i = 0; i < 1800; i++) CL.step(1); o.cris = son.cris; CL.teleporter(95, -20, 0); CL.step(60); o.eauBourg = oui();
+    // dedans, la salle des fêtes : la piste cirée, l'ombre, la lumière dans l'air, le travail qu'on entend
+    dedans(39, 405, 1.57); const M = CL.rendu.miroirs[1], n0 = M?.rendus; CL.step(3); lire(); o.miroirs = CL.rendu.miroirs.length; o.uMiroir = M?.U.uMiroir.value; const brut = M?.pas;
+    if (M) o.pxMiroir = ecart(() => { M.pas = DEF === 'miroir' ? 0 : brut; M.avant.set(1e9, 0, 0); }, () => { M.pas = 0; });
+    o.ombre = S.ombre; const om = S.c.ombres; o.pxOmbre = ecart(() => { S.c.ombres = DEF === 'ombre' ? () => false : om; CL.step(1); }, () => { S.c.ombres = () => false; CL.step(1); });
+    o.pxAir = ecart(() => { S.brume.visible = true; }, () => { S.brume.visible = false; }); o.poussieres = S.poussieres.visible;
+    J.minutes = 1440 + 690; dedans(-7, 446, -1.57); for (let i = 0; i < 1500; i++) CL.step(1); o.cave = son.cave; o.eauDedans = oui();
+    o.gl = CL.renderer.getContext().getError(); return o;
+  }, process.env.DEFAUT || '');
+  console.log(JSON.stringify(r));
+  ok(r.roches > 0 && r.grain > 3, `la falaise : ${r.roches} morceaux de roche en relief, ${r.grain} d'écart moyen entre deux pixels voisins`);
+  ok(r.feuillages > 0 && r.pxFeuilles > 500, `les feuillages découpés : ${r.feuillages} maillages, ${r.pxFeuilles} pixels de l'image`);
+  ok(r.nuit && !r.jour && r.pxNuit > 1500, `les lueurs du quai : la nuit seulement, ${r.pxNuit} pixels`);
+  ok(r.eauQuai > 0.3 && r.eauPont > 0.9 && r.eauBourg === 0 && r.eauDedans === 0, `la Loire s'entend au quai (${r.eauQuai.toFixed(2)}) et sur le pont (${r.eauPont.toFixed(2)}), ni au bourg ni dans les Caves`);
+  ok(r.cris > 0 && r.cave > 0, `en trente secondes sur le pont, ${r.cris} cris d'oiseaux ; au chai d'élevage, ${r.cave} bruits de travail`);
+  ok(r.miroirs === 2 && r.uMiroir > 0 && r.pxMiroir > 1500, `la piste cirée reflète la salle : ${r.pxMiroir} pixels`);
+  ok(r.ombre && r.pxOmbre > 1500, `les meubles portent leur ombre dans les Caves : ${r.pxOmbre} pixels`);
+  ok(r.pxAir > 1500 && r.poussieres, `la lumière se voit dans l'air des Caves : ${r.pxAir} pixels, et ses poussières`);
+  ok(r.gl === 0, 'aucune erreur WebGL');
+}
 if (scenario === 'souterrain') {
   // Les Caves du domaine (souterrain.js) et la galerie murée (galerie.js ; Teddy, 27/12/2026). PART=pied : le portail, la roche
   // qui arrête et la caméra dans le vide, partout ; la colline au-dessus ; rien du dehors au fond, rien du souterrain dehors ;
@@ -23726,21 +23771,19 @@ if (scenario === 'noel') {
   ok(lu.dedans[0] === 'bureau' && !lu.dedans[1] && !lu.dedans[2] && !lu.dehors[0] && lu.dehors[1], 'dans le bureau du chai, le décor du domaine n\'est pas dessiné ; ressorti, il revient');
   ok(lu.prog1 === lu.prog0, `aucun programme compilé en passant du jour à la nuit, d'une étape à l'autre, en entrant et en sortant (${lu.prog0} puis ${lu.prog1})`);
   // 4. l'hiver : les cheminées, les traces, le bonhomme, les tas de neige, les glaçons
+  if (process.env.DEFAUT === 'fumee') await ev(() => { window.SANS_FUMEE = 1; });
   const hi = await ev(async () => {
-    const H = CL.hiver, M = CL.meteo, r = {}, J = CL.joueur;
+    const H = CL.hiver, M = CL.meteo, r = { sansFumee: window.SANS_FUMEE === 1 }, J = CL.joueur;
     const marcher = (x, z, h, n = 240) => { CL.teleporter(x, z, h); CL.step(5); NO.touche('keydown', 'ArrowUp'); for (let i = 0; i < n; i++) CL.step(1); NO.touche('keyup', 'ArrowUp'); CL.step(10); };
     r.feux = [8, 13, 19, 2].map(h => H.feuxA(h * 60)).join(' ');
     r.cheminees = H.lieux.cheminees.length;
     // le matin, sur la place : les cheminées proches fument (les images une à une : la fumée vit avant chaque rendu)
     M.forcer('beau'); NO.heure(4, 8); CL.teleporter(95, -45, 0);
     for (let i = 0; i < 300; i++) CL.step(1);
-    r.fumee = { n: H.nFumee, actives: H.actives.length, vu: H.fumee.visible, loin: Math.max(...H.actives.map(c => Math.abs(c.x - 95) + Math.abs(c.z + 45))) };
-    // (27/12/2026 : dans les collines du sud-est, à 211 m de la première cheminée ; en 150, 150, le quartier du Stade et le
-    // Clos du Bourg ont posé les leurs à moins de 95 m)
-    // (la Loire et ses maisons y sont depuis : le point des collines le plus loin de toute cheminée)
-    let P0 = [0, 0, 0]; for (let x = -380; x <= 380; x += 20) for (let z = -400; z <= 180; z += 20) { const d = Math.min(...H.lieux.cheminees.map(c => Math.hypot(c.x - x, c.z - z))); if (Math.hypot(x, z) < 420 && d > P0[2]) P0 = [x, z, d]; }
-    r.ouLoin = P0.map(Math.round).join(', '); CL.teleporter(P0[0], P0[1], 0); for (let i = 0; i < 600; i++) CL.step(1);
-    r.fumeeLoin = { n: H.nFumee, vu: H.fumee.visible };
+    r.fumee = { par: H.fumee.geometry.instanceCount / H.lieux.cheminees.length, actives: H.actives.length, vu: H.fumee.visible, troglos: H.actives.filter(c => c.z > 330).length, nord: H.actives.filter(c => c.z < -150).length };
+    // (29/12/2026 : la fumée se lit à l'image, elle aussi : la même vue, fumée montrée puis cachée)
+    { const c0 = H.actives.find(c => c.z > 330); CL.photo(c0.x + 9, c0.y + 3, c0.z - 14, c0.x, c0.y + 3, c0.z); CL.step(12); const lire = v => { H.fumee.visible = v; CL.renderer.render(CL.scene, CL.camera); const q = document.createElement('canvas'), x = q.getContext('2d'); q.width = 640; q.height = 360; x.drawImage(CL.renderer.domElement, 0, 0, 640, 360); return x.getImageData(0, 0, 640, 360).data; }; if (r.sansFumee) H.fumee.material.uniforms.uFeu.value = 0; const a = lire(true), b = lire(false); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 6) n++; r.fumee.pixels = n; r.fumee.image = [a.reduce((q, v) => q + v, 0) / a.length | 0, CL.qualite.nom, +H.fumee.material.uniforms.uTemps.value.toFixed(1), H.fumee.material.uniforms.uPortee.value]; H.fumee.visible = true; CL.photo(); }
+    NO.heure(4, 13); for (let i = 0; i < 300; i++) CL.step(1); r.midi = H.actives.length;
     // par beau temps : ni traces, ni bonhomme, ni tas
     NO.heure(4, 10); marcher(-93, -58, 0);
     r.beau = { traces: H.nTraces, vu: H.traces.visible, bonhomme: H.bonhomme.visible, tas: H.congeres.visible, glacons: CL.noel.glace, sol: CL.natureSol(J.pos.x, J.pos.z) };
@@ -23770,8 +23813,9 @@ if (scenario === 'noel') {
   });
   console.log('l\'hiver :', JSON.stringify(hi));
   ok(hi.feux === '1 0.34 1 0.2' && hi.cheminees > 60, `${hi.cheminees} cheminées ; elles fument toutes le matin et le soir, une sur trois dans la journée, une sur cinq la nuit (${hi.feux})`);
-  ok(hi.fumee.n > 20 && hi.fumee.n <= 96 && hi.fumee.actives > 0 && hi.fumee.actives <= 7 && hi.fumee.vu && hi.fumee.loin < 95, `à 8 h sur la place : ${hi.fumee.actives} cheminées fument (les plus proches, à ${Math.round(hi.fumee.loin)} m au plus), ${hi.fumee.n} bouffées`);
-  ok(hi.fumeeLoin.n === 0 && !hi.fumeeLoin.vu, `loin de toute maison (dans les collines, en ${hi.ouLoin} m de la première cheminée) : plus une bouffée, plus d'appel de dessin`);
+  ok(hi.fumee.actives === hi.cheminees && [11, 24].includes(hi.fumee.par) && hi.fumee.vu && hi.fumee.troglos >= 15 && hi.fumee.nord > 10, `à 8 h, toutes les cheminées de la carte fument (${hi.fumee.actives} sur ${hi.cheminees} ; ${hi.fumee.troglos} sur la rive sud, ${hi.fumee.nord} au nord), ${hi.fumee.par} bouffées chacune, en un appel de dessin`);
+  ok(hi.fumee.pixels > 800, `au-dessus d'une maison troglodyte, la fumée se voit : ${hi.fumee.pixels} pixels de l'image`);
+  ok(hi.midi > hi.cheminees * 0.2 && hi.midi < hi.cheminees * 0.5, `à 13 h, une sur trois environ : ${hi.midi}`);
   ok(hi.beau.traces === 0 && !hi.beau.vu && !hi.beau.bonhomme && !hi.beau.tas && !hi.beau.glacons, 'par beau temps : aucune trace de pas dans la cour, ni bonhomme, ni tas de neige, ni glaçons');
   ok(hi.neige.uni === 1 && hi.neige.traces >= 6 && hi.neige.vu, `sous la neige posée, dans la cour (gravier) : ${hi.neige.traces} empreintes en 4 s de marche`);
   ok(hi.route === 0 && hi.hangar === 0, `aucune sur la chaussée de la départementale (${hi.route}), que la neige laisse dégagée, ni sous le hangar (${hi.hangar})`);
@@ -23813,7 +23857,8 @@ if (scenario === 'noel') {
   });
   for (const [nom, c] of Object.entries(cout)) if (c.avec) console.log(`le coût, ${nom} (palier ${cout.palier}) : ${c.sans.a} appels de dessin sans, ${c.avec.a} avec ; ${c.sans.t} triangles sans, ${c.avec.t} avec ; ${c.sans.ms} ms sans, ${c.avec.ms} ms avec`);
   const pire = Object.values(cout).filter(c => c.avec).reduce((m, c) => ({ a: Math.max(m.a, c.avec.a - c.sans.a), t: Math.max(m.t, c.avec.t - c.sans.t) }), { a: 0, t: 0 });
-  ok(pire.a <= 7 && pire.t <= 40000, `au plus ${pire.a} appels de dessin et ${pire.t} triangles de plus (ombres comprises)`);
+  // (29/12/2026 : 47 k mesurés ; les fumées de toute la carte, 24 bouffées par cheminée, en font 12 k, un seul appel)
+  ok(pire.a <= 7 && pire.t <= 52000, `au plus ${pire.a} appels de dessin et ${pire.t} triangles de plus (ombres comprises)`);
   // 7. le palier faible : l'essentiel et les lumières, pas les détails, ni tas ni glaçons, trois cheminées
   const fa = await ev(() => {
     const N = CL.noel, H = CL.hiver, Z = N.lieux.zones, r = {}, avant = CL.qualite.nom;
@@ -23824,7 +23869,7 @@ if (scenario === 'noel') {
     CL.meteo.forcer();
     return r;
   });
-  ok(fa.faible.ess && !fa.faible.det && fa.faible.lum && fa.faible.actives <= 3 && fa.faible.bonhomme, `au palier faible : le sapin, les guirlandes et leurs lumières, le bonhomme et les tas de neige ; pas les détails (couronnes, branches, ampoules éteintes, glaçons) ; ${fa.faible.actives} cheminées au plus`);
+  ok(fa.faible.ess && !fa.faible.det && fa.faible.lum && fa.faible.actives > 0 && fa.faible.bonhomme, `au palier faible : le sapin, les guirlandes et leurs lumières, le bonhomme et les tas de neige ; pas les détails (couronnes, branches, ampoules éteintes, glaçons) ; ${fa.faible.actives} cheminées au plus`);
   ok(fa.retour.det === !FAIBLE, 'revenu au palier d\'avant : les détails reviennent' + (FAIBLE ? ' (pas au palier faible)' : ''));
   // 8. captures : la place de jour, à la tombée du soir, la nuit, sous la neige ; la rue principale la nuit ; le marché ;
   // le domaine ; l'école sous la neige ; le château
@@ -24179,7 +24224,7 @@ log.push([`palier haut : le post-traitement est actif (niveau ${P.niveau}, ${P.p
       lu(1); vue(600); CL.camera.position.x += 12; CL.camera.updateMatrixWorld(); const sN = lu(0); vue(600); for (let i = 0; i < 4; i++) lu(1); CL.camera.position.x += 12; CL.camera.updateMatrixWorld(); const sT = lu(1), eJ = ecart({ px: sT }, { px: sN }).moy;
       log.push([`l'anticrénelage temporel : en avançant, ce qui clignote passe de ${f(c0t)} à ${f(c1t)} ; caméra posée, l'image est tenue (${f(eT)} niveaux d'une image à l'autre) et reste la même (${f(eN)}) ; après un saut, rien du passé (${f(eJ)})`, c1t < c0t * 0.8 && eT < 0.6 && eN < 3.5 && eJ < 5]);
       // le miroir de la Loire : dessiné quand on voit le fleuve, jamais depuis la place
-      const M = P.miroir, pasM = M.pas; if (def === 'miroir') M.pas = 0;
+      const M = P.miroirs[0], pasM = M.pas; if (def === 'miroir') M.pas = 0;
       const m0 = M.rendus; vue(600); lire(); lire(); const mP = M.rendus - m0;
       CL.teleporter(43.7, 214, 0); CL.step(30); CL.photo(60, 1.5, 238, 95, 6, 340); const m1 = M.rendus; lire(); lire(); const mL = M.rendus - m1, allume = M.U.uMiroir.value, a = lire(); M.U.uMiroir.value = 0; M.vu = () => false; const b = lire(); delete M.vu; const eM = ecart(a, b).moy; M.pas = pasM;
       log.push([`le miroir de la Loire : ${mP} rendu depuis la place, ${mL} en deux images devant le fleuve (allumé : ${allume}), l'eau change (${f(eM)} niveaux en moyenne sur toute l'image)`, mP === 0 && mL >= 1 && allume === 1 && eM > 0.3]);

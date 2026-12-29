@@ -1994,3 +1994,15 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 - Pages ignore la lecture par morceaux (`Range`) : une fonction la gère pour `/musique/`. Vérifié : 206 sur huit morceaux, la radio joue en ligne (Chrome) ; pas encore essayé sur un vrai iPhone.
 - Seuls la page, les icônes, l'image de partage et la musique sont envoyés ; les sources et le journal répondent 404.
 - Teddy ne met pas de nom de domaine : l'adresse officielle devient tournee-generale-solumatic.pages.dev (partage, aperçus, musique) ; l'adresse GitHub reste en ligne, sans renvoi, pour les parties déjà commencées. Le premier projet d'essai (`tournee-generale`, suffixe b07) ne sert plus.
+
+## 29/12/2026 · La rive sud refaite, dehors et dedans
+
+**Demande de Teddy** : « prendre soin à améliorer les textures et les détails de l'autre côté de la Loire », virer les incohérences, et mettre en place réflexion planaire, matériaux PBR, normales, découpe alpha, ombres, éclairage par image, matières émissives, particules au GPU, vernis, fumée des cheminées partout, lumière volumétrique, texture photoréaliste, effets sonores ; extérieur et intérieur.
+
+- La falaise : une roche de tuffeau en relief (couleur, pente, hauteur, rugosité calculées au démarrage), lierre, herbes et fougères découpés, lanternes aux portes, sables et herbe de décembre.
+- Les Caves : ombre des meubles, vernis, piste de danse qui reflète la salle, faisceaux sous les lampes, poussières.
+- La fumée des 258 cheminées de la carte, en un appel de dessin. La nuit, les lueurs des lanternes du quai.
+- Les sons : le fleuve, les mouettes, les choucas, le travail dans les Caves.
+- Incohérences retirées : tailles posées en caisses sur la roche, fente entre les vantaux du portail, tonneau à pans, volets sans bois, trame du gravier, taches noires au sol de la salle des fêtes.
+- Choix : les textures restent calculées en code, sans photo (règle du projet). Le miroir et les ombres des Caves sont réservés à l'ordinateur ; le téléphone a la roche (en 512), les feuillages, les fumées, les faisceaux et les sons.
+- Vérifié : bancs rive (neuf, six défauts remis, tous vus), noel, budget (plafonds du quai, des textures et des programmes remontés), ouverture, post, loire, caves, rivesud, souterrain, essai-allege. Pas essayé sur un vrai téléphone.

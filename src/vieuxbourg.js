@@ -22,7 +22,7 @@
 // mobilier.js) est au rang 4 du registre, après la rue du Chevet : aucun numéro d'une partie enregistrée ne bouge.
 import { blanchir } from './blancs.js';
 import * as THREE from 'three';
-import { B, C, S, toit, teinter, T, poser, lignesFil } from './modeles.js';
+import { B, C, S, souche as fume, toit, teinter, T, poser, lignesFil } from './modeles.js';
 import { renversable, lier } from './mobilier.js';
 import { hasard, assombrir } from './outils.js';
 
@@ -164,7 +164,7 @@ function batir(o, K, rnd) {
       L.push(B(lw - 0.06, 0.15, 0.17, '#6b4a30', x, yj + 0.075, zj));
       for (let k = 0; k < 4; k++) { const g = teinter(S(0.085, '#ffffff', x - lw / 2 + 0.16 + k * (lw - 0.32) / 3, yj + 0.19, zj, 1.25, 0.9, 1, 0), k % 2 ? o.jard : '#4d6a34', T.feuillage); g.userData.detail = 0.2; L.push(g); }
     }
-    if (o.volets && lw < 1.3) for (const s of [-1, 1]) L.push(B(lw / 2, lh, 0.05, o.volets, x + s * (lw * 0.75 + 0.03), y, zf + 0.05));
+    if (o.volets && lw < 1.3) for (const s of [-1, 1]) L.push(teinter(B(lw / 2, lh, 0.05, o.volets, x + s * (lw * 0.75 + 0.03), y, zf + 0.05), o.volets, T.bois));
     if (e === 1 && !o.pans && o.noble !== false && nE >= 3) L.push(B(lw + 0.5, 0.1, 0.18, APPUI, x, y + lh / 2 + 0.3, zf + 0.07)); // la corniche des fenêtres de l'étage noble
     if (o.balcon && e === 1 && o.balcon.includes(i)) { // le balconnet : deux lisses, des barreaux (de près)
       const yb = y - lh / 2 + 0.02, zb = zf + 0.2;
@@ -247,7 +247,7 @@ function batir(o, K, rnd) {
     const souche = (x, z, lx, lz) => {
       L.push(teinter(B(lx, y1 - y0, lz, '#ffffff', x, (y0 + y1) / 2, z), BRIQUE, T.moellon), B(lx + 0.1, 0.16, lz + 0.1, TUF, x, y1 - 0.62, z), B(lx + 0.1, 0.14, lz + 0.1, TUF, x, y1 - 0.07, z), B(lx + 0.2, 0.1, lz + 0.2, APPUI, x, y1 + 0.05, z));
       const n = Math.max(2, Math.round(Math.max(lx, lz) / 0.42));
-      for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * 0.4; L.push(C(0.08, 0.1, 0.36, 6, '#9a5a3e', x + (lx > lz ? u : 0), y1 + 0.28, z + (lx > lz ? 0 : u))); }
+      for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * 0.4; L.push(fume(C(0.08, 0.1, 0.36, 6, '#9a5a3e', x + (lx > lz ? u : 0), y1 + 0.28, z + (lx > lz ? 0 : u)))); }
     };
     // (pignon sur rue : au faîte du pignon de derrière ; à croupes : de part et d'autre du faîtage ; sinon dans les pignons)
     const xc = Math.max(0.4, w / 2 + 0.45 - (d / 2 + 0.45) * 0.92) + 1.1;

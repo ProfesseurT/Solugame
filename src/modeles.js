@@ -371,7 +371,7 @@ vec3 CustomToneMapping( vec3 color ) {
   float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
   color = mix( vec3( l ), color, 1.08 - 0.14 * cl_nuit );
   color += vec3( 0.026, 0.011, -0.024 ) * smoothstep( 0.4, 1.0, l );
-  color += vec3( -0.008, -0.002, 0.017 ) * ( ( 1.0 - smoothstep( 0.02, 0.42, l ) ) * ( 1.0 - cl_nuit ) * cl_froid * mix( 1.0, smoothstep( 0.0, 0.14, l ), cl_ton ) ); // (cl_froid : 0 au fond des Caves, le ciel n'y bleuit pas les noirs)
+  color += vec3( -0.004, -0.001, 0.007 ) * ( ( 1.0 - smoothstep( 0.02, 0.42, l ) ) * ( 1.0 - cl_nuit ) * cl_froid * mix( 1.0, smoothstep( 0.0, 0.14, l ), cl_ton ) ); // (cl_froid : 0 au fond des Caves, le ciel n'y bleuit pas les noirs)
   return saturate( color );
 }`);
   // PCF à 4 lectures, interpolées (bord d'ombre adouci sur un texel) au lieu des 17 lectures d'origine
@@ -566,6 +566,7 @@ uniform float uTemps;
 uniform float uLoin;
 uniform float uDore;
 uniform float uFin;
+float cl_mou = 0.0; // (ce qui est mouillé, sous terre : l'éclat des lampes seulement, souterrain-plan.js ; pas de ciel à refléter)
 uniform vec3 uCielH;
 uniform vec3 uCielZ;
 #if CL_NIVEAU > 1
@@ -695,7 +696,7 @@ vec3 cl_bureaux(vec3 col, vec2 uv, int m, float g) {
     k = 0.8 + 0.14 * ty + 0.16 * (fil - 0.5) + 0.03 * f - 0.05 * smoothstep(0.93, 0.99, noeud);
     col *= mix(vec3(1.0), vec3(1.07, 0.98, 0.88), ty);
     float jy = min(fract(uv.y / w), 1.0 - fract(uv.y / w)) * w, jx = min(fract(x), 1.0 - fract(x)) * L;
-    k *= 1.0 - 0.3 * cl_joint(min(jx, jy), 0.0012);
+    k *= 1.0 - 0.3 * cl_joint(min(jx, jy), 0.0012); cl_mou = 0.5;
   } else if (m == 26) {
     // tissu (cloisonnettes, panneaux acoustiques, assises) : un feutre, grain serré
     k = 0.88 + 0.13 * texture(tBruit, uv * 8.3).b * (0.7 + 0.3 * f) + 0.04 * g;
@@ -825,7 +826,6 @@ vec3 cl_murVieux(vec3 col, vec2 uv, vec3 nW, float f, float g, float hy) {
   return mix(col, col * vec3(0.8, 0.88, 0.71), nord * 0.65);
 }
 #ifdef CL_ROCHE
-float cl_mou = 0.0; // (ce qui est mouillé, sous terre : l'éclat des lampes seulement, souterrain-plan.js ; pas de ciel à refléter)
 #endif
 vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   vec2 cl_g = vec2(0.0);
@@ -833,6 +833,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   bool sol = an.y > 0.7, mx = an.x > an.z;
   vec2 uv = sol ? vPosM.xz : (mx ? vPosM.zy : vPosM.xy);
   int m = int(vMat + 0.5);
+  if (m == 0) cl_mou = 0.55 * (1.0 - smoothstep(0.04, 0.16, dot(col, vec3(0.3, 0.59, 0.11)))); // (sous les lampes des Caves : le verre, le fer)
   if (m >= 41 && m <= 43) { cl_brille = 0.6; return col; } // (le fil d'acier zingué des chariots : il brille, rien de plus)
   // (un chemin de gravier : son type porte la distance à son axe, lat, en mètres, interpolée d'un sommet à l'autre ; hbC :
   // un chemin des champs, une bande d'herbe au milieu ; CHEMIN, plus bas)
@@ -1008,6 +1009,8 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
       tr = (1.0 - smoothstep(0.18, 0.42, abs(dx - 0.78))) * (0.75 + 0.25 * texture(tBruit, vec2(lat * 0.9, dot(vPosM.xz, sens) * 0.2)).r);
     }
     vec4 c = texture(tCailloux, uv / 0.9);
+    // (29/12/2026 : une seconde lecture, tournée, mêlée par taches : le carreau de 0,9 m ne se lit plus en trame)
+    if (uFin > 0.5) { vec2 u2 = mat2(0.8, 0.6, -0.6, 0.8) * uv / 1.07 + 0.37; vec4 c2 = texture(tCailloux, u2); c2.ba = mat2(0.8, -0.6, 0.6, 0.8) * (c2.ba * 2.0 - 1.0) * 0.5 + 0.5; c = mix(c, c2, smoothstep(0.44, 0.56, texture(tBruit, uv * 0.31).b)); }
     vec2 pc = c.ba * 2.0 - 1.0;
     // (des galets d'un pixel ou moins : le relief dessiné et le seuil des galets fondus dans la moyenne de la texture ; la
     // texture, même filtrée, laissait au loin un semis de points qui clignotaient en roulant : le filtrage anisotrope
@@ -1025,6 +1028,15 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     col *= 1.0 - 0.06 * tr;
     float hb = hbC * (1.0 - smoothstep(0.22, 0.4 + 0.15 * f, dx));
     col = mix(col, ${LIN('#6f8040')} * (0.85 + 0.3 * texture(tBruit, uv * 1.7).b), hb * 0.85);
+    // les sables de la Loire (29/12/2026) : ni galets ni carreaux ; les rides que laisse le courant, le sable mouillé, sombre et
+    // lisse, au bord de l'eau, des traînées de graviers et de limon
+    if (vPosM.z > 232.0 && vPosM.y < 0.9) {
+      float n1 = texture(tBruit, uv * 0.043).g, n2 = texture(tBruit, uv * vec2(0.21, 0.5)).r, mo = cl_motif(0.35), ph = uv.x * 11.0 + 26.0 * n1 + 9.0 * n2 + 2.2 * sin(uv.y * 0.7 + 7.0 * n1), ri = mo * smoothstep(0.45, 0.62, texture(tBruit, uv * 0.09 + 0.7).a);
+      float hu = 1.0 - smoothstep(-0.98, -0.72 + 0.16 * n1, vPosM.y);
+      k = 0.93 + 0.14 * n2 + 0.07 * f + 0.035 * sin(ph) * ri - 0.16 * smoothstep(0.55, 0.72, texture(tBruit, uv * vec2(0.03, 0.13) + 0.4).b);
+      if (rel) { cl_g = vec2(0.0); cl_pente(vec2(0.13 * cos(ph) * ri, 0.04)); }
+      col = mix(col, col * vec3(0.52, 0.5, 0.47), hu); cl_brille = 0.45 * hu;
+    }
   } else if (m == 6) {
     // la terre des vignes en décembre : des mottes (un relief), des sillons dans le sens des rangs (axe z), les petites
     // pierres blanches du tuffeau qui affleurent, de l'herbe par endroits ; çà et là, dans un creux, une petite flaque
@@ -1045,6 +1057,9 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     float id = floor(uv.x / 0.17), fx = fract(uv.x / 0.17), dj = min(fx, 1.0 - fx) * 0.17;
     k = 0.84 + 0.07 * sin((uv.y + f * 0.4) * 32.0 + h21(vec2(id, 1.0)) * 6.0) * cl_motif(0.2) + 0.12 * mix(0.5, h21(vec2(id, 3.0)), cl_motif(0.17));
     k *= 1.0 - 0.28 * cl_trait(dj, 0.006, 0.17);
+    // (29/12/2026 : le bois foncé des fûts, ciré ; le bois peint, porte, volet, une laque satinée ; le bois brut reste mat)
+    float lb = dot(col, vec3(0.3, 0.59, 0.11)); cl_mou = 0.6 * (1.0 - smoothstep(0.05, 0.2, lb));
+    if (col.g > col.r * 0.95 || col.b > col.r || col.g < col.r * 0.2) { cl_brille = 0.3; k = mix(k, 0.97, 0.45); }
     if (rel) cl_pente(vec2((fx < 0.5 ? 1.0 : -1.0) * cl_biseau(dj - 0.006, 0.03) * 0.22 * cl_motif(0.05), 0.0));
   } else if (m == 40) {
     // l'écorce des troncs : des sillons verticaux irréguliers (un relief : le soleil rasant en fait ressortir les côtes), plus
@@ -1594,6 +1609,8 @@ export function detailler(m, typeFixe, o = {}) {
     sh.uniforms.uTemps = UNI.uTemps; sh.uniforms.uLoin = UNI.uLoin; sh.uniforms.uLampes = UNI.uLampes;
     sh.uniforms.uDore = UNI.uDore; sh.uniforms.uCielH = UNI.uCielH; sh.uniforms.uCielZ = UNI.uCielZ; sh.uniforms.tCiel = UNI.tCiel; sh.uniforms.uPano = UNI.uPano; sh.uniforms.uHerbe = UNI.uHerbe; sh.uniforms.uFin = UNI.uFin;
     sh.uniforms.uNeige = UNI.uNeige; sh.uniforms.uGivre = UNI.uGivre;
+    if (o.cire) Object.assign(sh.uniforms, o.cire); // (cire : un sol poli, son miroir, miroir.js : la piste des Caves)
+    if (o.tuf) Object.assign(sh.uniforms, o.tuf.uniformes); // (tuf : la roche des falaises, tuffeau.js : cl_detail n'est plus que cl_tuf)
     if (vent) sh.uniforms.uVent = { value: new THREE.Vector4(...vent) };
     const poids = vent ? 'float pv = clamp((position.y - uVent.y) / (uVent.z - uVent.y), 0.0, 1.0); pv *= pv * uVent.x; float tv = uTemps * uVent.w;' + (attr ? ' pv *= step(7.5, aMat) * step(aMat, 8.5);' : '')
       : vs0 ? 'float pv = aVent * 0.16; float tv = uTemps * 1.6;' : '';
@@ -1603,6 +1620,7 @@ varying vec3 vPosM;
 varying float vMat;
 uniform float uTemps;
 ${o.grille ? 'varying vec3 vLoc;' : ''}
+${o.tuf ? 'attribute vec2 aRoche; varying vec3 vNRoche; varying vec2 vRoche;' : ''}
 ${attr ? 'attribute float aMat;' : ''}
 ${o.taille ? 'attribute float aCep;' : ''}
 ${vs0 ? 'attribute float aVent;' : ''}
@@ -1642,7 +1660,7 @@ ${poids ? `{
   #ifdef USE_INSTANCING
     pm = instanceMatrix * pm;
   #endif
-    vPosM = (modelMatrix * pm).xyz; vMat = ${attr ? 'aMat' : typeFixe.toFixed(1)};${o.grille ? ' vLoc = position;' : ''} }`);
+    vPosM = (modelMatrix * pm).xyz; vMat = ${attr ? 'aMat' : typeFixe.toFixed(1)};${o.grille ? ' vLoc = position;' : ''}${o.tuf ? ' vNRoche = normal; vRoche = aRoche;' : ''} }`);
     if (o.teinteFeuillage) vs = vs.replace('#include <color_vertex>', `vColor = vec3(1.0);
 #ifdef USE_COLOR
   vColor *= color;
@@ -1652,7 +1670,7 @@ ${poids ? `{
 #endif`);
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (o.chai ? '#define CL_CHAI\n' : '') + '#define CL_NIVEAU ' + NIVEAU + '\n' + (o.roche ? '#define CL_ROCHE\n' : '') + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + GLSL + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
+      .replace('#include <common>', '#include <common>\n' + (o.chai ? '#define CL_CHAI\n' : '') + '#define CL_NIVEAU ' + NIVEAU + '\n' + (o.cire ? 'uniform sampler2D tMiroir; uniform float uMiroir; uniform mat4 uMatMiroir;\n' : '') + (o.roche ? '#define CL_ROCHE\n' : '') + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + (o.tuf ? GLSL.slice(0, GLSL.indexOf('vec3 cl_detail(')) + o.tuf.glsl + '\nvec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) { return cl_tuf(col, cl_bosse, cl_brille); }\n' + GLSL.slice(GLSL.indexOf('float cl_fil(')) : GLSL) + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
       .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE + (o.chai ? GLSL_SALLE : ''))
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
       // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
@@ -1674,7 +1692,9 @@ if ( uPano > 0.5 ) {
   vec3 cl_nc = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;
   cl_nc = normalize( cl_nc + vec3( 0.0, 0.35, 0.0 ) );
   vec3 cl_i = textureLod( tCiel, vec2( atan( cl_nc.z, cl_nc.x ) * 0.1591549, asin( cl_nc.y ) * 0.3183099 + 0.5 ), 5.3 ).rgb, cl_m = textureLod( tCiel, vec2( 0.5, 0.75 ), 6.0 ).rgb;
-  irradiance *= mix( vec3( 1.0 ), clamp( cl_i / max( cl_m, vec3( 0.004 ) ), 0.6, 1.6 ), 0.5 * cl_ton );
+  // (29/12/2026 : sa clarté surtout, un peu de sa teinte ; au bleu du zénith en entier, les murs blancs à l'ombre et l'enrobé viraient au bleu)
+  vec3 cl_q = clamp( cl_i / max( cl_m, vec3( 0.004 ) ), 0.6, 1.6 ); cl_q = mix( vec3( dot( cl_q, vec3( 0.3, 0.59, 0.11 ) ) ), cl_q, 0.4 );
+  irradiance *= mix( vec3( 1.0 ), cl_q, 0.5 * cl_ton );
 }
 #endif
 #if CL_NIVEAU > 1 && defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF_SOFT ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -1689,12 +1709,19 @@ if ( CL_TRANS > 0.0 && uFin > 0.5 ) {
     * ( CL_TRANS * ( 0.22 * saturate( 0.2 - dot( geometryNormal, L ) ) + 0.7 * face ) * vert * exp( - 3.5 * cl_epais ) * cl_ton * ( 1.0 - 0.7 * uNeige ) );
 }
 #endif`)
+      // (le sol ciré : l'image du miroir est déjà en tons d'écran ; un peu en face, beaucoup en rasant ; floue avec la distance)
+      .replace('#include <fog_fragment>', '#include <fog_fragment>' + (o.cire ? `
+if ( uMiroir > 0.5 ) {
+  vec4 q = uMatMiroir * vec4( vPosM, 1.0 ); vec2 uv = q.xy / q.w, e = vec2( 0.0016, 0.004 ), d = cl_bosse.xz * 0.02; vec3 v = normalize( cameraPosition - vPosM );
+  vec3 mi = ( texture2D( tMiroir, uv + d ).rgb * 2.0 + texture2D( tMiroir, uv + d + e ).rgb + texture2D( tMiroir, uv + d - e ).rgb + texture2D( tMiroir, uv + d + vec2( e.x, - e.y ) ).rgb + texture2D( tMiroir, uv + d - vec2( e.x, - e.y ) ).rgb ) / 6.0;
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, mi, 0.12 + 0.5 * pow( 1.0 - max( v.y, 0.0 ), 3.0 ) );
+}` : ''))
       // (la grille des chariots : au tout début, juste après diffuseColor)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (o.grille ? GLSL_GRILLE : ''))
       // (les lampes des intérieurs, allumées le jour : là où le soleil n'entre pas, definirInterieur)
       .replace('#include <aomap_fragment>', (attr ? '#ifdef CL_INTERIEUR\ntotalEmissiveRadiance += vec3( 1.0, 0.82, 0.5 ) * cl_lampeJ * ( 1.0 - cl_dehors );\n#endif\n' : '') + '#include <aomap_fragment>');
   };
-  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.chai ? '-chai' : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '') + (o.roche ? '-r' : '') + (o.taille ? '-ta' : '');
+  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.chai ? '-chai' : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '') + (o.roche ? '-r' : '') + (o.tuf ? '-tuf' : '') + (o.cire ? '-cire' : '') + (o.taille ? '-ta' : '');
   m.customProgramCacheKey = () => cle + '-n' + NIVEAU;
   return m;
 }
@@ -2144,7 +2171,11 @@ export function indexer(g, sansNormale = false) {
 // dessin de l'atlas, une collision posée plus tard, un accesseur rendu au jeu : toutes les variables d'une fonction
 // partagent le même contexte). Mesuré sur la page du 27/12/2026 : 131 000 tableaux et 70 Mo de mémoire restaient ainsi
 // après le démarrage, pour rien. Un morceau fondu ne se refond pas (mergeGeometries le refuserait : rien ne le faisait).
+// Les cheminées : souche(g) marque un pot ; sa place dans le monde est relevée quand il est fondu dans le décor (fumees.js)
+export const SOUCHES = [];
+export const souche = g => { g.userData.souche = true; return g; };
 export function fusion(liste) {
+  for (const x of liste) if (x.userData.souche) { x.computeBoundingBox(); const b = x.boundingBox; SOUCHES.push([(b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2]); }
   const g = mergeGeometries(liste, false);
   if (g) for (const x of liste) { x.dispose(); x.attributes = {}; x.index = null; }
   return g;

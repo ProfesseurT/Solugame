@@ -12,9 +12,10 @@ import * as THREE from 'three';
 import { B, C, T, MAT, MAT_ROCHE, UNI, teinter, indexer, fusion } from './modeles.js';
 import { Atelier } from './engins.js';
 import { etage, creuser, zLevee, frontS, LEVEE } from './relief.js';
-import { XP, YS, ZF, HAUT, EMPRISE, POINTS, SALLES, TOUR, XE, XO, zQ, creux, pente, voute, salleDe, glsl, roche, net } from './souterrain-plan.js';
+import { XP, YS, ZF, HAUT, EMPRISE, POINTS, SALLES, LAMPES, TOUR, XE, XO, zQ, creux, pente, voute, salleDe, glsl, roche, net } from './souterrain-plan.js';
 import { borne, lisse, angle, amortir as lisser } from './outils.js';
 import { lod, QUARTIER } from './lod.js';
+import { creerFaisceaux, creerPoussieres } from './faisceaux.js'; // la lumière et les poussières dans l'air
 import { decorer, temoin } from './souterrain-decor.js';
 import { VieSouterrain } from './souterrain-vie.js';
 import { versVoie } from './souterrain-travail.js';
@@ -34,7 +35,7 @@ export function* construireSouterrain(K) {
   const B0 = [[[XP - 3.95, YS - 0.6, ZF + 1.5], [XP + 3.95, YS + 6.5, 364.4]], [[-116, YS - 0.6, 364], [201, 16.6, 481]]], S0 = glsl(B0);
   for (const [min, max] of B0) interieurs.push({ min, max, lampes: [], sommet: S0 });
   // le portail
-  const portail = portique(), groupe = new THREE.Group(); groupe.name = 'souterrain'; groupe.visible = false; scene.add(temoin());
+  const portail = portique(), groupe = new THREE.Group(); groupe.name = 'souterrain'; groupe.visible = false; scene.add(temoin(K.leger));
   scene.add(portail.gr, portail.vantaux[0], portail.vantaux[1], groupe);
   lod.ajouter(portail.gr, { taille: QUARTIER.taille, boite: new THREE.Box3(new THREE.Vector3(XP - 4, YS, ZF - 1), new THREE.Vector3(XP + 4, YS + 7, ZF + 2)) });
   // les deux boutons du portail (28/12/2026, Teddy : « il faut un bouton pour l'ouvrir ») : une borne sur le quai, un boîtier au
@@ -98,6 +99,8 @@ function portique() {
     const g = [], w = l - 0.02; for (let k = 0; k < 11; k++) { const c = ['#6b4a30', '#745136', '#63452d'][k % 3]; g.push(teinter(B(w / 11 - 0.008, hp - 0.2, 0.1, c, -s * (k + 0.5) * w / 11, hp / 2 - 0.05, 0), c, T.bois)); }
     for (const y of [0.55, hp / 2, hp - 0.75]) for (const f of [-1, 1]) g.push(B(w - 0.25, 0.13, 0.03, FER, -s * (w - 0.25) / 2, y, f * 0.06), ...[0.4, 1.2, 2.0, 2.8].map(u => C(0.035, 0.035, 0.03, 6, '#3a3b40', -s * u, y, f * 0.085, 'z')));
     for (const f of [-1, 1]) g.push(B(0.06, 0.5, 0.05, FER, -s * (w - 0.3), 1.35, f * 0.09));
+    g.push(B(w + 0.02, hp - 0.12, 0.03, '#4a3324', -s * w / 2, hp / 2 - 0.05, 0)); if (s < 0) g.push(teinter(B(0.12, hp - 0.14, 0.04, '#5b3a2a', w + 0.02, hp / 2 - 0.05, -0.07), '#5b3a2a', T.bois)); // (et le battement, qui couvre le joint du milieu)
+    // // (29/12/2026 : derrière les planches ; la lumière des Caves passait entre elles en traits blancs)
     const v = new THREE.Mesh(indexer(fusion(net(g)), true), MAT); v.userData.bouge = true; v.castShadow = v.receiveShadow = true; v.position.set(XP + s * l, YS, ZF + 1.36); v.name = 'souterrain : vantail'; v.userData.s = s; return v;
   });
   return { gr: m, vantaux };
@@ -159,8 +162,10 @@ export class Souterrain {
   construire(tout) {
     while (this.pret < BLOCS.length) {
       const noms = BLOCS[this.pret++], g = new THREE.Group(); g.name = 'souterrain : ' + noms[0];
-      const m = new THREE.Mesh(indexer(roche(noms), false), MAT_ROCHE); m.name = 'souterrain : roche ' + noms[0]; m.receiveShadow = false; g.add(m);
+      const m = new THREE.Mesh(indexer(roche(noms), false), MAT_ROCHE); m.name = 'souterrain : roche ' + noms[0]; m.receiveShadow = !this.c.leger; g.add(m);
       for (const n of noms) this.blocs.set(n, g); decorer(noms[0], g, this); if (noms[0] === 'secrete') this.galerie?.batir(g); if (noms[0] === 'voie') this.galerie?.batirPuits(g);
+      // (29/12/2026 : tout ce qui meuble porte et reçoit l'ombre des lampes, sur ordinateur ; ce qui a déjà dit non garde son avis)
+      if (!this.c.leger) g.traverse(o => { if (o.isMesh && o.material !== MAT_ROCHE && !o.userData.lumiere && !o.material.transparent) o.castShadow = o.receiveShadow = true; });
       g.traverse(o => { if (o !== g) { o.updateMatrix(); if (!o.userData.bouge) o.matrixAutoUpdate = false; } }); this.g.add(g); g.updateMatrixWorld(true);
       if (noms[0] === 'depot') this.vuPalox();
       if (!tout) return;
@@ -168,6 +173,7 @@ export class Souterrain {
   }
   // avant la conduite et la marche, à chaque image. ego : { x, y, z }
   maj(dt, ego) {
+    this.ombres = !this.c.leger && this.c.ombres();
     const c = this.c, d = Math.hypot(ego.x - XP, ego.z - ZF), ici = this.dedans(ego.x, ego.z, ego.y);
     if (this.pret < BLOCS.length && (d < 60 || ici)) this.construire(ici || d < 16); // (60 m : qui passe le pont ou longe le quai au loin ne les charge pas)
     // les vantaux : au bouton (voulu) ; ils se referment au bouton, ou tout seuls quand on s'est éloigné ; jamais sur
@@ -192,9 +198,22 @@ export class Souterrain {
       this.salle = salleDe(ego.x, ego.z) || this.salle || 'entree'; const L = VUES[this.salle].split(' '), V = new Set(L.map(n => this.blocs.get(n))); if (!ici) V.clear(), ['entree', 'depot', 'rue', 'atelier'].forEach(n => V.add(this.blocs.get(n))); // (le portail, l'arche et la rue sont dans le même axe)
       const cs = salleDe(c.camera.position.x, c.camera.position.z); if (cs) for (const n of VUES[cs].split(' ')) V.add(this.blocs.get(n));
       for (const g of this.g.children) if (g.userData.toujours !== true) g.visible = V.has(g);
-      if (UNI.uLampes) this.lampesIci = UNI.uLampes.value = 1 + (this.tresor ? 2 : 0) + (this.torche ? 4 : 0) + Math.min(0.96, this.fete);
+      if (UNI.uLampes) this.lampesIci = UNI.uLampes.value = 1 + (this.tresor ? 2 : 0) + (this.torche ? 4 : 0) + ((this.ombre = ici && this.ombres) ? 8 : 0) + Math.min(0.96, this.fete);
     } else if (this.tenu) { this.tenu = false; if (UNI.uLampes) UNI.uLampes.value = this.lampes0; }
+    if (!vu) this.ombre = false; this.air(ici, vu);
     for (const f of this.quand) f(dt, ego, ici);
+  }
+  // la lumière dans l'air (faisceaux.js) : sous chaque suspension, le jour du portail, le puits ; les poussières
+  air(ici, vu) {
+    if (!this.brume) {
+      if (!vu || this.pret < BLOCS.length) return; const L = [];
+      for (const [x, y, z, , , f, genre] of LAMPES) if (!genre && y > 2.6 && f > 1) L.push({ x, y: YS + y + 0.05, z, r0: 0.2, r1: Math.min(2.3, 0.62 * y), h: Math.min(4.6, y * 0.92), c: '#ffc27a', f: 0.075 * f });
+      L.push({ x: XP, y: YS + 2.5, z: ZF + 1.6, r0: 3.1, r1: 3.6, h: 13, ax: 0, ay: -0.1, az: 1, c: '#bcd4f2', f: 0.3, g: 1 });
+      L.push({ x: -78, y: YS + Math.min(8, voute(-78, 438)), z: 438, r0: 1.0, r1: 1.9, h: 7, c: '#a9cdf0', f: 0.55, g: 2 });
+      this.brume = creerFaisceaux(L, 'souterrain : faisceaux'); this.poussieres = creerPoussieres(this.c.leger ? 160 : 420);
+      for (const m of [this.brume, this.poussieres]) { m.userData.toujours = true; this.g.add(m); }
+    }
+    const jour = 1 - UNI.uNuit.value; this.brume.K.set(1 - 0.75 * Math.min(1, this.fete), this.k * jour, jour, 0); this.poussieres.visible = ici;
   }
   passe(ego, balaie) {
     const dans = balaie ? p => Math.abs(p.x - XP) < 4 && p.z > ZF - 2.4 && p.z < ZF + (p === ego && !this.c.jeu.auVolant ? 5.4 : 7.5) && (p.y === undefined || p.y < HAUT) : p => Math.abs(p.x - XP) < (p.z < ZF ? 11 : 4.5) && p.z > 340 && p.z < ZF + 16.5 && (p.y === undefined || p.y < HAUT);

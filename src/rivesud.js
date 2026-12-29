@@ -16,20 +16,27 @@
 // construireRiveSud(K, loire) (monde.js, juste après construireLoire) : ce qu'elle bâtit rejoint lieux.loire ; ce qu'on renverse
 // est au rang 18 du registre (six boîtes aux lettres au rang 16, celui des caves, qui en avait six : les numéros d'après n'ont
 // pas bougé). Des noms inventés ; aucun fait, aucune date, aucun nom d'ingénieur affiché.
-import { B, C, S, teinter, T } from './modeles.js';
+import { B, C, S, souche, teinter, T } from './modeles.js';
+import * as THREE from 'three';
 import { Atelier } from './engins.js';
+import { Roche, relief } from './tuffeau.js'; // la roche : sa forme, sa matière
+import { feuillages } from './feuillages.js'; // le lierre, les fougères, l'herbe qui retombe : découpés
 import { terrain, LEVEE, SOLS_L, SUD, PONT, zLevee, quaiS, bordS, frontS, piedS, ySud, falaiseS, falaiseE, LIT } from './relief.js';
 import { hasard } from './outils.js';
+import { lod } from './lod.js';
+import { creerFaisceaux } from './faisceaux.js'; // le halo des lampes dans l'air, la nuit
 import { outilsQuartier, MURS, PLAQUE } from './faubourgs.js';
 import { batirEntree, poserBoites } from './caves.js';
 
+const DEMI = { pigeons: [1.35, 1.05], jour: [0.66, 0.8], porte: [1.2, 1.3] }; // (la demi-largeur et la demi-hauteur de ce qu'on taille en haut)
 const RETRAIT = 0.5; // (de combien une façade est en retrait du nu de la roche)
 
 const { TUF, PIERRE, APPUI, MOELLONS, ARD, GRAV, GRAV2, PAVE, BOIS, BOIS2, BOIS_CLAIR, FER } = MURS;
-const TAILLE = '#efe6d3', CLAIR = '#8f8a80', CHAUX = '#f1ebdf', ACIER = '#6f8781', ACIER2 = '#5c736e', NOIR = '#1d1914', HERBE = '#87994c', LIERRE = '#4a5a34';
+const TAILLE = '#efe6d3', CLAIR = '#8f8a80', CHAUX = '#f1ebdf', ACIER = '#6f8781', ACIER2 = '#5c736e', NOIR = '#1d1914', HERBE = '#8b8f56', LIERRE = '#4a5a34';
 const STAB = '#d6bf90'; // (le stabilisé de la voie verte : du sable de Loire compacté, sans goudron)
 const ROCS = ['#e6dabd', '#ded0b0', '#ebe0c6', '#d8c9a8', '#e2d5b8'], CREUX = '#cbbb99', ROCS_N = ['#f1e8d2', '#eadfc6', '#f4ecd9', '#e6dabf', '#eee3cb'], CREUX_N = '#d6c8a9'; // (_N : la falaise qui regarde le nord, toujours à l'ombre : une roche plus blanche)
-const PI = Math.PI;
+const PI = Math.PI, LAMPE = '#ffe1a0', LOIN = '#cfc6b2'; // (LOIN : la roche dans la silhouette)
+const entre = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const NOMS_S = { pont: 'Le pont des Mariniers', quai: 'Quai des Troglodytes', rive: 'Les Troglodytes', chemin: 'Chemin des Caves', voie: 'La voie verte' };
 
 /* ---------------------------------------------------------------- la roche
@@ -40,7 +47,7 @@ export const NOMS_S = { pont: 'Le pont des Mariniers', quai: 'Quai des Troglodyt
 const LITS = [[0, 0.55], [0.07, 0.3], [0.2, 0.05], [0.31, 0.34], [0.345, 0.02], [0.5, 0.12], [0.6, 0.42], [0.64, 0.05], [0.8, 0.2], [0.9, 0.5], [0.95, 0.12], [1, 0.3]];
 const onde = (x, g) => Math.sin(x / 5.3 + g) * 0.5 + Math.sin(x / 2.1 + g * 2.7) * 0.27 + Math.sin(x / 13.7 + g * 0.6) * 0.6;
 export function falaise(o) {
-  const { s, graine: g } = o, RO = s < 0 ? ROCS_N : ROCS, CR = s < 0 ? CREUX_N : CREUX, at = new Atelier(), G = [], rr = hasard(g * 91 + 7);
+  const { s, graine: g } = o, RO = (s < 0 ? ROCS_N : ROCS).map(c => new THREE.Color(c)), CR = new THREE.Color(s < 0 ? CREUX_N : CREUX), at = new Atelier(), lo = new Atelier(), G = [], F = [], rr = hasard(g * 91 + 7), R = new Roche();
   const xs = []; for (let x = o.x0; x < o.x1; x += (1.5 + 0.9 * rr()) * (o.large ? o.large(x) : 1)) xs.push(x); xs.push(o.x1);
   const bords = (o.trous || []).flatMap(([x, a]) => [x - a, x + a]), X = xs.filter(x => bords.every(b => Math.abs(b - x) > 0.45)).concat(bords).sort((a, b) => a - b);
   const calme = x => { let k = 1; for (const [c, d] of o.calme || []) k = Math.min(k, Math.max(0, Math.min(1, (Math.abs(x - c) - d) / 1.8))); return k; };
@@ -52,41 +59,67 @@ export function falaise(o) {
   }));
   // les trous : la première rangée au-dessus d'une ouverture descend à son linteau
   const trou = x => (o.trous || []).find(([c, a]) => Math.abs(x - c) < a + 0.01);
-  const R0 = X.map((x, c) => { const q = trou(x); if (!q) return 0; let k = P[c].findIndex(p => p[1] >= o.bas(q[0]) + q[2]); if (k < 1) k = nl - 1; P[c][k][1] = o.bas(q[0]) + q[2]; P[c][k][2] = o.z(x); return k; });
+  // (29/12/2026 : la même rangée d'un bord à l'autre d'une ouverture ; avant, chaque colonne la sienne, et des triangles vides au
+  // ras des linteaux)
+  const R0 = X.map(() => 0);
+  for (const q of o.trous || []) {
+    const l = X.flatMap((x, c) => (Math.abs(x - q[0]) < q[1] + 0.01 ? [c] : [])), h = o.bas(q[0]) + q[2], k = Math.max(...l.map(c => { const i = P[c].findIndex(p => p[1] >= h); return i < 1 ? nl - 1 : i; }));
+    for (const c of l) { R0[c] = k; P[c][k][1] = h; P[c][k][2] = o.z(X[c]); for (let j = k - 1; j > 0; j--) P[c][j][1] = Math.min(P[c][j][1], P[c][j + 1][1] - 0.08); for (let j = k + 1; j < nl - 1; j++) P[c][j][1] = Math.max(P[c][j][1], P[c][j - 1][1] + 0.05); }
+  }
+  /* (29/12/2026) La forme fine : chaque facette de cette charpente est recoupée tous les 45 cm environ, poussée par le relief
+     (tuffeau.js : blocs, fractures, lits), lissée. Devant une façade, le relief se tait (il renaît au-dessus de son linteau) ; à la
+     lèvre et au pied il s'éteint. Une seule formule d'après la place : deux facettes voisines se raccordent. */
+  const vif = (x, y) => { let k = calme(x); for (const [c, a, h] of o.trous || []) if (Math.abs(x - c) < a + 1.9) k = Math.max(k, entre(o.bas(c) + h + 0.25, o.bas(c) + h + 1.5, y)); return k * entre(o.haut(x) - 0.05, o.haut(x) - 0.9, y); };
+  // là où l'on a taillé un jour, un pigeonnier, une porte haute (plats : [x, y, demi-largeur, demi-hauteur]), la paroi est dressée
+  const brut = (x, y) => { let c = 0; while (c < X.length - 2 && X[c + 1] < x) c++; const z = q => { let k = 0; while (k < nl - 2 && q[k + 1][1] < y) k++; const t = Math.max(0, Math.min(1, (y - q[k][1]) / (q[k + 1][1] - q[k][1] || 1))); return q[k][2] + (q[k + 1][2] - q[k][2]) * t; }, u = (x - X[c]) / (X[c + 1] - X[c]); return z(P[c]) * (1 - u) + z(P[c + 1]) * u; };
+  const plats = (o.plats || []).map(q => [...q, brut(q[0], q[1])]);
+  const surface = (x, y, z0) => { let z = z0 + s * pousse(x, y); for (const [px, py, l, h, zp] of plats) if (Math.abs(x - px) < l + 1.3 && Math.abs(y - py) < h + 1.3) { const k = entre(1.2, 0.3, Math.hypot(Math.max(0, Math.abs(x - px) - l), Math.max(0, Math.abs(y - py) - h))); z += (zp - z) * k; } return z; };
+  const pousse = (x, y) => { const k = vif(x, y); return k > 0 ? k * relief(x, y, g) * (o.franc ? o.franc(x) : 1) : 0; };
+  const nx = X.map((x, c) => (c < X.length - 1 ? Math.max(1, Math.round((X[c + 1] - x) / (o.fin && !o.fin(x) ? 3 : 0.45))) : 0)), ny = LITS.map(([t], k) => (k < nl - 1 ? Math.max(1, Math.round((LITS[k + 1][0] - t) * (o.epais || 12) / 0.42)) : 0)), K0 = ny.map((_, k) => ny.slice(0, k).reduce((a, b) => a + b, 0)), VU = new Map(), VN = s < 0 ? 1 : 0;
+  let C0 = 0; const col = new THREE.Color();
+  const pt = (c, i, k, j) => { // le sommet fin : colonne c (i sur nx), rangée k (j sur ny)
+    if (i === nx[c]) { c++; i = 0; } const cle = (OC[c] + i) * 512 + K0[k] + j; let n = VU.get(cle); if (n !== undefined) return n;
+    const u = i ? i / nx[c] : 0, v = ny[k] ? j / ny[k] : 0, a = P[c][k], d = P[c][Math.min(nl - 1, k + 1)], b = i ? P[c + 1][k] : a, e = i ? P[c + 1][Math.min(nl - 1, k + 1)] : d, m = q => (a[q] * (1 - u) + b[q] * u) * (1 - v) + (d[q] * (1 - u) + e[q] * u) * v;
+    const x = m(0), y = m(1), q = pousse(x, y), y0 = o.bas(x), y1 = o.haut(x), t = (y - y0) / Math.max(0.5, y1 - y0);
+    // la couleur : celle du lit ; l'ombre des creux, le dessous des surplombs, le pied
+    col.copy(RO[Math.floor(Math.abs(Math.sin(k * 5.1 + Math.floor(x / 7) * 1.7 + g)) * 4.99)]).lerp(RO[VN], 0.55);
+    const creux = 1 - 0.95 * Math.max(0, 0.02 - q) - 0.5 * Math.max(0, saillie(x, Math.min(1, t + 0.06)) - saillie(x, t)) * calme(x);
+    n = R.sommet(x, y, surface(x, y, m(2)), col, Math.max(0.45, creux) * (0.74 + 0.26 * entre(0, 1.3, y - y0)), Math.max(0, y1 - y), Math.max(0, y - y0 - 0.3)); VU.set(cle, n); return n;
+  };
+  const OC = X.map((_, c) => { const v = C0; C0 += nx[c]; return v; });
   // les joues et le plafond d'une ouverture : du bord de la roche, tel qu'il est, au fond (Teddy : une maison troglodyte est
   // tout entière dans la roche)
   for (const [tx, ta, , prof] of o.trous || []) {
     if (!prof) continue; const zf = x => o.z(x) - s * prof;
-    for (const k of [-1, 1]) { const c = X.indexOf(tx + k * ta); if (c < 0) continue; for (let i = 0; i < R0[c]; i++) { const a = P[c][i], b = P[c][i + 1]; at.quad(a, [a[0], a[1], zf(a[0])], [b[0], b[1], zf(b[0])], b, CR, T.enduit, [-k, 0, 0]); } }
-    for (let c = 0; c < X.length - 1; c++) if (Math.abs((X[c] + X[c + 1]) / 2 - tx) < ta) { const a = P[c][R0[c]], b = P[c + 1][R0[c + 1]]; at.quad(a, b, [b[0], b[1], zf(b[0])], [a[0], a[1], zf(a[0])], CR, T.enduit, [0, -1, 0]); }
+    for (const k of [-1, 1]) { const c = X.indexOf(tx + k * ta); if (c < 0) continue; for (let i = 0; i < R0[c]; i++) { const a = P[c][i], b = P[c][i + 1]; R.pan([a, b, [b[0], b[1], zf(b[0])], [a[0], a[1], zf(a[0])]], [-k, 0, 0], CR, 0.86, 0.52); } }
+    for (let c = 0; c < X.length - 1; c++) if (Math.abs((X[c] + X[c + 1]) / 2 - tx) < ta) { const a = P[c][R0[c]], b = P[c + 1][R0[c + 1]]; R.pan([a, b, [b[0], b[1], zf(b[0])], [a[0], a[1], zf(a[0])]], [0, -1, 0], CR, 0.7, 0.42); }
   }
   for (let c = 0; c < X.length - 1; c++) {
     const xm = (X[c] + X[c + 1]) / 2, k0 = trou(xm) ? Math.max(R0[c], R0[c + 1]) : 0;
     for (let k = k0; k < nl - 1; k++) {
-      const creux = LITS[k + 1][1] - LITS[k][1] < -0.2, col = creux ? CR : RO[Math.floor(Math.abs(Math.sin(k * 5.1 + Math.floor(xm / 7) * 1.7 + g)) * 4.99)];
-      at.quad(P[c][k], P[c + 1][k], P[c + 1][k + 1], P[c][k + 1], col, T.enduit, [0, creux ? 0.4 : 0.1, s]);
+      for (let i = 0; i < nx[c]; i++) for (let j = 0; j < ny[k]; j++) { const h = j + 1 === ny[k], a = pt(c, i, k, j), b = pt(c, i + 1, k, j), d = pt(c, i + 1, h ? k + 1 : k, h ? 0 : j + 1), e = pt(c, i, h ? k + 1 : k, h ? 0 : j + 1), E = [0, 0.1, s]; if ((i + j) & 1) { R.tri(a, b, d, E); R.tri(a, d, e, E); } else { R.tri(a, b, e, E); R.tri(b, d, e, E); } }
+      // (de loin : la charpente seule, dans la silhouette du quartier)
+      lo.quad(P[c][k], P[c + 1][k], P[c + 1][k + 1], P[c][k + 1], LOIN, T.pierre, [0, 0.1, s]);
     }
     // le chapeau : la lèvre d'herbe, puis la pente jusqu'au terrain, derrière
-    const a = P[c][nl - 1], b = P[c + 1][nl - 1], L = (p, x) => [p[0], p[1] + 0.26, o.z(x) - s * 0.5], F = x => [x, o.yf(x) + (o.yf(x) > 2 ? 0.06 : -0.3), o.z(x) - s * (o.fond(x) + 1.5)], la = L(a, X[c]), lb = L(b, X[c + 1]);
-    at.quad(a, b, lb, la, HERBE, T.herbe, [0, 1, s * 0.5]); at.quad(la, lb, F(X[c + 1]), F(X[c]), HERBE, T.herbe, [0, 1, 0]);
-    { // l'herbe qui retombe : une frange basse et inégale, jamais des dents
-      const n = 3, pt = (u, m) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - m, a[2] + (b[2] - a[2]) * u + s * 0.06], d = i => (i === 0 ? 0.1 + 0.16 * Math.abs(Math.sin(X[c] * 3.1)) : i === n ? 0.1 + 0.16 * Math.abs(Math.sin(X[c + 1] * 3.1)) : 0.08 + 0.34 * rr());
-      let m0 = d(0); for (let i = 0; i < n; i++) { const m1 = d(i + 1); at.quad(pt(i / n, -0.03), pt((i + 1) / n, -0.03), pt((i + 1) / n, m1), pt(i / n, m0), HERBE, T.herbe, [0, 0.4, s]); m0 = m1; }
-    }
+    const a = P[c][nl - 1], b = P[c + 1][nl - 1], L = (p, x) => [p[0], p[1] + 0.26, o.z(x) - s * 0.5], Fo = x => [x, o.yf(x) + (o.yf(x) > 2 ? 0.06 : -0.3), o.z(x) - s * (o.fond(x) + 1.5)], la = L(a, X[c]), lb = L(b, X[c + 1]);
+    at.quad(a, b, lb, la, HERBE, T.herbe, [0, 1, s * 0.5]); at.quad(la, lb, Fo(X[c + 1]), Fo(X[c]), HERBE, T.herbe, [0, 1, 0]);
+    // l'herbe qui retombe de la lèvre : des touffes découpées (feuillages.js)
+    if (Math.abs(xm) < 330 && b[1] - o.bas(xm) > 2.5) F.push({ g: 'herbe', x: xm, y: (a[1] + b[1]) / 2 + 0.16, z: (a[2] + b[2]) / 2 + s * 0.05, l: (b[0] - a[0]) * 1.12, h: 0.7 + 0.45 * rr(), s, pente: (b[1] - a[1]) / (b[0] - a[0] || 1), biais: (b[2] - a[2]) / (b[0] - a[0] || 1) });
   }
   // un écran derrière la roche : le soleil passait par la tranche de la feuille (des liserés clairs au pied et contre les murs)
-  for (let x = o.x0; x < o.x1; x += 3) { const b = Math.min(o.x1, x + 3); if (o.perce && b > o.perce[0] && x < o.perce[1]) continue; /* (le portail des Caves) */ if (Math.min(o.haut(x) - o.bas(x), o.haut(b) - o.bas(b)) < 3.4) continue; const q = t => o.z(t) - s * Math.max(0.3, o.fond(t) - 0.35); at.quad([x, o.bas(x) - 1.5, q(x)], [b, o.bas(b) - 1.5, q(b)], [b, o.haut(b) - 0.1, q(b)], [x, o.haut(x) - 0.1, q(x)], CREUX, T.enduit, [0, 0, s]); }
+  for (let x = o.x0; x < o.x1; x += 3) { const b = Math.min(o.x1, x + 3); if (o.perce && b > o.perce[0] && x < o.perce[1]) continue; /* (le portail des Caves) */ if (Math.min(o.haut(x) - o.bas(x), o.haut(b) - o.bas(b)) < 3.4) continue; const q = t => o.z(t) - s * Math.max(0.3, o.fond(t) - 0.35); at.quad([x, o.bas(x) - 1.5, q(x)], [b, o.bas(b) - 1.5, q(b)], [b, o.haut(b) - 0.1, q(b)], [x, o.haut(x) - 0.1, q(x)], '#6f6654', T.lisse, [0, 0, s]); }
   G.push(...at.geos());
-  // du lierre qui descend de la lèvre, des buissons accrochés aux bancs, des blocs tombés au pied ; jamais devant une façade
-  for (let x = o.x0 + 4; x < o.x1 - 4; x += 5 + 7 * rr()) {
-    if (o.haut(x) - o.bas(x) < 4 || Math.abs(x) > 330) continue; const y1 = o.haut(x), h = y1 - o.bas(x), k = rr();
-    if (k < 0.45) { const n = 3 + Math.floor(rr() * 5), q = (rr() - 0.5) * 0.7; for (let i = 0; i < n; i++) { const c = i % 2 ? LIERRE : '#55663c', y = y1 - 0.2 - 0.55 * i; if (calme(x) < 0.4 && i > 2) break; G.push(teinter(S(0.62 - 0.06 * i, c, x + q * i * 0.4 + (rr() - 0.5) * 0.5, y, o.z(x) + s * (saillie(x, (y - y1 + h) / h) + 0.1), 1.15, 0.85, 0.42, 0), c, T.feuillage)); } }
-    else if (k < 0.7) { const t = [0.35, 0.64, 0.95][Math.floor(rr() * 3)], c = rr() < 0.5 ? '#6b5a3e' : '#5d6b3a'; if (calme(x) > 0.5 || t > 0.9) G.push(teinter(S(0.35 + 0.3 * rr(), c, x, o.bas(x) + h * t + 0.25, o.z(x) + s * (saillie(x, t) + 0.05), 1.3, 0.8, 0.8, 0), c, T.feuillage)); }
-    else if (calme(x) > 0.9) for (let i = 0; i < 3; i++) { const r = 0.18 + 0.28 * rr(), c = RO[i]; G.push(teinter(S(r, c, x + (rr() - 0.5) * 2, o.bas(x) + r * 0.35 + (o.pied || 0), o.z(x) + s * (1.0 + rr() * 0.7), 1.3, 0.75, 1, 0), c, T.enduit)); }
+  // où est vraiment la roche (z) en x, à la hauteur y du monde : lue dans sa charpente, relief compris (le banc rivesud : les façades en retrait)
+  const nu = (x, y) => surface(x, y, brut(x, y));
+  // du lierre qui descend de la lèvre, des fougères et des touffes accrochées aux bancs, des blocs tombés au pied ; jamais devant une façade
+  for (let x = o.x0 + 4; x < o.x1 - 4; x += 3.4 + 5 * rr()) {
+    if (o.haut(x) - o.bas(x) < 4 || Math.abs(x) > 330) continue; const y1 = o.haut(x), y0 = o.bas(x), h = y1 - y0, k = rr(), libre = calme(x);
+    if (k < 0.42) { const H = Math.min(h * 0.75, 1.8 + 3.6 * rr()) * (libre < 0.4 ? 0.5 : 1), l = 1.4 + 2.2 * rr(); F.push({ g: 'lierre', x, y: y1 + 0.12, l, h: H, s, nu, trait: 0.06 }); if (rr() < 0.5) F.push({ g: 'lierre', x: x + l * 0.45, y: y1 + 0.1, l: l * 0.7, h: H * 0.6, s, nu, trait: 0.12 }); }
+    else if (k < 0.78) { const t = [0.35, 0.64, 0.9, 0.52][Math.floor(rr() * 4)]; if (libre > 0.6 || t > 0.85) F.push({ g: rr() < 0.55 ? 'fougere' : 'touffe', x, y: y0 + h * t, z: nu(x, y0 + h * t), l: 0.7 + 0.5 * rr(), h: 0.6 + 0.35 * rr(), s }); }
+    else if (libre > 0.9) for (let i = 0; i < 4; i++) { const r = 0.14 + 0.34 * rr() * rr(), bx = x + (rr() - 0.5) * 2.6; R.bloc(bx, y0 + r * 0.32 + (o.pied || 0), nu(x, y0 + 0.5) + s * (0.45 + rr() * 0.8), r, RO[i], g + i); }
   }
-  // où est vraiment la roche (z) en x, à la hauteur y du monde : lue dans ses facettes (le banc rivesud : les façades en retrait)
-  const nu = (x, y) => { let c = 0; while (c < X.length - 2 && X[c + 1] < x) c++; const z = q => { let k = 0; while (k < nl - 2 && q[k + 1][1] < y) k++; const t = Math.max(0, Math.min(1, (y - q[k][1]) / (q[k + 1][1] - q[k][1] || 1))); return q[k][2] + (q[k + 1][2] - q[k][2]) * t; }, u = (x - X[c]) / (X[c + 1] - X[c]); return z(P[c]) * (1 - u) + z(P[c + 1]) * u; };
-  return { G, saillie, nu };
+  return { G, saillie, nu, R, F, LO: lo.geos() };
 }
 
 /* ---------------------------------------------------------------- les panneaux */
@@ -102,8 +135,8 @@ const PLAN_VOIE = (c, W, H) => {
 
 /* ---------------------------------------------------------------- la construction */
 export function* construireRiveSud(K, loire) {
-  const { scene, atlas, plan, planter, col, plusTard } = K; void scene;
-  const lieux = { maisons: [], garees: [], flaques: [], mobilier: [], fenetres: [], reperes: [], entrees: [], biais: [], pont: { ...PONT }, voies: [] }, reseau = [];
+  const { scene, atlas, plan, planter, col, plusTard } = K;
+  const roches = [], lieux = { lueurs: [], maisons: [], garees: [], flaques: [], mobilier: [], fenetres: [], reperes: [], entrees: [], biais: [], pont: { ...PONT }, voies: [] }, reseau = [];
   const O = outilsQuartier(K, { rang: 18, graine: 271228, sols: SOLS_L, lieux, vie: {} });
   const { rr, zone, ouvrir, repere, mailler, boite, sansHerbe, ruban, sole, poserLogis, boiteAuxLettres, corbeille, panneau, reverbere, COUL_BOITES, pioche } = O;
   const noms = ['Les Troglodytes, à l\'ouest', 'Les Troglodytes, le pont', 'Les Troglodytes, à l\'est', 'Le chemin des Caves', 'Le pont des Mariniers', 'La voie verte, à l\'ouest', 'La voie verte, à l\'est'], Z7 = noms.map(zone);
@@ -117,10 +150,18 @@ export function* construireRiveSud(K, loire) {
   rochers(); coteau();
   yield;
   const groupes = mailler(Z7);
+  // la roche et ses feuillages, dans le groupe de près de leur quartier
+  for (const [F, zoneDe] of roches) {
+    for (const [k, m] of F.R.maillages(zoneDe, 'la roche')) { groupes[k].proche.add(m); m.updateMatrixWorld(); }
+    yield;
+    for (const [k, m] of feuillages(F.F, zoneDe, 'feuillages de la falaise')) { groupes[k].proche.add(m); lod.ajouter(m, { taille: 0.16, boite: m.geometry.boundingBox }); }
+    F.F = F.R = F.LO = null; yield;
+  }
   yield;
   plusTard.push(() => { for (const [x0, z0, x1, z1, sur, sous] of hautes) { const b = col.boite(x0, z0, x1, z1); if (sur !== null) b.sur = sur; if (sous !== null) b.sous = sous; } });
   // tout rejoint la Loire
   for (const k of ['maisons', 'garees', 'flaques', 'fenetres', 'reperes', 'biais']) loire.lieux[k].push(...lieux[k]);
+  { const f = creerFaisceaux(lieux.lueurs.map(([x, y, z, r0, r1, h, k]) => ({ x, y, z, r0, r1, h, c: '#ffc987', f: k })), 'les lueurs du quai'); f.regler(130); f.visible = false; scene.add(f); lieux.brume = f; }
   loire.lieux.mobilierSud = lieux.mobilier; loire.lieux.sud = { ...lieux, front: x => zS(x, frontS(x)) }; loire.reseau.push(...reseau); loire.groupes.push(...groupes);
   return { lieux, groupes };
 
@@ -171,7 +212,7 @@ export function* construireRiveSud(K, loire) {
       hautes.push([x - 0.5, z - 0.5, x + 0.5, z + 0.5, PONT.dessous, null]); lieux.flaques.push([x, z + e * 1.4, 4.4, []]); H.LO.push(B(0.95, 2.9, 0.95, TUF, x, Y + 1.45, z));
       if (s === -e) atlas.poser(320, 96, (c, W, HH) => { c.fillStyle = '#ebe0c6'; c.fillRect(0, 0, W, HH); c.fillStyle = '#4a4234'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 34px Georgia, serif'; c.fillText('PONT', W / 2, HH * 0.3); c.fillText('DES MARINIERS', W / 2, HH * 0.7); }, 0.86, 0.26, x, Y + 2.1, z + e * 0.49, e > 0 ? 0 : PI);
     }
-    for (const v of [22.5, 42, 61, 80, 99]) { const s = v % 2 ? 1 : -1; reverbere(xp + s * (bord - 0.32), za + v, -s, 0, y); }
+    for (const v of [22.5, 42, 61, 80, 99]) { const s = v % 2 ? 1 : -1; lieux.lueurs.push([xp + s * (bord - 0.32) - s, y + 4.35, za + v, 0.16, 1.9, 4.3, 0.42]); reverbere(xp + s * (bord - 0.32), za + v, -s, 0, y); }
     H.G.push(...at.geos()); H.D.push(...ad.geos());
     // la carte, le réseau, le repère
     plan.push({ t: 'l', pts: [[xp, za + 2], [xp, zS(xp, V - 2)]], c: '#77848a', w: 6.4 });
@@ -199,7 +240,7 @@ export function* construireRiveSud(K, loire) {
     for (const xe of [-30, 110]) { enS(xe); const n = 17, va = bordS(xe), vb = SUD.eau - 0.6, pas = (va - vb) / n; for (let k = 0; k < n; k++) { const y = Y - (k + 0.5) * (Y + 1.3) / n; H.G.push(B(2.4, 0.6, pas + 0.06, PIERRE, xe, y - 0.16, zS(xe, va - (k + 0.5) * pas))); } }
     // les platanes, les réverbères, les bancs face au fleuve, les corbeilles
     const loin = (x, m) => Math.abs(x - PONT.x) > m;
-    for (let x = X0 + 8, k = 0; x < X1; x += 13, k++) { enS(x); if (!loin(x, 11)) continue; const z = zS(x, 118.12); if (k % 2) { planter('platane', x, Y, z - 0.05, 8 + rr() * 1.6, { R: 2.7 }); boite(x - 0.3, z - 0.35, x + 0.3, z + 0.25); plan.push({ t: 'a', x, z, r: 2.2 }); H.S.push(teinter(B(1.1, 0.03, 0.8, '#7a5c3f', x, Y + 0.03, z), '#7a5c3f', T.terre)); } else reverbere(x, z - 0.1, 0, 1, Y); }
+    for (let x = X0 + 8, k = 0; x < X1; x += 13, k++) { enS(x); if (!loin(x, 11)) continue; const z = zS(x, 118.12); if (k % 2) { planter('platane', x, Y, z - 0.05, 8 + rr() * 1.6, { R: 2.7 }); boite(x - 0.3, z - 0.35, x + 0.3, z + 0.25); plan.push({ t: 'a', x, z, r: 2.2 }); H.S.push(teinter(B(1.1, 0.03, 0.8, '#7a5c3f', x, Y + 0.03, z), '#7a5c3f', T.terre)); } else { reverbere(x, z - 0.1, 0, 1, Y); lieux.lueurs.push([x, Y + 4.35, z + 0.9, 0.16, 1.9, 4.3, 0.42]); } }
     for (const [i, x] of [-150.5, -85.5, -33.5, 18.5, 70.5, 109.5, 161.5].entries()) { enS(x); const z = zS(x, 117.85); H.G.push(bois(B(1.8, 0.07, 0.44, BOIS_CLAIR, x, Y + 0.47, z), BOIS_CLAIR), B(0.16, 0.44, 0.4, CLAIR, x - 0.66, Y + 0.23, z), B(0.16, 0.44, 0.4, CLAIR, x + 0.66, Y + 0.23, z)); boite(x - 0.9, z - 0.24, x + 0.9, z + 0.24, false, 0.5); if (i % 2) corbeille(x + 1.5, z, Y); }
     // le réseau, la carte, les repères ; des voitures garées dans les cours
     const P = []; for (let x = X0 + 6; x <= X1 - 5; x += 12.5) if (loin(x, 10.5)) P.push([+x.toFixed(2), +zS(x, V).toFixed(2)]); for (const x of [PONT.x - 9, PONT.x, PONT.x + 9]) P.push([+x.toFixed(2), +zS(x, V).toFixed(2)]); P.sort((a, b) => a[0] - b[0]); reseau.push({ cout: 1.1, points: P }); lieux.ligne = P;
@@ -231,10 +272,12 @@ export function* construireRiveSud(K, loire) {
         calme.push([x, w / 2]);
         // sa cheminée, qui sort de l'herbe au-dessus ; devant : un banc, des pots, une treille, sa boîte aux lettres
         const F = (u, v) => [x + s * u, zc + s * (d / 2 + v)];
-        { const t = s < 0 ? falaiseS(x) : falaiseE(x), zc2 = z - s * 2.1, k = (i % 2 ? 1 : -1) * w * 0.22; H.G.push(B(0.8, 2.6, 0.66, TUF, x + k, t + 0.8, zc2), B(0.96, 0.12, 0.82, APPUI, x + k, t + 2.1, zc2)); for (const e of [-0.17, 0.17]) H.G.push(B(0.17, 0.32, 0.17, '#9a5a3e', x + k + e, t + 2.32, zc2)); H.LO.push(B(0.8, 2.6, 0.66, TUF, x + k, t + 0.8, zc2)); }
+        { const t = s < 0 ? falaiseS(x) : falaiseE(x), zc2 = z - s * 2.1, k = (i % 2 ? 1 : -1) * w * 0.22; H.G.push(B(0.8, 2.6, 0.66, TUF, x + k, t + 0.8, zc2), B(0.96, 0.12, 0.82, APPUI, x + k, t + 2.1, zc2)); for (const e of [-0.17, 0.17]) H.G.push(souche(B(0.17, 0.32, 0.17, '#9a5a3e', x + k + e, t + 2.32, zc2))); H.LO.push(B(0.8, 2.6, 0.66, TUF, x + k, t + 0.8, zc2)); }
         const Yy = (px, pz) => (s < 0 ? Y + 0.02 : terrain(px, pz));
         { const [bx, bz] = F(us[(kp + 1) % n], 0.45), yy = Yy(bx, bz); H.G.push(B(1.5, 0.1, 0.4, PIERRE, bx, yy + 0.47, bz), B(0.2, 0.46, 0.32, PIERRE, bx - 0.5, yy + 0.22, bz), B(0.2, 0.46, 0.32, PIERRE, bx + 0.5, yy + 0.22, bz)); boite(bx - 0.75, bz - 0.22, bx + 0.75, bz + 0.22, false, 0.52); }
         for (const e of [-0.95, 0.95]) { const [px, pz] = F(us[kp] + e, 0.42), yy = Yy(px, pz); H.G.push(C(0.2, 0.15, 0.34, 8, '#9a5a3e', px, yy + 0.17, pz), feuil(S(0.25, '#4d6a34', px, yy + 0.5, pz), '#4d6a34')); }
+        // sa lanterne, à côté de la porte : elle s'allume le soir, son halo dans l'air (faisceaux.js), sa flaque au sol
+        { const [lx, lz] = F(us[kp] + 0.86, 0.2), yl = y(x) + 2.28, fz = s * 0.2; H.G.push(teinter(B(0.13, 0.24, 0.13, LAMPE, lx, yl, lz), LAMPE, T.lampe)); H.D.push(B(0.19, 0.03, 0.19, NOIR, lx, yl + 0.14, lz), B(0.1, 0.06, 0.1, NOIR, lx, yl + 0.18, lz), B(0.16, 0.03, 0.16, NOIR, lx, yl - 0.13, lz), B(0.03, 0.03, 0.24, NOIR, lx, yl + 0.21, lz - fz / 2), ...[-1, 1].flatMap(a => [-1, 1].map(b => B(0.015, 0.25, 0.015, NOIR, lx + a * 0.07, yl, lz + b * 0.07)))); lieux.lueurs.push([lx, yl - 0.1, lz, 0.12, 0.95, 2.1, 0.32]); lieux.flaques.push([lx, lz + s * 0.5, 2.2, []]); }
         if (i % 4 === 1) { const l = w - 1, y0 = y(x); for (const e of [-l / 2, 0, l / 2]) { const [px, pz] = F(e, 2.3); H.G.push(bois(B(0.11, 2.5, 0.11, BOIS, px, y0 + 1.25, pz), BOIS)); boite(px - 0.1, pz - 0.1, px + 0.1, pz + 0.1); const [qx, qz] = F(e, 1.15); H.G.push(bois(B(0.08, 0.1, 2.4, BOIS, qx, y0 + 2.52, qz), BOIS)); } for (const v of [0.5, 1.4, 2.3]) { const [px, pz] = F(0, v); H.G.push(bois(B(l + 0.4, 0.07, 0.07, BOIS, px, y0 + 2.6, pz), BOIS)); } for (let k = 0; k < 9; k++) { const [px, pz] = F((rr() - 0.5) * l, 0.4 + rr() * 2); H.D.push(teinter(C(0.02, 0.03, 1.6, 4, '#7a6146', px, y0 + 2.68, pz, 'x', rr() * 2), '#7a6146', T.bois)); } }
         if (s < 0 && boitesL < 6 && !o.sansBoite) { const [bx, bz] = F(-w / 2 - 0.2, 1.3); const it = boiteAuxLettres(bx, bz, cap, pioche(COUL_BOITES), Y + 0.02); it.rang = 16; boitesL++; }
         lieux.entrees.push({ id, modele: genre, x, z: zc + s * d / 2, y: y(x), cap, large: w, devant: { x: x + s * us[kp], z: zc + s * (d / 2 + 1.4) }, maison: q });
@@ -249,12 +292,18 @@ export function* construireRiveSud(K, loire) {
     return { calme, trous };
   }
   // les jours, les pigeonniers et les portes hautes, taillés dans la roche entre les façades
+  function platsDe(L, y) { return L.map(([x, genre, h]) => [x, y(x) + h - (genre === 'porte' ? 0.2 : 0), ...DEMI[genre]]); }
   function tailles(L, { s, zN, y, F, zoneDe }) {
     for (const [x, genre, h] of L) {
-      en(zoneDe(x)); const y0 = y(x) + h, H0 = (s < 0 ? falaiseS(x) - 0.5 : falaiseE(x)) - y(x), z = zN(x) + s * (F.saillie(x, h / H0) - 0.05), P = (u, v, l, hh, c, e = 0.3) => H.G.push(B(l, hh, e, c, x + u, y0 + v, z));
-      if (genre === 'jour') { P(0, 0, 1.15, 1.35, TAILLE, 0.42); P(0, 0, 0.8, 1.0, NOIR, 0.46); P(0, -0.74, 1.35, 0.14, APPUI, 0.6); H.D.push(B(0.05, 1.0, 0.5, BOIS2, x, y0, z), B(0.8, 0.05, 0.5, BOIS2, x, y0 + 0.1, z)); }
-      else if (genre === 'pigeons') { P(0, 0, 2.5, 1.9, PIERRE, 0.36); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) P(-1.0 + i * 0.4, -0.66 + j * 0.44, 0.2, 0.24, NOIR, 0.4); P(0, -1.02, 2.7, 0.12, APPUI, 0.6); }
-      else { P(0, 0, 1.3, 2.2, TAILLE, 0.42); P(0, -0.05, 0.95, 1.95, '#4f6f5f', 0.46); H.G.push(bois(B(2.4, 0.1, 1.1, BOIS, x, y0 - 1.12, z + s * 0.6), BOIS)); for (const e of [-1.15, 0, 1.15]) H.G.push(B(0.05, 0.95, 0.05, FER, x + e, y0 - 0.6, z + s * 1.12)); H.G.push(B(2.4, 0.05, 0.05, FER, x, y0 - 0.12, z + s * 1.12)); for (const e of [-0.9, 0.9]) H.G.push(bois(B(0.12, 0.7, 0.12, BOIS, x + e, y0 - 1.45, z + s * 0.35), BOIS)); } // (la porte haute et son balcon)
+      en(zoneDe(x)); const y0 = y(x) + h, [dl, dh] = DEMI[genre];
+      // (29/12/2026 : au ras de la roche là où elle avance le plus dans leur cadre ; avant, une boîte qui dépassait d'un côté et
+      // que la roche coupait de l'autre)
+      let av = -1e9; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) av = Math.max(av, s * F.nu(x + dl * i / 3, y0 + dh * j / 3));
+      const z = s * av, P = (u, v, l, hh, c, pr = 0.05, ty) => { const q = B(l, hh, 1.1, c, x + u, y0 + v, z + s * (pr - 0.55)); H.G.push(ty === undefined ? q : teinter(q, c, ty)); };
+      const cadre = (l, hh, e, c) => { for (const k of [-1, 1]) P(k * (l + e) / 2, 0, e, hh + 2 * e, c, 0.09); P(0, (hh + e) / 2, l, e, c, 0.09); };
+      if (genre === 'jour') { cadre(0.8, 1.0, 0.17, TAILLE); P(0, 0, 0.8, 1.0, '#2d3846', -0.04); P(0, -0.6, 1.3, 0.13, APPUI, 0.17); P(0, 0, 0.05, 1.0, BOIS2, 0.0); P(0, 0.1, 0.8, 0.05, BOIS2, 0.0); }
+      else if (genre === 'pigeons') { P(0, 0, 2.5, 1.9, PIERRE, 0.04); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { P(-1.0 + i * 0.4, -0.66 + j * 0.44, 0.19, 0.23, NOIR, 0.045); P(-1.0 + i * 0.4, -0.8 + j * 0.44, 0.26, 0.04, APPUI, 0.12); } P(0, -1.02, 2.7, 0.12, APPUI, 0.16); P(0, 0.99, 2.7, 0.1, APPUI, 0.14); }
+      else { cadre(0.95, 1.95, 0.17, TAILLE); P(0, 0, 0.95, 1.95, '#4f6f5f', 0.0, T.bois); H.G.push(bois(B(2.4, 0.1, 1.5, BOIS, x, y0 - 1.12, z + s * 0.35), BOIS)); for (const e of [-1.15, 0, 1.15]) H.G.push(B(0.05, 0.95, 0.05, FER, x + e, y0 - 0.6, z + s * 1.05)); H.G.push(B(2.4, 0.05, 0.05, FER, x, y0 - 0.12, z + s * 1.05), B(2.4, 0.04, 0.04, FER, x, y0 - 0.6, z + s * 1.05)); for (const e of [-1.17, 1.17]) H.G.push(B(0.04, 0.05, 1.05, FER, x + e, y0 - 0.12, z + s * 0.52)); for (const e of [-0.9, 0.9]) H.G.push(bois(B(0.12, 0.7, 0.12, BOIS, x + e, y0 - 1.45, z + s * 0.2), BOIS)); } // (la porte haute et son balcon)
     }
   }
   function rochers() {
@@ -263,20 +312,23 @@ export function* construireRiveSud(K, loire) {
       [PONT.x, 'troglo', { w: 11.4, deux: true, mur: TUF, sansBoite: true }], [59, 'vigneron'], [71, 'troglo', { w: 9.4, deux: true }], [84.5, 'troglo', { w: 7.8 }], [96, 'remise'], [109.5, 'troglo', { w: 9.4, deux: true }], [122, 'vigneron'], [135, 'troglo', { w: 8.6 }], [147.5, 'fronton'], [159.5, 'troglo', { w: 8.6, mur: CHAUX }], [172, 'vigneron'], [184, 'troglo', { w: 7.4 }], [196, 'muree']];
     const { calme, trous } = creuser(L, { cap: PI, zN, y, s: -1, zoneDe, nom: 'troglo' });
     // la roche, d'un bout à l'autre, par tronçons de zone
-    const F = falaise({ x0: -440, x1: 440, large: x => (x < SUD.x0 - 40 || x > SUD.x1 + 40 ? 3.2 : 1), franc: x => 0.45 + 0.55 * quaiS(x), z: zN, s: -1, bas: x => ySud(x) - 0.35, haut: x => falaiseS(x) - 0.55, fond: x => piedS(x) - frontS(x), yf: falaiseS, graine: 3, calme, trous, pied: 0.35, perce: [-1, 7] });
-    lieux.roche = F; repartir(F.G);
-    tailles([[-181.5, 'jour', 6.4], [-170, 'pigeons', 7.6], [-158.4, 'jour', 7.4], [-144.6, 'porte', 7.2], [-119, 'pigeons', 7.2], [-107, 'jour', 6.8], [-94.6, 'jour', 7.6], [-80.6, 'pigeons', 8.4], [-67, 'jour', 8.2], [-55, 'porte', 6.6], [-43.5, 'jour', 6.6], [-31.6, 'pigeons', 7.4], [-18, 'jour', 7.4], [-6.6, 'jour', 8.4], [21, 'jour', 6.4], [33.4, 'jour', 7.6], [53, 'porte', 6.8], [65, 'jour', 7.8], [78, 'jour', 7.2], [90, 'pigeons', 7.0], [103, 'jour', 7.0], [116, 'jour', 7.6], [128.5, 'pigeons', 7.4], [141.5, 'jour', 6.4], [153.5, 'jour', 7.0], [166, 'porte', 6.6], [178, 'jour', 6.2]], { s: -1, zN, y, F, zoneDe });
+    const TS = [[-181.5, 'jour', 6.4], [-170, 'pigeons', 7.6], [-158.4, 'jour', 7.4], [-144.6, 'porte', 7.2], [-119, 'pigeons', 7.2], [-107, 'jour', 6.8], [-94.6, 'jour', 7.6], [-80.6, 'pigeons', 8.4], [-67, 'jour', 8.2], [-55, 'porte', 6.6], [-43.5, 'jour', 6.6], [-31.6, 'pigeons', 7.4], [-18, 'jour', 7.4], [-6.6, 'jour', 8.4], [21, 'jour', 6.4], [33.4, 'jour', 7.6], [53, 'porte', 6.8], [65, 'jour', 7.8], [78, 'jour', 7.2], [90, 'pigeons', 7.0], [103, 'jour', 7.0], [116, 'jour', 7.6], [128.5, 'pigeons', 7.4], [141.5, 'jour', 6.4], [153.5, 'jour', 7.0], [166, 'porte', 6.6], [178, 'jour', 6.2]];
+    const F = falaise({ plats: platsDe(TS, y), x0: -440, x1: 440, large: x => (x < SUD.x0 - 40 || x > SUD.x1 + 40 ? 3.2 : 1), franc: x => 0.45 + 0.55 * quaiS(x), z: zN, s: -1, bas: x => ySud(x) - 0.35, haut: x => falaiseS(x) - 0.55, fond: x => piedS(x) - frontS(x), yf: falaiseS, graine: 3, calme, trous, pied: 0.35, perce: [-1, 7], fin: x => x > SUD.x0 - 40 && x < SUD.x1 + 40, epais: 12.5 });
+    lieux.roche = F; repartir(F.G, 'G'); repartir(F.LO, 'LO'); roches.push([F, zoneS]);
+    tailles(TS, { s: -1, zN, y, F, zoneDe });
     // le bois du coteau, au-dessus, et sa lisière ; au-delà des bouts du quai, la falaise lisse du terrain se perd dans les broussailles
     const br = hasard(78), pose = (e, x, v, h, R) => { const z = zS(x, piedS(x) + v); planter(e, x, terrain(x, z) - 0.2, z, h, { R, loin: true }); hautes.push([x - 0.32, z - 0.32, x + 0.32, z + 0.32, terrain(x, z) > 12.5 ? 12 : null, null]); }; // (28/12/2026 : leur tronc arrête, comme partout ; là-haut seulement, les Caves sont dessous)
     for (let x = -330, i = 0; x < 330; x += 17, i++) pose(['charme', 'erable', 'chene'][i % 3], x + br() * 8, 3.4 + br() * 5, 5 + br() * 3, 3.2);
+    // les friches du coteau (29/12/2026) : touffes sèches, ronces, fougères rousses, découpées (feuillages.js)
+    for (let i = 0; i < 420; i++) { const x = -215 + br() * 440, v = 1.6 + br() * br() * 34, z = zS(x, piedS(x) + v), t = 0.8 + 0.9 * br(); F.F.push({ g: br() < 0.62 ? 'touffe' : 'fougere', x, y: terrain(x, z) - 0.06, z, l: t * 1.25, h: t, s: -1 }); }
     for (let i = 0; i < 70; i++) { const x = -330 + br() * 660, h = 11 + br() * 6, e = ['chene', 'charme', 'erable', 'peuplier'][i % 4]; pose(e, x, 7.5 + br() * br() * 42, e === 'peuplier' ? h * 1.1 : h * 0.8, e === 'peuplier' ? 1.9 : 3.8); }
   }
   // un gros morceau de roche, rangé dans la zone de chaque facette (l'Atelier fond tout ce qui a la même couleur)
-  function repartir(G) {
+  function repartir(G, ou) {
     for (const g0 of G) {
       const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position, n = p.count, parts = new Map();
       for (let i = 0; i < n; i += 3) { const k = zoneS((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(i, i + 1, i + 2); }
-      for (const [k, ix] of parts) { const q = g.clone(); if (parts.size > 1) for (const nom of Object.keys(g.attributes)) { const a = g.attributes[nom], t = new a.array.constructor(ix.length * a.itemSize); ix.forEach((i, m) => { for (let c = 0; c < a.itemSize; c++) t[m * a.itemSize + c] = a.array[i * a.itemSize + c]; }); q.setAttribute(nom, new a.constructor(t, a.itemSize, a.normalized)); } Z7[k].G.push(q); Z7[k].LO.push(q.clone()); }
+      for (const [k, ix] of parts) { const q = g.clone(); if (parts.size > 1) for (const nom of Object.keys(g.attributes)) { const a = g.attributes[nom], t = new a.array.constructor(ix.length * a.itemSize); ix.forEach((i, m) => { for (let c = 0; c < a.itemSize; c++) t[m * a.itemSize + c] = a.array[i * a.itemSize + c]; }); q.setAttribute(nom, new a.constructor(t, a.itemSize, a.normalized)); } Z7[k][ou].push(q); }
     }
   }
 
@@ -294,9 +346,10 @@ export function* construireRiveSud(K, loire) {
     const zN = () => LIT.zE + 2.7, y = () => 0.36, zoneDe = () => 3;
     const L = [[221.5, 'vigneron'], [233.5, 'troglo', { w: 8 }], [246, 'remise', { outils: true }], [258.5, 'troglo', { w: 9.4, mur: CHAUX }], [271, 'fronton'], [283.5, 'troglo', { w: 8 }], [295.5, 'vigneron'], [306.5, 'muree']];
     const { calme, trous } = creuser(L, { cap: 0, zN, y, s: 1, zoneDe, nom: 'coteau' }), k = x => Math.min(1, falaiseE(x) / 5);
-    const F = falaise({ x0: 210, x1: 326, z: zN, s: 1, bas: x => Math.min(-0.1, falaiseE(x) - 1), haut: x => falaiseE(x) - 0.35, franc: x => k(x), fond: x => 2.7 * Math.max(0.15, k(x)), yf: falaiseE, graine: 8, calme, trous, pied: 0.2 });
-    en(3); H.G.push(...F.G); H.LO.push(...F.G.map(g => g.clone())); lieux.rocheE = F;
-    tailles([[227.5, 'jour', 5.9], [252, 'pigeons', 5.9], [264.8, 'jour', 5.6], [277.4, 'jour', 5.8], [289.8, 'pigeons', 5.8]], { s: 1, zN, y, F, zoneDe });
+    const TE = [[227.5, 'jour', 5.9], [252, 'pigeons', 5.9], [264.8, 'jour', 5.6], [277.4, 'jour', 5.8], [289.8, 'pigeons', 5.8]];
+    const F = falaise({ plats: platsDe(TE, y), x0: 210, x1: 326, z: zN, s: 1, bas: x => Math.min(-0.1, falaiseE(x) - 1), haut: x => falaiseE(x) - 0.35, franc: x => k(x), fond: x => 2.7 * Math.max(0.15, k(x)), yf: falaiseE, graine: 8, calme, trous, pied: 0.2, epais: 8.5 });
+    en(3); H.G.push(...F.G); H.LO.push(...F.LO); lieux.rocheE = F; roches.push([F, zoneDe]);
+    tailles(TE, { s: 1, zN, y, F, zoneDe });
   }
 
   /* ================================================================ la voie verte : la levée au-delà des maisons, des deux côtés

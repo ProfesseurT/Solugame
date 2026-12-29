@@ -11,7 +11,7 @@
 // rivesud.js ; jamais dans un pré (Teddy, 27/12/2026). CaveVisite : la visite, côté jeu (main.js).
 // Fiche : .claude/rules/caves.md.
 import * as THREE from 'three';
-import { B, C, S, T, MAT, teinter, tournerY, deplacer, indexer, fusion, texturePeinte } from './modeles.js';
+import { B, C, S, souche, T, MAT, teinter, tournerY, deplacer, indexer, fusion, texturePeinte } from './modeles.js';
 import { Atelier } from './engins.js';
 import { terrain as TERRAIN_, etage } from './relief.js';
 import { hasard, hache, $ } from './outils.js';
@@ -81,7 +81,7 @@ export function batirEntree(o, T_ = TERRAIN_) {
     as.quad([-l / 2, 0, zf], [l / 2, 0, zf], [l / 2, 0, zd], [-l / 2, 0, zd], '#cbbf9f', T.pierre, [0, 1, 0]);
   };
   const barrique = (x, y, z, r = 0.33) => { G.push(bois(C(r, r, 0.92, 10, DOUELLE, x, y, z, 'z'), DOUELLE)); for (const s of [-0.3, 0.3]) D.push(C(r + 0.012, r + 0.012, 0.04, 10, '#3a3a3e', x, y, z + s, 'z', 0, 0)); D.push(S(0.035, '#b08a5e', x, y - 0.12, z + 0.47)); };
-  const debout = (x, z) => { const y = sol(x, -z); G.push(bois(C(0.27, 0.27, 0.9, 10, DOUELLE, x, y + 0.45, z), DOUELLE)); for (const yy of [0.2, 0.7]) D.push(C(0.285, 0.285, 0.04, 10, '#3a3a3e', x, y + yy, z, 'y', 0, 0)); boites.push([x, -z, 0.7, 0.7, 0]); };
+  const debout = (x, z) => { const y = sol(x, -z); const R = [0.26, 0.305, 0.325, 0.305, 0.26], Q = [0, 0.2, 0.45, 0.7, 0.9]; for (let k = 0; k < 4; k++) G.push(bois(C(R[k + 1], R[k], Q[k + 1] - Q[k], 16, DOUELLE, x, y + (Q[k] + Q[k + 1]) / 2, z, 'y', 0, 0), DOUELLE)); G.push(bois(C(0.245, 0.245, 0.02, 16, '#a97b4f', x, y + 0.87, z), '#a97b4f')); for (const [yy, r] of [[0.05, 0.28], [0.18, 0.31], [0.32, 0.326], [0.58, 0.326], [0.72, 0.31], [0.85, 0.28]]) D.push(C(r, r, 0.035, 16, '#3a3a3e', x, y + yy, z, 'y', 0, 0)); /* (29/12/2026 : un vrai tonneau, bombé, ses six cercles) */ boites.push([x, -z, 0.7, 0.7, 0]); };
   const lanterne = (x, y, z) => { D.push(B(0.04, 0.04, 0.22, FER, x, y + 0.2, z - 0.11), B(0.17, 0.03, 0.17, FER, x, y + 0.15, z), B(0.13, 0.03, 0.13, FER, x, y - 0.14, z)); G.push(B(0.11, 0.26, 0.11, LAMPE, x, y, z)); lampes.push([X(x, -z - 0.7), Z(x, -z - 0.7), 2.4]); };
   let cheminee = null;
 
@@ -110,12 +110,12 @@ export function batirEntree(o, T_ = TERRAIN_) {
     // la fenêtre à petits bois et ses volets ; un petit jour
     G.push(B(1.3, 1.5, 0.05, TAILLE, 0.75, 1.65, n), B(1.02, 1.2, 0.07, '#efe7d6', 0.75, 1.65, n + 0.01), B(0.86, 1.04, 0.08, ALLUMEE, 0.75, 1.65, n + 0.015), B(1.4, 0.09, 0.22, APPUI, 0.75, 0.93, n + 0.09));
     D.push(B(0.05, 1.04, 0.02, '#efe7d6', 0.75, 1.65, n + 0.065)); for (const v of [-0.18, 0.18]) D.push(B(0.86, 0.03, 0.02, '#efe7d6', 0.75, 1.65 + v, n + 0.065));
-    for (const s of [-1, 1]) G.push(B(0.52, 1.24, 0.05, volet, 0.75 + s * 0.92, 1.65, n + 0.03));
+    for (const s of [-1, 1]) G.push(B(0.52, 1.24, 0.05, volet, 0.75 + s * 0.92, 1.65, n + 0.03, 0)) && teinter(G[G.length - 1], volet, T.bois);
     G.push(B(0.6, 0.6, 0.04, TAILLE, 2.6, 2.2, n), B(0.38, 0.38, 0.06, VITRE, 2.6, 2.2, n + 0.01));
     for (const s of [-1, 1]) for (let y = 0.1, k = 0; y < b - 0.3; y += 0.42, k++) { const lg = k % 2 ? 0.28 : 0.46; at.quad([s * a, y, n + 0.012], [s * (a - lg), y, n + 0.012], [s * (a - lg), y + 0.39, n + 0.012], [s * a, y + 0.39, n + 0.012], k % 2 ? PIERRE : TAILLE, T.lisse, [0, 0, 1]); }
     G.push(B(2 * a + 0.24, 0.2, 0.62, APPUI, 0, b - 0.02, zf - 0.18), B(2 * a + 0.04, 0.42, 0.05, SOCLE, 0, 0.1, n));
     // la cheminée : elle sort de l'herbe, au-dessus de la pièce
-    { const H = Math.max(o.haut ?? 4.4, b + 0.75), x = 1.5, z = -2.4; G.push(B(0.72, 2.4, 0.6, TUF, x, H + 0.5, z), B(0.86, 0.1, 0.74, APPUI, x, H + 1.72, z)); for (const d of [-0.16, 0.16]) D.push(B(0.16, 0.28, 0.16, '#9a5a3e', x + d, H + 1.9, z)); cheminee = [X(x, -z), y0 + H + 2.0, Z(x, -z)]; }
+    { const H = Math.max(o.haut ?? 4.4, b + 0.75), x = 1.5, z = -2.4; G.push(B(0.72, 2.4, 0.6, TUF, x, H + 0.5, z), B(0.86, 0.1, 0.74, APPUI, x, H + 1.72, z)); for (const d of [-0.16, 0.16]) D.push(souche(B(0.16, 0.28, 0.16, '#9a5a3e', x + d, H + 1.9, z))); cheminee = [X(x, -z), y0 + H + 2.0, Z(x, -z)]; }
     lanterne(-0.72, 2.25, n + 0.2);
     // le banc de pierre et ses pots, sous la fenêtre
     { const y = sol(0.75, -zf - 0.5); G.push(B(1.7, 0.1, 0.4, APPUI, 0.75, y + 0.46, zf + 0.5)); for (const s of [-0.6, 0.6]) G.push(B(0.2, 0.5, 0.34, PIERRE, 0.75 + s, y + 0.2, zf + 0.5)); boites.push([0.75, -zf - 0.5, 1.7, 0.45, 0.5]); for (const d of [2.35, 2.8]) { const yy = sol(d, -zf - 0.4); G.push(C(0.19, 0.14, 0.32, 8, '#a8623f', d, yy + 0.16, zf + 0.4), feuil(S(0.24, '#4d6a34', d, yy + 0.46, zf + 0.4, 1, 0.9, 1), '#4d6a34')); } boites.push([2.57, -zf - 0.4, 0.8, 0.4, 0]); }

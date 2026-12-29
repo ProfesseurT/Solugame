@@ -190,7 +190,7 @@ function batiment(o) {
       if (q.pierre) g.push(B(l + 0.3, hf + 0.3, 0.012, TAILLE, u, y, 0.006));
       { const gl = q.allume ? '#4a3a2a' : VITRE; g.push(B(l, hf, 0.07, q.cadre || BLANC, u, y, 0.015), teinter(B(l - 0.14, hf - 0.14, 0.09, gl, u, y, 0.02), gl, q.allume ? T.allumee : T.vitre), B(l + 0.14, 0.07, 0.18, APPUI, u, y - hf / 2 - 0.035, 0.06)); } // (allume : une fenêtre éclairée, plus vive la nuit)
       if (l > 0.9) dd.push(B(0.05, hf - 0.14, 0.02, q.cadre || BLANC, u, y, 0.072));
-      if (q.volets) g.push(B(l / 2, hf, 0.05, q.volets, u - l * 0.76, y, 0.04), B(l / 2, hf, 0.05, q.volets, u + l * 0.76, y, 0.04));
+      if (q.volets) g.push(...[-1, 1].map(s => teinter(B(l / 2, hf, 0.05, q.volets, u + s * l * 0.76, y, 0.04), q.volets, T.bois)));
     } else if (q.t === 'g') {
       const l = q.l ?? 3.6, hg = q.h ?? 3.8;
       g.push(B(l + 0.3, hg + 0.15, 0.06, cadre, u, hg / 2 + 0.07, 0.012), B(l, hg, 0.1, cc, u, hg / 2, 0.02));

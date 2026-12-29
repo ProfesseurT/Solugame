@@ -22,7 +22,7 @@
 // de la nuit (lieux.flaques : monde.js).
 import { blanchir } from './blancs.js';
 import * as THREE from 'three';
-import { facades, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
+import { facades, souche, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier } from './engins.js';
 import { COTEAU, CLOS, COURS, NORD, GRILLE_N, ROUTE_C, VERGE, dansCoteau, procheCoop, terrain, dalle } from './relief.js';
 import { hasard, hache } from './outils.js';
@@ -87,8 +87,8 @@ export function logis(o, rr) {
   // les souches de cheminée
   for (const [cx, cz] of o.chem || []) {
     const haut = faite + (neuf ? 0.55 : 0.95);
-    if (neuf) G.push(B(0.5, 1.6, 0.5, o.mur, cx, haut - 0.8, cz), B(0.62, 0.07, 0.62, ZINC, cx, haut + 0.035, cz));
-    else { G.push(B(0.78, 2.4, 0.62, APPUI, cx, haut - 1.2, cz), B(0.92, 0.1, 0.76, PIERRE, cx, haut + 0.05, cz)); for (const dx of [-0.17, 0.17]) D.push(B(0.16, 0.3, 0.16, '#9a5a3e', cx + dx, haut + 0.25, cz)); }
+    if (neuf) G.push(B(0.5, 1.6, 0.5, o.mur, cx, haut - 0.8, cz), souche(B(0.62, 0.07, 0.62, ZINC, cx, haut + 0.035, cz)));
+    else { G.push(B(0.78, 2.4, 0.62, APPUI, cx, haut - 1.2, cz), B(0.92, 0.1, 0.76, PIERRE, cx, haut + 0.05, cz)); for (const dx of [-0.17, 0.17]) D.push(souche(B(0.16, 0.3, 0.16, '#9a5a3e', cx + dx, haut + 0.25, cz))); }
   }
   // une face : ses morceaux, écrits comme ceux de la façade (z = 0 au nu du mur, vers +z), tournés et posés
   const ANG = { S: 0, N: Math.PI, E: Math.PI / 2, O: -Math.PI / 2 };
@@ -467,7 +467,7 @@ export function* construireHameaux(K) {
         ouv: [...rangee('S', w, 4, 1.7, 1), { f: 'O', u: -0.4, y: 1.7, t: 'f' }] }, x, z, 0, y, 'longere');
       maisons.push(m); perron(x - w / 8, FACADE, y);
       // la cheminée du fond, creusée dans la roche : sa souche sort de l'herbe, en haut
-      { const cx = x + 3.4, cz = ZF - 2.4, cy = ys(cx, cz); H.G.push(B(0.8, 1.9, 0.66, APPUI, cx, cy + 0.75, cz), B(0.94, 0.1, 0.8, PIERRE, cx, cy + 1.75, cz)); H.D.push(B(0.16, 0.3, 0.16, '#9a5a3e', cx - 0.17, cy + 1.95, cz), B(0.16, 0.3, 0.16, '#9a5a3e', cx + 0.17, cy + 1.95, cz)); H.LO.push(B(0.8, 1.9, 0.66, APPUI, cx, cy + 0.75, cz)); boite(cx - 0.45, cz - 0.4, cx + 0.45, cz + 0.4); lieux.coteau.souche = { x: cx, y: cy + 2.1, z: cz }; }
+      { const cx = x + 3.4, cz = ZF - 2.4, cy = ys(cx, cz); H.G.push(B(0.8, 1.9, 0.66, APPUI, cx, cy + 0.75, cz), B(0.94, 0.1, 0.8, PIERRE, cx, cy + 1.75, cz)); H.D.push(souche(B(0.16, 0.3, 0.16, '#9a5a3e', cx - 0.17, cy + 1.95, cz)), B(0.16, 0.3, 0.16, '#9a5a3e', cx + 0.17, cy + 1.95, cz)); H.LO.push(B(0.8, 1.9, 0.66, APPUI, cx, cy + 0.75, cz)); boite(cx - 0.45, cz - 0.4, cx + 0.45, cz + 0.4); lieux.coteau.souche = { x: cx, y: cy + 2.1, z: cz }; }
       // la treille : le cep, le fil de fer, le cordon de vieux bois (nu en décembre)
       { const xt = x + 0.2, zt = FACADE + 0.08; H.D.push(C(0.05, 0.08, 2.5, 5, '#5e4a36', xt, y + 1.25, zt), B(w - 1.2, 0.02, 0.02, '#3a3a3e', x, y + 2.62, zt + 0.02), teinter(B(w - 2.4, 0.07, 0.07, '#5e4a36', x + 0.3, y + 2.55, zt), '#5e4a36', T.ecorce)); for (let k = 0; k < 9; k++) H.D.push(teinter(B(0.03, 0.3 + 0.3 * rr(), 0.03, '#6e5a44', x - w / 2 + 1.6 + k * (w - 2.6) / 9, y + 2.75, zt + 0.02, 0), '#6e5a44', T.ecorce)); }
       cour(x - w / 2 - 0.2, FACADE + 0.05, x + w / 2 + 0.2, zr(x) - 3.6, GRAV2);

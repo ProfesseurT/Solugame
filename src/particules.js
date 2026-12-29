@@ -22,7 +22,7 @@ function envoyer(im, n) {
    qui s'allume à contre-jour), fondues dans la brume et au ras du sol. Un appel de dessin tant qu'il y en a. Chaque bouffée
    tient dans sa matrice d'instance : sa place (4e colonne), sa taille, son angle, sa force, son grain (1re), son sol (2e). */
 const EAUX = new Set([0xd8eef6, 0xa9d3e6, 0xeaf6fb, 0xdfe9ef]); // (l'eau de la fontaine, du lavage : des gouttes douces, elles aussi)
-const FUMEE = {
+export const FUMEE = {
   vertexShader: `varying vec2 vC, vG; varying float vA, vH; varying vec3 vT;
 #include <fog_pars_vertex>
 void main() {

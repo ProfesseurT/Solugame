@@ -27,12 +27,13 @@ import { plaque4 } from './hameaux.js';
 import { outilsQuartier, MURS, PLAQUE } from './faubourgs.js';
 
 const { TUF, PIERRE, APPUI, MOELLONS, NEUFS, ARD, VITRE, ENR, GRAV, GRAV2, PAVE, TERRE, BOIS, BOIS2, BOIS_CLAIR, FER, HAIE } = MURS;
-const CHAUX = '#f1ebdf', BLANC = '#efe7d6', TAILLE = '#efe6d3', PAVES = '#a89c88', CLAIR = '#8f8a80', SABLE = '#d9c79c', SABLE_H = '#a8946c', HERBE = '#87994c', GOUDRON = '#2f2a26';
+const CHAUX = '#f1ebdf', BLANC = '#efe7d6', TAILLE = '#efe6d3', PAVES = '#a89c88', CLAIR = '#8f8a80', SABLE = '#d9c79c', SABLE_H = '#a8946c', HERBE = '#8b8f56', GOUDRON = '#2f2a26';
 export const NOMS = { quartier: 'La Levée', route: 'Route de la Levée', cale: 'La cale du Passeur', port: 'Le port des Mariniers', loire: 'La Loire', relais: 'Au Relais des Mariniers', passeur: 'La maison du Passeur', varenne: 'La Varenne', rampeO: 'Rampe des Carriers', rampeC: 'Rampe des Mariniers', rampeE: 'Rampe du Château d\'Eau' };
 
 /* ---------------------------------------------------------------- le terrain (les triangles mêmes de relief.js, terrainL) */
 // les lignes de LIT (relief.js), par leur numéro
 const L_ZE = 8, L_TETE = 14, L_R0 = 15, L_R1 = 18, L_TS = 19, L_PIED = 20, L_EAU = 22, L_RIVE = 28, L_F0 = 29, L_F1 = 30, L_BOIS = 31;
+const FRICHE = new THREE.Color('#8f7c50');
 function terrainLoire(scene, ORDRE) {
   const { X, Z, H, nc, nl } = LIT, P = LEVEE, cale = P.cale, dans = (x, a, b) => x > a && x < b;
   const lg = new THREE.Color(), blocs = [];
@@ -57,7 +58,7 @@ function terrainLoire(scene, ORDRE) {
     if (k === L_RIVE - 1) return quaiS(x) > 0.5 ? [MOELLONS[2], T.moellon, true] : [SABLE, T.gravier]; // (le perré du quai d'en face)
     if (k === L_RIVE) return [HERBE, T.herbe];
     if (k === L_F0) return [BLANC, T.pierre, true];
-    return ['#6f7a45', T.herbe];
+    return ['#7f7d4c', T.herbe];
   };
   // la normale lissée d'un sommet : la moyenne des mailles autour qui ne font pas d'arête avec la sienne
   const nMaille = new Float32Array((nc - 1) * (nl - 1) * 3);
@@ -81,6 +82,8 @@ function terrainLoire(scene, ORDRE) {
         if (k === L_F0 && X[c + 1] > -0.7 && X[c] < 6.7) continue; // (le portail des Caves du domaine : souterrain.js ; la roche dessinée de rivesud.js est devant)
         const x = (X[c] + X[c + 1]) / 2, [coul, ty, d = false] = genre(x, k); if (d !== dur) continue;
         lg.set(coul);
+        // (29/12/2026 : le coteau d'en face n'est pas un tapis : des prés jaunis, des friches brunes, par grandes taches)
+        if (k > L_F0) { const n = Math.sin(x * 0.043 + k * 0.9) + Math.sin(x * 0.017 - k * 0.6 + 2) + 0.7 * Math.sin(x * 0.11 + k * 2.1); lg.lerp(FRICHE, Math.max(0, Math.min(0.85, 0.3 + 0.3 * n))); }
         const m = (c * (nl - 1) + k) * 3, sommet = (ci, ki) => {
           const i = ci * nl + ki; let nx = 0, ny = 0, nz = 0;
           for (const [a, b] of [[ci - 1, ki - 1], [ci, ki - 1], [ci - 1, ki], [ci, ki]]) { if (a < 0 || b < 0 || a >= nc - 1 || b >= nl - 1) continue; const j = (a * (nl - 1) + b) * 3; if (nMaille[j] * nMaille[m] + nMaille[j + 1] * nMaille[m + 1] + nMaille[j + 2] * nMaille[m + 2] > 0.93) { nx += nMaille[j]; ny += nMaille[j + 1]; nz += nMaille[j + 2]; } }
@@ -500,7 +503,7 @@ export function* construireLoire(K) {
     };
     const zl = zLevee;
     butte(-96, zl(-96) + 63, 34, 7.5, 0.55, 0.05, SABLE, T.gravier, 11); butte(-152, zl(-152) + 84, 26, 6, 0.4, -0.04, SABLE, T.gravier, 12); butte(36, zl(36) + 58, 22, 5, 0.42, 0.06, SABLE, T.gravier, 13);
-    butte(132, zl(132) + 70, 46, 12.5, 1.7, 0.03, '#8a9a4c', T.herbe, 14); butte(196, zl(196) + 62, 20, 5, 0.4, 0, SABLE, T.gravier, 15); butte(-14, zl(-14) + 88, 30, 5.5, 0.45, 0.02, SABLE, T.gravier, 16); butte(-240, zl(-240) + 60, 40, 9, 1.2, 0.02, '#8a9a4c', T.herbe, 17);
+    butte(132, zl(132) + 70, 46, 12.5, 1.7, 0.03, '#878b50', T.herbe, 14); butte(196, zl(196) + 62, 20, 5, 0.4, 0, SABLE, T.gravier, 15); butte(-14, zl(-14) + 88, 30, 5.5, 0.45, 0.02, SABLE, T.gravier, 16); butte(-240, zl(-240) + 60, 40, 9, 1.2, 0.02, '#8a9a4c', T.herbe, 17);
     // l'île : ses saules, ses peupliers nus, ses broussailles
     for (const [x, dz, e, h, r] of [[108, 1, 'peuplier', 15, 1.8], [118, -4, 'chene', 9, 3.4], [126, 4, 'peuplier', 17, 2], [134, -2, 'charme', 9, 3], [143, 3, 'peuplier', 16, 1.9], [152, -3, 'chene', 8.5, 3.2], [161, 1, 'peuplier', 14, 1.8], [-240, 1, 'chene', 9, 3.4], [-226, -2, 'peuplier', 15, 1.8], [-255, 2, 'peuplier', 15, 1.8]]) planter(e, x, LEVEE.eau + 1.1, zl(x) + 70 + dz - (x < 0 ? 10 : 0), h, { R: r, loin: true });
     const br = hasard(77); for (let i = 0; i < 26; i++) { const x = 96 + br() * 72, c = ['#7d6b45', '#6b6a3a', '#8a7448'][i % 3]; G.push(feuillage(S(0.7 + br() * 0.7, c, x, LEVEE.eau + 0.9, zl(x) + 70 + (br() - 0.5) * 13, 1.3, 0.8, 1, 0), c)); }

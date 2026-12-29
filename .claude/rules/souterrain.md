@@ -89,3 +89,9 @@ Teddy : « plus de passage professionnel, avec des tracteurs qui amènent et qui
 La branche `CL_ROCHE` (modeles.js) : au sol, terre battue, éclats, graviers, fissures, flaques, traces de pneus dans la galerie et la rue ; aux murs, bancs et fronts de taille, saignées, coups de pic en éventail, écaillures, silex, veines de rouille, humidité, algue près des lampes, salpêtre, suie. Le brillant est à elle (`cl_mou`, lu par `glsl().pixel` de souterrain-plan.js : l'éclat des lampes) : avec `cl_brille`, les flaques reflétaient le ciel, blanches sous terre.
 
 Au pied du pont, une remorque qui repart vers l'est attend (quinze secondes au plus) que le véhicule du joueur soit passé : banc `rivesud`.
+
+## Ombres, vernis, miroir, air (29/12/2026)
+
+- L'ombre des lampes, sur ordinateur : la carte d'ombre du soleil sert aux Caves quand on y est (main.js `placerLumiere`, `DCAVE` ; `uLampes`, bit 8). La lumière est presque d'aplomb et basse (3,5 m) : plus penchée, son plan de coupe remonte de plusieurs mètres à l'autre bout de la salle, et les tentures jettent de grandes taches noires. Tout meuble ajouté à un bloc porte et reçoit l'ombre tout seul.
+- La piste de la salle des fêtes : un maillage à part (`MAT_CIRE`), reflété par un second `Miroir` (rendu.md), sur ordinateur dès le palier haut.
+- Les faisceaux et les poussières : faisceaux.md. `temoin(leger)` compile les matières neuves derrière l'accueil.

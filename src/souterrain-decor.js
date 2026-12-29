@@ -3,11 +3,14 @@
 // ou en instances quand la même pièce revient. S : le souterrain côté jeu (S.mur : ce qui arrête, S.sols : ce qui est plus
 // haut que le sol, S.obstacles : les grands meubles, pour la caméra). Rien au hasard : tout d'après la place.
 import * as THREE from 'three';
-import { B, C, S as BOULE, T, MAT, MAT_ROCHE, UNI, teinter, indexer, fusion, texturePeinte, tournerY, deplacer } from './modeles.js';
+import { B, C, S as BOULE, T, MAT, MAT_ROCHE, UNI, teinter, indexer, fusion, texturePeinte, tournerY, deplacer, detailler } from './modeles.js';
 import { Atelier, barre, geoCarton } from './engins.js';
 import { hasard } from './outils.js';
 import { SOUTERRAIN as TX } from './textes.js';
 import { YS, LAMPES, VOIE, TOUR, creux, voute, salleDe, net } from './souterrain-plan.js';
+import { MAT_FALAISE } from './tuffeau.js';
+import { matiereFeuillages } from './feuillages.js';
+import { creerFaisceaux, creerPoussieres } from './faisceaux.js';
 import { TRAVAIL, NICHES, niches } from './souterrain-travail.js'; // (la rue, les chais neufs, l'atelier, les scènes du petit train)
 
 const BOIS = '#6b4a30', BOIS2 = '#5b3a2a', BOIS3 = '#8d7c66', CLAIR = '#a97b4f', DOUELLE = '#6e4227', FER = '#25262a', FER2 = '#5c5f66', TAILLE = '#efe6d3', PIERRE = '#e3dac6', LAMPE = '#ffe1a0', ROUGE = '#7a2433', CUIVRE = '#b06a3a';
@@ -17,19 +20,27 @@ const bois = (g, c = BOIS) => teinter(g, c, T.bois), pierre = (g, c = PIERRE) =>
 const lampees = m => { m.onBeforeCompile = sh => { sh.uniforms.uLampes = UNI.uLampes; }; m.customProgramCacheKey = () => 'souterrain'; return m; };
 let MATS = null;
 // la même matière, sur un point blanc, dès le démarrage : son programme naît avec les autres, pas en arrivant sur le quai
-export function temoin() { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const g = new THREE.Group(); g.name = 'souterrain : témoins'; g.position.set(0, -60, 0); g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), lampees(new THREE.MeshLambertMaterial({ map: t })))); { const o = new THREE.Mesh(teinter(new THREE.PlaneGeometry(0.01, 0.01), '#e2d3ba', T.roche), MAT_ROCHE); o.receiveShadow = false; g.add(o); } 
+export function temoin(leger) { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const g = new THREE.Group(); g.name = 'souterrain : témoins'; g.position.set(0, -60, 0); g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), lampees(new THREE.MeshLambertMaterial({ map: t })))); { const o = new THREE.Mesh(teinter(new THREE.PlaneGeometry(0.01, 0.01), '#e2d3ba', T.roche), MAT_ROCHE); o.receiveShadow = false; g.add(o); } 
   // (créé ne suffit pas : le pilote ne finit un programme qu'à son premier dessin ; à cache vide, le quai gelait de 2 à 6 s. Dessinés
   // quelques images derrière l'accueil, sous la terre, puis retirés)
+  // (29/12/2026 : la roche des falaises, les feuillages, la piste cirée, les faisceaux et les poussières : leurs programmes aussi)
+  const f = new THREE.PlaneGeometry(0.01, 0.01), n4 = f.attributes.position.count; f.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n4 * 3).fill(0.5), 3)); f.setAttribute('aRoche', new THREE.BufferAttribute(new Float32Array(n4 * 2), 2)); f.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n4).fill(1), 1)); f.setAttribute('aSouple', new THREE.BufferAttribute(new Float32Array(n4), 1));
+  for (const mat of [MAT_FALAISE, matiereFeuillages(), ...(leger ? [] : [MAT_CIRE])]) { const o = new THREE.Mesh(f, mat); o.receiveShadow = true; g.add(o); }
+  g.add(creerFaisceaux([{ x: 0, y: -60, z: 0, r0: 0.01, r1: 0.01, h: 0.01, c: '#ffffff', f: 0.1 }], 'témoin'), creerPoussieres(1));
   let n = 0; for (const o of g.children) { o.frustumCulled = false; o.castShadow = false; } g.children[1].onAfterRender = () => { if (++n > 8) g.visible = false; };
   return g; }
+// la piste cirée : MAT, et le reflet que lui donne son miroir, d'autant plus qu'on la regarde en rasant ; les lames le brisent un peu
+const CIRE = { tMiroir: { value: null }, uMiroir: { value: 0 }, uMatMiroir: { value: new THREE.Matrix4() } };
+const MAT_CIRE = detailler(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), undefined, { cire: CIRE });
 export function matieres() {
   if (MATS) return MATS;
+  // (29/12/2026 : le verre plus clair, son reflet franc : les casiers étaient des trous noirs)
   const t = texturePeinte(256, 256, (c, l) => {
     const W = 512; c.scale(l / W, l / W); // (dessiné en 512)
     c.fillStyle = '#17130f'; c.fillRect(0, 0, W, W); const n = 8, p = W / n, rr = hasard(77);
     for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) {
-      const x = (i + 0.5 + (j & 1 ? 0.5 : 0)) * p, y = (j + 0.5) * p, k = ((i + n) % n) * 13 + ((j + n) % n) * 7, v = ['#2c4636', '#35502f', '#24382f', '#3d4a2c', '#2a3f3a'][k % 5];
-      c.fillStyle = v; c.beginPath(); c.arc(x, y, p * 0.47, 0, 7); c.fill(); c.strokeStyle = 'rgba(190,205,170,.35)'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, p * 0.4, 3.6, 5.4); c.stroke();
+      const x = (i + 0.5 + (j & 1 ? 0.5 : 0)) * p, y = (j + 0.5) * p, k = ((i + n) % n) * 13 + ((j + n) % n) * 7, v = ['#4a7458', '#58804a', '#3c5e4e', '#667a46', '#466a60'][k % 5];
+      c.fillStyle = v; c.beginPath(); c.arc(x, y, p * 0.47, 0, 7); c.fill(); c.strokeStyle = 'rgba(236,244,214,.75)'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, p * 0.4, 3.6, 5.4); c.stroke();
       c.fillStyle = 'rgba(12,16,12,.75)'; c.beginPath(); c.arc(x, y, p * 0.2, 0, 7); c.fill(); c.fillStyle = `rgba(214,200,170,${0.04 + 0.1 * rr()})`; c.beginPath(); c.arc(x, y, p * 0.47, 3.14, 6.28); c.fill();
     }
   }, 'repos'); t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -262,8 +273,11 @@ function salleDesFetes(q) {
   for (const x of [40.2, 60.0]) { q.add(B(0.6, 1.5, 0.55, '#1d1e21', x, YS + 0.75, 387.6), B(0.52, 0.55, 0.5, '#26282c', x, YS + 1.8, 387.6)); for (const [y, r] of [[0.45, 0.2], [1.05, 0.2], [1.8, 0.17]]) q.add(C(r, r, 0.03, 14, '#3a3d42', x, YS + y, 387.88, 'z')); q.mur(x - 0.32, 387.3, x + 0.32, 387.9, 2.0); }
   q.add(bois(B(1.5, 1.2, 0.6, '#2b1d15', 44.2, YS + 1.5, 383.2), '#2b1d15'), B(1.36, 0.05, 0.26, '#f0ece4', 44.2, YS + 1.62, 383.6), B(1.44, 0.1, 0.34, '#2b1d15', 44.2, YS + 1.55, 383.62), B(0.8, 0.42, 0.34, '#2b1d15', 44.2, YS + 1.11, 384.3)); q.mur(43.4, 382.9, 45, 384.5, 2.1); q.add(C(0.014, 0.014, 1.5, 6, FER2, 50, YS + 1.65, 385.2), C(0.17, 0.17, 0.03, 12, FER, 50, YS + 0.92, 385.2), BOULE(0.045, '#2a2c30', 50, YS + 2.43, 385.22));
   // la piste : un parquet en étoile bordé d'un filet clair
-  for (let i = 0; i < 16; i++) for (let j = 0; j < 10; j++) { const x = 42.4 + i * 0.95, z = 389.4 + j, y = YS + 0.016; q.at.quad([x, y, z], [x + 0.95, y, z], [x + 0.95, y, z + 1], [x, y, z + 1], (i + j) % 2 ? '#a9794c' : '#6e4629', T.parquet, [0, 1, 0]); }
-  { const cx = 50, cz = 394.4, y = YS + 0.024, P = (a, r, h = 0) => [cx + Math.cos(a) * r, y + h, cz + Math.sin(a) * r], H8 = Math.PI / 8; for (let k = 0; k < 16; k++) q.at.quad(P(0, 0), P(k * H8, 3.3), P((k + 0.5) * H8, 3.3), P((k + 1) * H8, 3.3), '#5b3a2a', T.parquet, [0, 1, 0]); for (let k = 0; k < 8; k++) for (const s of [-1, 1]) { const a = k * 2 * H8; q.at.quad(P(0, 0, 0.007), P(a + s * H8, 1.25, 0.007), P(a + s * H8 * 0.5, 2.1, 0.007), P(a, 3.1, 0.007), s > 0 ? '#d6bf90' : '#a5503a', T.lisse, [0, 1, 0]); } }
+  // (29/12/2026 : ciré ; sur ordinateur, un vrai miroir, miroir.js : un maillage à part, sa matière)
+  const parquet = new Atelier();
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 10; j++) { const x = 42.4 + i * 0.95, z = 389.4 + j, y = YS + 0.016; parquet.quad([x, y, z], [x + 0.95, y, z], [x + 0.95, y, z + 1], [x, y, z + 1], (i + j) % 2 ? '#a9794c' : '#6e4629', T.parquet, [0, 1, 0]); }
+  { const cx = 50, cz = 394.4, y = YS + 0.024, P = (a, r, h = 0) => [cx + Math.cos(a) * r, y + h, cz + Math.sin(a) * r], H8 = Math.PI / 8; for (let k = 0; k < 16; k++) parquet.quad(P(0, 0), P(k * H8, 3.3), P((k + 0.5) * H8, 3.3), P((k + 1) * H8, 3.3), '#5b3a2a', T.parquet, [0, 1, 0]); for (let k = 0; k < 8; k++) for (const s of [-1, 1]) { const a = k * 2 * H8; parquet.quad(P(0, 0, 0.007), P(a + s * H8, 1.25, 0.007), P(a + s * H8 * 0.5, 2.1, 0.007), P(a, 3.1, 0.007), s > 0 ? '#d6bf90' : '#a5503a', T.lisse, [0, 1, 0]); } }
+ { const m = new THREE.Mesh(indexer(fusion(net(parquet.geos())), true), S.c.leger ? MAT : MAT_CIRE); m.name = 'souterrain : la piste'; m.geometry.computeBoundingBox(); m.userData.y = YS + 0.02; m.userData.U = CIRE; q.g.add(m); S.surPiste?.(m); }
  for (const [x, z, w, d] of [[50, 389.4, 15.4, 0.2], [50, 399.4, 15.4, 0.2], [42.4, 394.4, 0.2, 10.2], [57.6, 394.4, 0.2, 10.2]]) q.add(bois(B(w, 0.03, d, '#d6bf90', x, YS + 0.014, z), '#d6bf90'));
   // les longues tables, leurs nappes, leurs bancs, la vaisselle
   const V = [], BC = []; S.tables = []; for (const x of [47, 53]) {

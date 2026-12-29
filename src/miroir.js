@@ -10,8 +10,9 @@ const v = new THREE.Vector3(), cible = new THREE.Vector3(), HAUT = new THREE.Vec
 
 export class Miroir {
   // eau : le maillage du fleuve (sa matière porte tMiroir, uMiroir, uMatMiroir) ; y : la hauteur de l'eau
-  constructor(eau, y) {
-    this.eau = eau; this.y = y; this.U = eau.material.uniforms; this.boite = eau.geometry.boundingBox;
+  // o : { U (les trois uniformes, si la matière n'est pas un ShaderMaterial), vu(camera) (d'où l'on voit ce miroir-là) }
+  constructor(eau, y, o = {}) {
+    this.eau = eau; this.y = y; this.U = o.U || eau.material.uniforms; this.ou = o.vu || null; this.boite = eau.geometry.boundingBox;
     this.cam = new THREE.PerspectiveCamera(); this.cible = null; this.pas = 0; this.n = 0; this.rendus = 0;
     this.avant = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3();
   }
@@ -20,7 +21,7 @@ export class Miroir {
   liberer() { this.U.uMiroir.value = 0; if (this.cible) { this.cible.dispose(); this.cible = null; this.U.tMiroir.value = null; } }
   vu(camera) {
     const c = camera.position;
-    if (!this.eau.parent || !this.eau.visible || c.y < this.y + 0.2 || (c.z < 185 && (c.y < 9 || c.z < 40))) return false; // (en ville, la levée cache le fleuve)
+    if (!this.eau.parent || !this.eau.visible || c.y < this.y + 0.2 || (this.ou ? !this.ou(camera) : c.z < 185 && (c.y < 9 || c.z < 40))) return false; // (en ville, la levée cache le fleuve)
     camera.updateMatrixWorld();
     champ.setFromProjectionMatrix(mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     return champ.intersectsBox(this.boite);

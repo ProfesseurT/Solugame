@@ -338,7 +338,7 @@ function claquement(t, k) {
 }
 
 /* ---------------------------------------------------------------- ambiance */
-let A = null;
+let A = null, FL = null; // (FL : la Loire)
 let tAmb = 0, tOiseau = 2, rumeurK = 1; // (rumeurK : la place plus ou moins peuplée, 0 la nuit : son.rumeur)
 const PLACE = { x: 95, z: -46 };
 function creerAmbiance() {
@@ -848,6 +848,34 @@ export const son = {
     if (!ctx || !ambF || Math.abs(k - kNeige) < 0.03) return;
     kNeige = k;
     ambF.frequency.setTargetAtTime(18000 - 14600 * k, ctx.currentTime, 0.8); amb.gain.setTargetAtTime(0.9 - 0.14 * k, ctx.currentTime, 0.8);
+  },
+  // la Loire (rive.js) : k, de 0 à 1, la proximité de l'eau ; pont : sous nos pieds, elle bouillonne contre les piles. Un souffle
+  // large et grave, un ruissellement plus clair par-dessus, chacun sa houle lente ; débranchée loin du fleuve
+  fleuve(k, pont = 0) {
+    if (!ctx || (!FL && (k < 0.02 || !actif))) return;
+    if (!FL) {
+      const s = boucle(bruitBuf, 0.55), a = filtre('lowpass', 360), b = filtre('bandpass', 950, 0.7), ga = gain(0.7), gb = gain(0.2), g = gain(0), l = ctx.createOscillator(), m = ctx.createOscillator(), lg = gain(0.22), mg = gain(0.09);
+      l.frequency.value = 0.11; m.frequency.value = 0.37; l.connect(lg); lg.connect(ga.gain); m.connect(mg); mg.connect(gb.gain); s.connect(a); a.connect(ga); ga.connect(g); s.connect(b); b.connect(gb); gb.connect(g); l.start(); m.start();
+      FL = { g, gb, br: branchement(g, amb), k: 0 };
+    }
+    const on = actif && k > 0.01; FL.k = on ? k : 0; FL.br(on); FL.g.gain.setTargetAtTime(on ? 0.085 * k : 0, ctx.currentTime, 0.7); FL.gb.gain.setTargetAtTime(0.2 + 0.4 * pont, ctx.currentTime, 0.5);
+  },
+  get eauLoire() { return FL ? FL.k : 0; }, // (le banc)
+  // la rive : une mouette au loin (deux ou trois cris qui retombent), des corneilles de falaise, un volet que le vent remue
+  mouette(v = 1) {
+    if (!ctx || !actif) return; let t = ctx.currentTime;
+    for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { const o = note(1500 - i * 90, t, 0.32, 'sawtooth', 0.012 * v, amb, 2600); o.frequency.exponentialRampToValueAtTime(860 - i * 40, t + 0.3); t += 0.36 + Math.random() * 0.12; }
+  },
+  choucas(v = 1) {
+    if (!ctx || !actif) return; let t = ctx.currentTime;
+    for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) { const o = note(980, t, 0.12, 'square', 0.012 * v, amb, 2200); o.frequency.exponentialRampToValueAtTime(620, t + 0.11); t += 0.2 + Math.random() * 0.16; }
+  },
+  // la cave au travail, au loin sous les voûtes : un maillet sur une bonde, un fût qu'on roule, des bouteilles qui se touchent
+  cave(genre, k) {
+    if (!ctx || !actif || k < 0.03) return; const t = ctx.currentTime;
+    if (genre === 'maillet') for (let i = 0; i < 3; i++) { bruit(t + i * 0.34, 0.05, 900, 0.1 * k, 'bandpass'); note(210, t + i * 0.34, 0.12, 'sine', 0.07 * k, sfx, 0, true); }
+    else if (genre === 'fut') { bruit(t, 1.7, 170, 0.12 * k, 'lowpass'); for (let i = 0; i < 6; i++) note(62 + Math.random() * 16, t + i * 0.27, 0.16, 'sine', 0.035 * k, sfx); }
+    else for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) { const h = 2300 + Math.random() * 1500, a = t + i * (0.09 + Math.random() * 0.1); note(h, a, 0.16, 'sine', 0.022 * k, sfx, 0, true); note(h * 2.4, a, 0.07, 'sine', 0.009 * k, sfx, 0, true); }
   },
   // un pas sur le sol donné ('asphalte', 'paves', 'gravier', 'herbe', 'vigne', 'neige'), à la vitesse v (m/s)
   pas(sol, v) { if (ctx && actif) unPas(sol, v || 1.5); },
