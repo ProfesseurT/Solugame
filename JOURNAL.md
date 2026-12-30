@@ -2010,3 +2010,8 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 ## 29/12/2026 · Un mur à la sortie des Caves
 
 - Signalé par Teddy (capture) : le portail ouvert, vu de dedans, donnait sur une paroi de pierre. Le maillage de l'entrée était fermé de ses quatre côtés ; de dehors la paroi, vue de dos, ne se voyait pas. Elle datait de la construction des Caves. Retirée ; contrôle ajouté au banc `souterrain`, qui échoue sur la version d'avant.
+
+## 30/12/2026 · Le pointillé des murs des Caves
+
+- La pierre taillée des Caves se couvrait de points noirs à quelques mètres : l'entaille des coups de pic, plus fine qu'un pixel, était dessinée en tout ou rien. Elle s'adoucit maintenant selon sa taille à l'écran. Jugé sur captures, avant et après ; bancs rive, scintille, souterrain (pied, facades, cout) au vert.
+- Le premier projet Cloudflare d'essai (`tournee-generale`, suffixe b07) est supprimé, à la demande de Teddy (29/12/2026).

@@ -97,3 +97,5 @@ Au pied du pont, une remorque qui repart vers l'est attend (quinze secondes au p
 - Les faisceaux et les poussières : faisceaux.md. `temoin(leger)` compile les matières neuves derrière l'accueil.
 
 (29/12/2026) `roche('entree')` laisse ouvert le bout du portail (aucun pan de mur en z < ZF + 0,3 qui regarde vers le fond) : une paroi y bouchait la sortie, vue de dedans seulement. Contrôle : banc `souterrain`, PART=facades.
+
+(30/12/2026) Les coups de pic (modeles.js, `T.roche`) : leur finesse se mesure à l'écran sur le motif lui-même (`pf`, dérivée de `vv`, que le bruit resserre), pas sur la taille du pixel seule ; sinon l'entaille, plus fine qu'un pixel, sème un pointillé sur les murs à quelques mètres.

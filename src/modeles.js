@@ -1144,14 +1144,16 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
       float lo = 0.05 * sin(uv.x * 0.9 + gz * 9.0) + 0.05 * (g - 0.5), lb = (uv.y + lo) / 0.92, rb = floor(lb), fy = fract(lb);
       float L = 1.15 + 0.85 * h21(vec2(rb, 8.0)), xb = uv.x / L + h21(vec2(rb, 3.0)) * 4.0, yb = uv.y / 1.55; vec2 cp = vec2(floor(xb), sol ? floor(yb) : rb), fr = vec2(fract(xb), sol ? fract(yb) : fy), ec = min(fr, 1.0 - fr) * vec2(L, sol ? 1.55 : 0.92) + 0.022 * (f - 0.5);
       float t = h21(cp), mb = cl_motif(0.9), a = (h21(cp + 11.0) > 0.5 ? 1.0 : -1.0) * (0.55 + 0.4 * h21(cp + 3.0)) + 0.35 * (fr.x - 0.5); vec2 dd = vec2(cos(a), sin(a)), nn = vec2(-dd.y, dd.x);
-      float esp = 0.095 + 0.05 * h21(cp + 6.0), vv = dot(uv, nn) / esp + 0.5 * (g - 0.5) + 0.22 * (f - 0.5), rv = floor(vv), fv = fract(vv), uu = dot(uv, dd) / 0.52 + h21(vec2(rv, cp.x)) * 5.0, fu = fract(uu);
-      float ecl = smoothstep(0.6, 0.72, texture(tBruit, uv * 0.13 + 0.47).r * 0.7 + f * 0.3), mo = cl_motif(esp) * (1.0 - ecl), on = step(0.16, h21(vec2(floor(uu), rv) + cp)) * smoothstep(0.0, 0.1, fu) * smoothstep(1.0, 0.72, fu) * (0.55 + 0.75 * h21(vec2(rv, floor(uu)) + 2.0));
+      float esp = 0.095 + 0.05 * h21(cp + 6.0), vv = dot(uv, nn) / esp + 0.5 * (g - 0.5) + 0.22 * (f - 0.5), pf = max(length(vec2(dFdx(vv), dFdy(vv))), cl_fw / esp), rv = floor(vv), fv = fract(vv), uu = dot(uv, dd) / 0.52 + h21(vec2(rv, cp.x)) * 5.0, fu = fract(uu);
+      float ecl = smoothstep(0.6, 0.72, texture(tBruit, uv * 0.13 + 0.47).r * 0.7 + f * 0.3), mo = (1.0 - smoothstep(0.15, 0.5, pf)) * (1.0 - ecl), on = step(0.16, h21(vec2(floor(uu), rv) + cp)) * smoothstep(0.0, 0.1, fu) * smoothstep(1.0, 0.72, fu) * (0.55 + 0.75 * h21(vec2(rv, floor(uu)) + 2.0));
       float n1 = texture(tBruit, uv * 1.7 + 0.31).b, sa = max(cl_trait(ec.x, 0.014, L), cl_trait(ec.y, 0.017, 0.92)) * (0.45 + 0.55 * smoothstep(0.3, 0.55, h21(cp + 21.0) * 0.5 + g * 0.5));
-      k = (0.88 + 0.16 * g + 0.1 * (f - 0.5) + 0.07 * (n1 - 0.5) * cl_motif(0.06)) * (1.0 + mb * 0.17 * (t - 0.5)) * mix(1.0, 0.8 + 0.27 * smoothstep(0.0, 0.7, fv), min(on, 1.0) * mo * 0.85);
+      k = (0.88 + 0.16 * g + 0.1 * (f - 0.5) + 0.07 * (n1 - 0.5) * cl_motif(0.06)) * (1.0 + mb * 0.17 * (t - 0.5)) * mix(1.0, 0.8 + 0.27 * mix(smoothstep(0.0, 0.7, fv), 0.65, smoothstep(0.06, 0.3, pf)), min(on, 1.0) * mo * 0.85);
       col *= mix(vec3(1.0), t > 0.72 ? vec3(1.05, 1.0, 0.88) : t < 0.2 ? vec3(0.95, 0.98, 1.02) : vec3(1.0), mb);
       k *= 1.0 + 0.09 * ecl; k *= 1.0 - 0.42 * sa;
       if (rel) {
-        cl_pente(nn * on * (fv < 0.16 ? -1.15 : 0.3) * mo);
+        // (l'entaille, 16 % de la volée : la part du pixel qu'elle couvre ; en tout ou rien, elle semait un pointillé à quelques mètres)
+        float he = max(0.7 * pf, 0.015), en = clamp((max(min(fv + he, 0.16) - max(fv - he, 0.0), 0.0) + max(fv + he - 1.0, 0.0)) / (2.0 * he), 0.0, 1.0);
+        cl_pente(nn * on * mix(0.3, -1.15, en) * mo);
         cl_pente((vec2(h21(cp + 1.0), h21(cp + 6.0)) - 0.5) * 0.22 * mb);
         cl_pente(vec2((fr.x < 0.5 ? 1.0 : -1.0) * cl_biseau(ec.x - 0.012, 0.05), (fr.y < 0.5 ? 1.0 : -1.0) * cl_biseau(ec.y - 0.014, 0.055)) * 0.34);
         cl_g += cl_gradH(f * (0.009 + 0.012 * ecl) + n1 * 0.004, uv, 0.043) * cl_motif(0.06);
