@@ -3109,7 +3109,7 @@ function traitementCeMatin() {
   mission.matin = false; mission.aller('libre');
   mission.valider(); clients.reprendre();
   parvis.lendemain();
-  hud.vider(); traitement.demarrer();
+  hud.vider(); traitement.demarrer(true); // (le matin même où la tournée finit : on ne dit pas « le lendemain »)
 }
 // Après la journée de traitement (mission2.js : dodo), le réveil se fait le jeudi (Teddy, 24/11/2026) : les véhicules à
 // leur place, vides ; la remorque de palox du Clos 2025 au domaine ; la mission 3 commence (mission3.js)

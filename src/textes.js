@@ -793,6 +793,8 @@ export const TRAITEMENT = {
   },
   dialogues: {
     reveil: date => [{ qui: '', txt: `${majuscule(date)}, le lendemain de la tournée.` }, { qui: '', txt: 'Un message de Claire, la conseillère viticole.' }],
+    // (31/12/2026) la tournée finie le matin, après une nuit : la journée de traitement commence ce matin même
+    reveilMatin: date => [{ qui: '', txt: `${majuscule(date)}. La tournée est bouclée : place à la vigne.` }, { qui: '', txt: 'Un message de Claire, la conseillère viticole.' }],
     luMessage: [{ qui: '', txt: 'La bouillie bordelaise, c\'est du cuivre : utilisable en bio. Le pulvérisateur est sur l\'enjambeur.' }],
     pasEnjambeur: [{ qui: '', txt: 'On pulvérise avec l\'enjambeur : c\'est lui qui porte le pulvérisateur.' }],
     remplir: [{ qui: '', txt: 'De l\'eau et la bouillie bordelaise : les cuves sont prêtes.' }, { qui: '', txt: 'Elles suffisent pour les trois parcelles.' }],

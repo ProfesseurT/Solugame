@@ -67,6 +67,7 @@ export class Traitement {
     this.tEnvoi = 0; this.tSon = 0; this.guideDit = false; this.dit = false; this.tObj = 0;
     this.tArret = 0;             // une parcelle finie : l'enjambeur freine tout seul (main.js)
     this.aDire = null;           // ce qui se dit une fois le téléphone fermé (il couvre les sous-titres)
+    this.ceMatin = false;        // lancée le matin même où la tournée finit (pas « le lendemain »)
   }
   get actif() { return this.etape !== 'avant'; }
   // (des listes neuves : pour l'objectif, dix fois par seconde, et le téléphone ; à chaque image, voir premiereATraiter,
@@ -93,7 +94,9 @@ export class Traitement {
 
   /* ------------------------------------------------------------ déroulé */
   // au réveil (main.js : dormir) : la bannière, le message de Claire
-  demarrer() {
+  // (ceMatin : la tournée, reprise après une nuit, vient de finir ce matin même : main.js traitementCeMatin)
+  demarrer(ceMatin = false) {
+    this.ceMatin = ceMatin;
     this.etape = 'debut'; this.t = 0; this.jour0 = jourDe(this.j.minutes); // (le jour du message de Claire : son « il fait sec jusqu'à » n'en bouge plus)
     this.j.hud.banniere(...TX.bannieres.titre(this.date), 4.5);
   }
@@ -294,7 +297,7 @@ export class Traitement {
     }
     switch (this.etape) {
       case 'debut':
-        if (this.t > 1.2 && !this.dit) { this.dit = true; hud.dire(TX.dialogues.reveil(this.date)); this.notifier('messages', TX.message.apercu); }
+        if (this.t > 1.2 && !this.dit) { this.dit = true; hud.dire((this.ceMatin ? TX.dialogues.reveilMatin : TX.dialogues.reveil)(this.date)); this.notifier('messages', TX.message.apercu); }
         if (this.t > 4) this.aller(this.lu ? 'preparer' : 'message');
         break;
       case 'message':

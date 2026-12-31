@@ -6370,7 +6370,7 @@ if (scenario === 'fermeture') {
       log.push([`la tournée finie le lendemain matin : la carte de fin (« ${q('#fin-texte').textContent.split('DRM. ')[1]} »), la mission 1 gagnée`, !q('#fin').hidden && q('#fin-texte').textContent.includes('commence ce matin') && CL.SAUVE.gagnees.tournee === true]);
       q('#continuer').click(); CL.step(100);
       const R = CL.traitement;
-      log.push([`la mission 2 tout de suite, le mercredi matin : « ${q('#ban-t').textContent} », « ${dit()} » ; l'objectif : « ${obj()} »`, R.actif && Math.floor(J.minutes / 1440) === 1 && q('#ban-t').textContent === 'Mercredi 9 décembre' && obj().includes('Claire')]);
+      log.push([`la mission 2 tout de suite, le mercredi matin : « ${q('#ban-t').textContent} », « ${dit()} » ; l'objectif : « ${obj()} »`, R.actif && Math.floor(J.minutes / 1440) === 1 && q('#ban-t').textContent === 'Mercredi 9 décembre' && obj().includes('Claire') && dit().includes('La tournée est bouclée') && !dit().includes('lendemain')]); // (31/12/2026 : pas « le lendemain de la tournée », elle vient de finir ce matin)
       if (J.dedans) { const BU = L.bureau; J.joueur.placer(BU.dedans.x + 0.3, BU.dedans.z, -Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(5); }
       T.ouvrir('accueil');
       log.push([`le téléphone : « ${q('.ph-lieu').textContent} »`, q('.ph-lieu').textContent.startsWith('mercredi 9 décembre')]);
