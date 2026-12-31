@@ -579,10 +579,15 @@ export class PortesOuvertes {
   get refusDormir() {
     if (!this.actif) return null;
     const m = this.j.minutes, h = heureDe(m), e = this.etape;
+    // (31/12/2026) la soirée ne retient plus jusqu'à 21 h : le bal commencé, on peut aller dormir dès qu'on a dansé, ou
+    // quarante minutes de jeu après les guirlandes (nuitPassee ferme la fête derrière le fondu : Marc a tenu la caisse)
+    if (e === 'soiree' && this.litLibre) return null;
     if (this.jourJ !== null && !this.range && jourDe(m) === this.jourJ && h < P.fermeture && (JOUR_J.includes(e) || APRES.includes(e))) return PM.dialogues.pasDormir;
     if (e === 'materiel' && this.materiel !== 'installe' && h >= 7 * 60 && h < P.soiree) return PM.dialogues.pasDormirVeille;
     return null;
   }
+  // la soirée : le bal a commencé (portes.js : soiree) et l'on a dansé, ou il dure depuis quarante minutes de jeu
+  get litLibre() { return !!(this.V && this.V.soiree) && (this.aDanse || heureDe(this.j.minutes) >= P.soiree + 40); }
   // l'annonce du jour pas encore dite (main.js : guider ne dit pas encore quel véhicule prendre)
   get attendAnnonce() { return this.actif && !this.dit && ['message', 'materiel', 'lendemain', 'traiteur', 'portable'].includes(this.etape); }
   aider(lignes, cle) {
@@ -702,7 +707,7 @@ export class PortesOuvertes {
     if (e === 'releve') return j.pc.ouvert && j.pc.caisse.attendBilan ? O.bilan : O.releve; // (le bilan du service à l'écran)
     if (e === 'degustation') return O.degustation(Math.min(SERVIS, this.servis), SERVIS);
     if (e === 'fin' || e === 'stats') return O.fin;
-    if (e === 'soiree') return this.ferme ? O.soireeFin : !(this.V && this.V.soiree) ? O.soireeAvant : this.aDanse ? O.soiree : O.soireeDanse;
+    if (e === 'soiree') return this.ferme ? O.soireeFin : !(this.V && this.V.soiree) ? O.soireeAvant : this.aDanse ? O.soiree : this.litLibre ? O.soireeLit : O.soireeDanse;
     if (e === 'lendemain') {
       const rendu = this.materiel === 'rendu';
       if (!rendu && this.attelee) return this.occupe ? O.dechargement : O.rendreMairie;
@@ -1074,7 +1079,7 @@ export class PortesOuvertes {
     const e = this.etape === 'message' ? 'ciblage' : this.etape === 'fin' ? 'soiree' : this.etape;
     return { ...this.instantaneCommun(), etape: e, jourJ: this.jourJ, materiel: this.materiel, plateaux: this.plateaux, portable: this.portable,
       ouvert: this.ouvert, ferme: this.ferme, releve: this.releve, servis: this.servis, range: this.range, annonce: this.annonce, rangee: this.rangee,
-      sv: this.statsVues, livre: this.livre, jl: this.jourLivre, mr: this.minuteReleve, liv: e === 'livraisons' && this.livOuverte ? this.j.mission.instantane() : null }; // (les livraisons : mission.js)
+      sv: this.statsVues, livre: this.livre, jl: this.jourLivre, mr: this.minuteReleve, ...(e === 'soiree' && this.aDanse ? { danse: true } : null), liv: e === 'livraisons' && this.livOuverte ? this.j.mission.instantane() : null }; // (les livraisons : mission.js)
   }
   reprendre(o) {
     this.reprendreCommun(o);
@@ -1090,6 +1095,7 @@ export class PortesOuvertes {
     this.livre = !!o.livre || (!!o.campagne?.relances && !JOUR_A.includes(o.etape)); this.livOuverte = false; // (une partie d'avant les livraisons, déjà plus loin : faites)
     this.jourLivre = Number.isFinite(o.jl) ? o.jl : null;
     this.minuteReleve = Number.isFinite(o.mr) ? o.mr : null; this.rndMarc = null;
+    this.aDanse = !!o.danse; // (la soirée : on a déjà dansé, le lit est permis)
     // (une vieille partie : le supplément 'stats' du jour J n'existe plus ; c'est le soir de la fête)
     this.aller(o.etape === 'stats' ? 'soiree' : o.etape);
     this.recaler();

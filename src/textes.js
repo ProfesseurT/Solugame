@@ -2863,7 +2863,8 @@ export const PORTES_MISSION = {
     libre: 'Les portes ouvertes sont bouclées. Rentrez dormir : une nouvelle journée commence au réveil',
     // la soirée (portes.js) : avant le bal, le bal (on danse, on sert à table), les invités partis
     soireeAvant: 'La soirée commence à la tombée de la nuit : profitez de la fête',
-    soiree: 'La soirée : dansez sur la piste, servez un verre aux invités attablés. On ferme à 21 h',
+    soiree: 'La soirée : dansez, servez un verre aux invités attablés. On ferme à 21 h ; au lit quand vous voulez',
+    soireeLit: 'La soirée : un tour de piste sous les guirlandes ? On ferme à 21 h ; au lit quand vous voulez',
     soireeDanse: 'La soirée : un tour de piste ? Allez danser sous les guirlandes, devant la maison',
     soireeFin: 'La fête est finie, les invités repartent. Rentrez dormir',
     // la nuit (outils.js : HORAIRES) : ce qui attend quelqu'un de fermé

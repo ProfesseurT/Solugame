@@ -12840,6 +12840,10 @@ if (scenario === 'soiree') {
     SO.jouer(1);
     const dit = document.querySelector('#sous-titre').textContent;
     log.push([`18 h 40, la tombée de la nuit : les guirlandes s'allument (éteintes avant : ${off}), le bal (« ${dit.slice(0, 60)}... ») ; l'objectif mène à la piste (« ${SO.obj()} »)`, V.soiree && off && G.mesh.visible && Q.cible === P4.piste && SO.obj().includes('danser')]);
+    // (M456-5, 31/12/2026) le lit : refusé tant que le bal commence et qu'on n'a pas dansé ; permis une fois dansé, ou
+    // quarante minutes de jeu après les guirlandes (plus de cinq minutes à attendre 21 h)
+    { const refus = Q.refusDormir, m0 = J.minutes; J.minutes = Q.jourJ * 1440 + 19 * 60 + 21; const tard = Q.refusDormir, objT = Q.objectif; J.minutes = m0;
+      log.push([`le bal commence : le lit refusé (« ${refus ? refus[0].txt : ''} ») ; à 19 h 21, sans avoir dansé, permis (« ${objT} »)`, !!refus && refus[0].txt.startsWith('Pas question d\'aller dormir') && !Q.aDanse && tard === null && objT.includes('au lit quand vous voulez')]); }
     const PI = CL.piste, k0 = PI.allumee;
     log.push([`avec le bal, les lumières de la piste s'allument (${k0.toFixed(2)}, en fondu)`, k0 > 0 && PI.mesh.visible]);
     SO.jouer(80);
@@ -12922,10 +12926,12 @@ if (scenario === 'soiree') {
     CL.agir(); CL.step(30);
     log.push([`au bord de la piste, côté maison : « Danser » (${danse}), pas « Entrer à la maison » (${dodo}) ; on danse`, danse && !dodo && !!j.danse && !J.gestes.actif]);
     CL.ctrl.ky = -1; CL.step(20); CL.ctrl.ky = 0; CL.step(5);
-    // (au bord du lit de la maison, avant 21 h : on ne dort pas, une phrase dit pourquoi)
-    const m0 = J.minutes; CL.auLit(); CL.step(10);
-    const etq = SO.etq('Dormir'); CL.agir(); CL.step(30);
-    log.push([`la soirée, au bord du lit de la maison (${J.heureTxt}) : pas de « Dormir », on ne dort pas avant 21 h`, !etq && !J.gestes.actif && J.minutes - m0 < 10 && DITS.some(x => x.startsWith('Pas question d\'aller dormir'))]);
+    // (M456-5, 31/12/2026 : au bord du lit de la maison, avant 21 h, une fois dansé : « Dormir » est proposé, sans phrase
+    // de refus ; l'objectif le dit ; avant, on était retenu jusqu'à 21 h. On n'y dort pas ici : la suite joue la fermeture)
+    const n0 = DITS.length, Q = CL.portes; CL.auLit(); CL.step(10);
+    const etq = SO.etq('Dormir');
+    log.push([`la soirée, on a dansé, au bord du lit de la maison (${J.heureTxt}) : « Dormir » proposé (${etq}), aucun refus ; l'objectif : « ${SO.obj()} » ; enregistré (${Q.instantane().danse})`,
+      etq && Q.aDanse && Q.refusDormir === null && !DITS.slice(n0).some(x => x.startsWith('Pas question')) && SO.obj().includes('au lit quand vous voulez') && Q.instantane().danse === true]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
