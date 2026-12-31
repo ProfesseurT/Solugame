@@ -13,7 +13,9 @@ export const VERSION = 'Démo 1.0';
 // Prévente du registre phyto : 4,99 € HT/mois jusqu'au 31/12/2026, ensuite 9,99 € HT/mois.
 export const PREVENTE_FIN = Date.UTC(2026, 11, 31, 23, 0, 0); // 1er janvier 2027, 0 h, heure de Paris
 export const EN_PREVENTE = Date.now() < PREVENTE_FIN;
-export const LP_URL = 'https://doc.solumatic.fr/registre-phyto-numerique-a-vous-de-jouer-qjxR-F.html?source=jeu-tournee-generale';
+// Le bouton : la page de prévente jusqu'au 31/12/2026, ensuite le site de l'appli (Teddy, 31/12/2026)
+export const LP_URL = EN_PREVENTE ? 'https://doc.solumatic.fr/registre-phyto-numerique-a-vous-de-jouer-qjxR-F.html?source=jeu-tournee-generale'
+  : 'https://soluphyto.fr/?source=jeu-tournee-generale';
 
 // L'adresse publique du jeu (GitHub Pages) : le lien des partages (partage.js) ; la même dans scripts/build.mjs (les
 // balises de l'aperçu du lien), le banc `partage` vérifie qu'elles disent pareil

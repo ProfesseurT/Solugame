@@ -695,7 +695,7 @@ export class Telephone {
   // sous chaque écran du registre : ce que l'on regarde (un aperçu, des données fictives) et la prévente
   apercuPhyto() {
     return EN_PREVENTE ? `<p class="ap-note rp-apercu">${esc(TX.app.apercu)} <a href="${esc(LP_URL)}" target="_blank" rel="noopener">${esc(PHYTO.cta)}</a></p>`
-      : `<p class="ap-note rp-apercu">${esc(TX.app.apercuApres)}</p>`;
+      : `<p class="ap-note rp-apercu">${esc(TX.app.apercuApres)} <a href="${esc(LP_URL)}" target="_blank" rel="noopener">${esc(PHYTO.cta)}</a></p>`;
   }
   // les écrans de la saisie : en-tête (retour : l'étape d'avant), titre de l'étape, son contenu, le bouton de suite
   // (consigne : ce que le jeu dit de faire ici ; le bouton de suite est mis en évidence quand l'étape est juste)
