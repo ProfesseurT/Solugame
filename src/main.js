@@ -752,6 +752,21 @@ const ctrl = new Controles(canvas, $('stick'));
 cam.lier(ctrl);
 
 let dejaConduit = false;
+// (31/12/2026) Marcher n'était appris qu'à l'accueil, dans « Comment jouer », replié. Une fois par séance, à pied, dehors,
+// quand la mission envoie quelque part et que le joueur n'a pas bougé depuis 6 s : un sous-titre (les mots de « Comment
+// jouer »), rien à toucher. Qui a déjà marché ne le voit jamais.
+let dejaMarche = false, tImmobile = 0;
+const MARCHE0 = { x: 1e9, z: 0 };
+function apprendreAMarcher(dt) {
+  if (dejaMarche || etat !== 'jeu' || jeu.libre) return;
+  if (jeu.auVolant) { dejaMarche = true; return; } // (il a su aller jusqu'à un véhicule)
+  const p = joueur.pos;
+  if (MARCHE0.x > 1e8) { MARCHE0.x = p.x; MARCHE0.z = p.z; }
+  if (Math.hypot(p.x - MARCHE0.x, p.z - MARCHE0.z) > 1.5 && !gestes.actif) { dejaMarche = true; return; }
+  const M = mission.horsActif ? mission : enCours();
+  if (jeu.dedans || gestes.actif || tel.ouvert || pc.ouvert || jeu.finVue || !(jeu.guide || M.cible)) { tImmobile = 0; return; }
+  if ((tImmobile += dt) > 6 && !hud.parle) { dejaMarche = true; hud.dire(DIALOGUES.marcher(tactile)); } // (entre deux répliques, pas par-dessus)
+}
 const reseau = new Reseau(L.reseau); // routes et chemins : l'itinéraire d'un point à un autre (mission.js, pilote.js)
 // Le même pour le tracteur attelé (missions 3 et 6, jusqu'aux Caves du domaine) : les rues étroites du centre (le goulet de la rue des
 // Vendangeurs, 4,5 m entre deux maisons d'équerre sur la départementale, la Serpette, les Sarments, le Clos du Bourg) et la rampe des Mariniers
@@ -3454,6 +3469,7 @@ function miseAJour(dt) {
   phares();
   if (!isoles) particules.fontaine(dtm, L.fontaine);
   guider(dt); // le bon véhicule pour l'étape en cours (avant la mission : son objectif le reprend)
+  apprendreAMarcher(dt);
   enCours().update(dt);
   // les commandes hors tournée quand la journée de la tournée ne se joue pas (mission.js : hors) ; une tournée lancée pour
   // elles mène la balise, l'itinéraire et l'objectif (par-dessus celui de la mission en cours, rendu ensuite)

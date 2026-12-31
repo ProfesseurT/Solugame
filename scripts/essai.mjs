@@ -604,7 +604,10 @@ if (scenario === 'parcours') {
     const saisir = n => { for (let i = 0; i < n; i++) clic('[data-a="qte:1"]'); clic('[data-a="signer"]'); };
     CL.jouer(); CL.step(260);
     // le parvis du chai vit : le rinceur arrose la barrique, la porteuse range les caisses de la remorque
-    { const P = CL.parvis, k0 = P.k; CL.step(60 * 25); log.push(['le parvis vit : le jet sur la barrique, ' + (P.k - k0) + ' caisses rangées en 25 s', P.ri.surB > 0.3 && P.k > k0 && P.k - k0 <= 4 && P.chien.g.visible]); }
+    // (31/12/2026) marcher s'apprend en jeu, une fois : pas tant que l'objectif est le téléphone, puis après 6 s sans bouger
+    const vuMarcher = n => { let v = false; for (let i = 0; i < n; i += 10) { CL.step(10); if (CL.jeu.hud.parle && /marcher/.test(q('#sous-titre').textContent)) v = true; } return v; };
+    let marcheTot = false;
+    { const P = CL.parvis, k0 = P.k; marcheTot = vuMarcher(60 * 25); log.push(['le parvis vit : le jet sur la barrique, ' + (P.k - k0) + ' caisses rangées en 25 s', P.ri.surB > 0.3 && P.k > k0 && P.k - k0 <= 4 && P.chien.g.visible]); }
     // pas d'anachronisme : avant tout appel, ni commande dans le bureau, ni dans Vitisoft ; rien à facturer, rien à encaisser
     const P = CL.jeu.pc, vs = vue => { P.lancer('vitisoft'); P.vue = vue; P.afficher(); return q('#pc-ecran .vs').textContent; };
     log.push(['au départ, Vitisoft n\'a aucune commande, rien à facturer ni à encaisser', vs('commandes').includes('Aucune commande arrivée') && !vs('accueil').includes('Facturer') && !vs('accueil').includes('Saisir le règlement') && !q('#pc-ecran [data-a="regler"]')]);
@@ -628,7 +631,9 @@ if (scenario === 'parcours') {
     clic('[data-a="prospect"]'); T.fermer(); CL.step(2);
     log.push(['prospect ajouté à la tournée (5 tâches du jour sur 5)', m.prospect.statut === 'attendu' && m.nbTaches === 5 && m.etape === 'journee']);
     log.push(['sur la palette, seulement les cartons des commandes signées', m.palette.every(p => p.groupe.visible === (m.client(p.client).statut === 'signee'))]);
-    CL.step(1500);
+    { // (les signatures arrivent en 25 s : c'est alors qu'il y a où aller, le chai ; 6 s plus tard, sans bouger, la phrase)
+      const vu = vuMarcher(2100), encore = (CL.jeu.hud.vider(), CL.step(30), vuMarcher(600));
+      log.push([`marcher : rien tant que l'objectif est le téléphone (${!marcheTot}) ; les commandes signées, sans bouger, on l'apprend (${vu}), une seule fois (${!encore})`, !marcheTot && vu && !encore]); }
     log.push(['3 commandes signées, leurs cartons sur la palette du chai', m.clients.every(c => c.statut === 'signee') && m.palette.every(p => p.groupe.visible)]);
     log.push(['signées, elles sont arrivées dans Vitisoft ; pas encore à facturer', (vs('commandes').match(/C-119[456]/g) || []).length === 3 && !vs('accueil').includes('Facturer')]);
     P.vue = 'accueil';

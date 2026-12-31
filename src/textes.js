@@ -172,6 +172,8 @@ export const DIALOGUES = {
   tournee: [{ qui: '', txt: 'Tournée lancée. L\'itinéraire est sur la carte.' }],
   versArret: nom => [{ qui: '', txt: `Direction ${nom}. L'itinéraire est sur la carte.` }],
   tourneeFinie: [{ qui: '', txt: 'Tournée faite. La suite est dans le bureau.' }],
+  // (les mots de « Comment jouer », index.html : dits une fois en jeu à qui n'a pas encore bougé ; main.js apprendreAMarcher)
+  marcher: tactile => [{ qui: '', txt: tactile ? 'Glissez le doigt n\'importe où pour marcher, plus loin pour courir.' : 'Flèches ou ZQSD : marcher, avec Maj : courir.' }],
   conduite: [{ qui: '', txt: 'Doigt posé : on avance. En mission, le véhicule suit l\'itinéraire tout seul.' }, { qui: '', txt: 'Glissez sur le côté pour tourner vous-même, vers le bas pour freiner et reculer. Lancé, vers le bas et sur le côté : ça dérape.' }],
   arrivee: {
     cave: [{ qui: 'Cave du Pressoir', txt: 'Parfait ! Et la facture ? Depuis le 1er septembre, je reçois les factures électroniques.' }],
