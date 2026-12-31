@@ -956,7 +956,7 @@ export const HABILLAGE = {
     labo: {
       de: 'Laboratoire d\'œnologie', apercu: 'Le bulletin d\'analyse du Clos 2025...',
       intro: 'Bonjour, voici le bulletin d\'analyse du Clos 2025, rouge.',
-      fin: 'Ingrédients : raisins (bio) et sulfites, rien d\'autre n\'a été ajouté. Bonne mise en bouteille ! Hélène',
+      fin: 'Ingrédients : raisins (bio) et sulfites, rien d\'autre n\'a été ajouté. Bon habillage ! Hélène', // (31/12/2026 : pas « Bonne mise en bouteille », le Clos 2025 est déjà en bouteille, tiré-bouché)
     },
   },
   // le bulletin d'analyse : les lignes affichées dans Messages (pour 100 ml, sauf mention)

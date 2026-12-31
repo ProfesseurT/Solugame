@@ -4802,7 +4802,7 @@ if (scenario === 'habillage') {
       CL.step(60 * 26);
       log.push(['le bulletin arrive (Messages)', H.bulletin && tel.notif === 'messages' && H.fil === 'labo']);
       tel.ouvrir('messages'); tel.action('fil:labo');
-      log.push(['le bulletin : 12,5 % vol, glucides 0,8 g, sucres 0,2 g', app().includes('12,5 % vol') && app().includes('0,8 g') && app().includes('0,2 g')]);
+      log.push(['le bulletin : 12,5 % vol, glucides 0,8 g, sucres 0,2 g ; le labo souhaite un bon habillage, pas une mise en bouteille (le vin y est déjà)', app().includes('12,5 % vol') && app().includes('0,8 g') && app().includes('0,2 g') && app().includes('Bon habillage') && !app().includes('mise en bouteille')]);
       tel.action('ouvrir:viticode'); tel.action('vc-fiche');
       const refus = [];
       refus.push(essai('vc-publier', 'Remplissez'));
