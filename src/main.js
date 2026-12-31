@@ -3693,8 +3693,9 @@ function boucle(maintenant) {
 }
 function uneImage(maintenant) {
   // (pas d'image : onglet caché, ou les shaders d'un nouveau palier qui compilent ; ce qui a été tapé pendant ce temps n'est pas rejoué d'un coup)
+  // (ni la carte graphique reprise par le système : rien n'avance à l'aveugle)
   const pasJeu = CADENCE.pas(maintenant); // (l'intervalle de l'écran, mesuré : outils.js)
-  if (document.hidden || !paliers.pret) { dernier = maintenant; if (etat === 'jeu') { ctrl.actions.length = 0; ctrl.touchers.length = 0; } return false; }
+  if (document.hidden || !paliers.pret || PANNE.sansCarte) { dernier = maintenant; if (etat === 'jeu') { ctrl.actions.length = 0; ctrl.touchers.length = 0; } return false; }
   const enJeu = etat === 'jeu', voile = enJeu && (pc.ouvert || jeu.finVue);
   const pas = voile ? 60 : !enJeu ? 45 : tel.ouvert ? 29 : pasJeu; // (l'accueil : la sonde seule, espacée, la maquette a ses propres images)
   if (maintenant - dernier < pas) return false;
@@ -3754,7 +3755,9 @@ if (window.ResizeObserver) new ResizeObserver(retaille).observe($('jeu'));
 // La carte graphique reprise par le système (onglet longtemps en arrière-plan sur téléphone, mémoire pleine) : les textures
 // peintes ont libéré leur copie (atlas.js, modeles.js), on ne peut pas les renvoyer. La partie est enregistrée, et la page
 // rechargée au retour du contexte : « Continuer » la reprend.
-renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); sauver(); });
+// (31/12/2026) Tant qu'elle est perdue, la boucle n'avance plus rien et une carte le dit (panne.js) ; si elle ne revient pas,
+// la carte propose de recharger.
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); sauver(); PANNE.perdu(); });
 PANNE.sauver = () => sauver(); PANNE.taire = () => son.taire();
 renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 rendu.soleil = monde.soleil; // (ses rayons dans l'air : rendu.js)
