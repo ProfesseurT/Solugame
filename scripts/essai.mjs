@@ -4589,8 +4589,11 @@ if (scenario === 'traitement') {
           ecartMax = Math.max(ecartMax, Math.abs(tr.pos.x - (q.xr + k * q.ecart)));
         } else CL.ctrl.kx = 0;
       }
+      // (31/12/2026) la flèche encore tenue 12 s après « Parcelle traitée » : il s'arrête et ne repart pas
+      const o0 = [CL.tr.pos.x, CL.tr.pos.z]; CL.ctrl.kx = 0; CL.step(60 * 12);
+      const glisse = Math.hypot(CL.tr.pos.x - o0[0], CL.tr.pos.z - o0[1]);
       CL.ctrl.ky = 0; CL.ctrl.kx = 0; CL.step(30);
-      return [p, n / 60, ecartMax, engage, volant];
+      return [p, n / 60, ecartMax, engage, volant, glisse];
     };
     // (31/12/2026) rejoindre une parcelle (ou le réseau) au doigt, sans téléporter : le doigt posé, manche au centre, la
     // conduite assistée seule, jusqu'à but() ; rend la durée, les secours, où l'on est. Avant, le banc posait l'enjambeur à
@@ -4598,7 +4601,10 @@ if (scenario === 'traitement') {
     const rejoindre = (but, max) => {
       const C = CL.ctrl, s0 = J.secouru || 0, ici = () => `${CL.tr.pos.x.toFixed(0)} ; ${CL.tr.pos.z.toFixed(0)}`, de = ici(); let n = 0, s = s0, coince = '';
       C.id = 1; C.jx = 0; C.jy = 0;
-      for (; n < 60 * max && !but(); n++) { if (C.id === null) C.id = 1; const o = ici(); CL.step(1); if ((J.secouru || 0) > s) { s = J.secouru; coince += ` ; coincé en ${o} à ${(n / 60).toFixed(0)} s`; } }
+      // (au dernier recours : où, et ce qui roulait autour dix secondes avant, pour comprendre)
+      const autour = () => { const q = CL.tr.pos, P = CL.pilote; return `cap ${CL.tr.h.toFixed(2)}, cède ${!!P.cede}, demi-tour ${JSON.stringify(P.demi)}, autour : ` + (CL.autos.filter(o => o && o.x !== undefined && Math.hypot(o.x - q.x, o.z - q.z) < 30).map(o => `${o.demiCar ? 'car' : o.velo ? 'cycliste' : o.zVoie !== undefined ? 'voiture' : o.veh ? 'véhicule' : 'piéton'} en ${o.x.toFixed(1)} ; ${o.z.toFixed(1)} (v ${(o.v ?? 0).toFixed(1)})`).join(', ') || 'rien'); };
+      let arret = 0, vu = '';
+      for (; n < 60 * max && !but(); n++) { if (C.id === null) C.id = 1; const o = ici(); CL.step(1); arret = Math.abs(CL.tr.v) < 0.2 ? arret + 1 : 0; if (arret === 480) vu = autour(); if ((J.secouru || 0) > s) { s = J.secouru; coince += ` ; coincé en ${o} à ${(n / 60).toFixed(0)} s (${vu})`; } }
       C.id = null; CL.step(20);
       return { t: n / 60, ok: but(), secours: s - s0, ou: `de ${de} à ${ici()}${coince}` };
     };
@@ -4645,9 +4651,10 @@ if (scenario === 'traitement') {
       log.push(['à l\'aire de remplissage, la bouillie est prête ; on est de nouveau au volant de l\'enjambeur', T.prete && T.etape === 'traiter' && J.auVolant && J.veh.genre === 'enjambeur']);
       { const a = rejoindre(() => T.dans(0) === parc('perrieres'), 70);
         log.push([`au doigt, de l'aire aux Perrières (${a.t.toFixed(0)} s, en ${a.ou}) : arrivé dans la parcelle, sans secours (${a.secours})`, a.ok && a.secours === 0]); }
-      const [p1, t1, e1, g1, k1] = traiter('perrieres');
+      const [p1, t1, e1, g1, k1, gl1] = traiter('perrieres');
       const fin1 = [CL.tr.pos.x, CL.tr.pos.z, CL.tr.h];
       log.push([`Les Perrières traitées (${t1.toFixed(0)} s) : engagé dans un rang, l'enjambeur fait toute la parcelle, à plus de 97 %, puis s'arrête au bout`, p1.traitee && g1 && t1 < 160 && Math.abs(CL.tr.v) < 0.5]);
+      log.push([`la parcelle finie, la flèche encore tenue 12 s : l'enjambeur s'arrête et reste là (${gl1.toFixed(1)} m), dans la parcelle`, gl1 < 5 && T.dans(0) === p1]);
       log.push([`engagé, le volant ne fait rien : la flèche de droite tenue ${(k1 / 60).toFixed(1)} s, il reste sur le rang (écart ${e1.toFixed(2)} m)`, k1 >= 60 && e1 < 0.6]);
       // une saisie par parcelle (Teddy, 26/11/2026) : on dit laquelle noter et quelle appli ouvrir ; le téléphone vibre,
       // l'icône de Soluphyto est mise en évidence ; la parcelle suivante attend

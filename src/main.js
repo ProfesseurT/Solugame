@@ -2818,7 +2818,10 @@ function conduire(dt, dtm, dernier = true) {
   const m2 = M === traitement && (traitement.engage || traitement.guidage || traitement.pulverise || traitement.tArret > 0);
   const sport = libre && !m2 && !tr.remorque && (ctrl.sport || (ctrl.id !== null && ctrl.jy < -SPORT_DOIGT));
   // mission 2 : une parcelle finie, l'enjambeur s'arrête tout seul au bout (on la note avant la suivante : mission2.js)
-  if (M === traitement && traitement.tArret > 0) { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; }
+  // (31/12/2026 : et il reste arrêté tant que le doigt, ou la flèche, n'a pas été levé : l'arrêt ne durait que 2,5 s, et
+  // le doigt resté posé emmenait l'enjambeur tout droit hors de la vigne, sans balise, 50 m en 15 s)
+  if (traitement.tenu && ctrl.id === null && !ctrl.ky && traitement.tArret <= 0) traitement.tenu = false;
+  if (M === traitement && (traitement.tArret > 0 || traitement.tenu)) { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; }
   mobilier.heurter(tr, veh.genre, dtm); // (un poteau, un panneau sur le chemin : renversé avant que le mur ne réponde, mobilier.js)
   tr.colle = att.attelee || !!tr.remorque || M === traitement || !!tr.sansSaut; // (le saut, vehicules.js : jamais avec une remorque ni pendant le traitement)
   tr.update(dtm, gaz, braq, col, AUTOS, temps, fm, sport ? 1 : 0);

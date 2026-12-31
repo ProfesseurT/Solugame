@@ -68,6 +68,7 @@ export class Traitement {
     this.tArret = 0;             // une parcelle finie : l'enjambeur freine tout seul (main.js)
     this.aDire = null;           // ce qui se dit une fois le téléphone fermé (il couvre les sous-titres)
     this.ceMatin = false;        // lancée le matin même où la tournée finit (pas « le lendemain »)
+    this.tenu = false;           // une parcelle finie, le doigt encore posé : l'enjambeur reste arrêté tant qu'on ne l'a pas levé (main.js : conduire)
   }
   get actif() { return this.etape !== 'avant'; }
   // (des listes neuves : pour l'objectif, dix fois par seconde, et le téléphone ; à chaque image, voir premiereATraiter,
@@ -345,7 +346,7 @@ export class Traitement {
     const j = this.j, hud = j.hud;
     for (const p of this.jour) if (!p.traitee && p.faites >= p.total * FAITE) {
       // finie : l'enjambeur s'arrête, le téléphone vibre (Soluphyto) ; on la note avant la suivante
-      p.traitee = true; this.itin = null; this.tArret = ARRET;
+      p.traitee = true; this.itin = null; this.tArret = ARRET; this.tenu = true;
       son.jouer('succes');
       hud.banniere(...TX.bannieres.traitee(p.nom), 3);
       hud.vider();
