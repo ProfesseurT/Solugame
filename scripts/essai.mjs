@@ -5177,11 +5177,15 @@ if (scenario === 'conduite') {
       CL.step(1); t += 1 / 60;
       if (J.gestes.actif && CL.dansVehicule()) CL.traversees++;
       if (CL.tr.chocVu > 0.15) chocs++;
-      if (Math.abs(CL.tr.v) < 0.25 && !T.ouvert && !m.attenteBL && !m.attenteCheque && m.etape !== 'chargement') arret += 1 / 60; else arret = 0;
+      // (31/12/2026 : pas pendant un geste. En van, la livraison de La Treille tombe à la fermeture de 19 h 30 : descendre,
+      // porter, remonter y prend 15,3 s, et le banc y voyait un blocage, deux fois sur deux ; la livraison se finissait bien)
+      if (Math.abs(CL.tr.v) < 0.25 && !T.ouvert && !m.attenteBL && !m.attenteCheque && m.etape !== 'chargement' && !J.gestes.actif) arret += 1 / 60; else arret = 0;
       if (arret > 15) { bloque = true; break; }
     }
     C.id = null;
-    log.push(['tournée complète en conduite assistée (' + VEH + ', ' + Math.round(t) + ' s de jeu' + (nuits ? ', reprise au matin après ' + nuits + ' nuit' : '') + ')', !bloque && m.clients.every(c => c.statut === 'livree') && m.retardataire.statut === 'recupere' && J.distance(J.lieux.pc) < 6.5]);
+    // (ce qui reste quand elle n'aboutit pas : pour comprendre)
+    const reste = bloque || !m.clients.every(c => c.statut === 'livree') ? ` ; ${bloque ? 'arrêté 15 s' : 'pas fini'} en ${CL.tr.pos.x.toFixed(0)} ; ${CL.tr.pos.z.toFixed(0)}, étape ${m.etape}, nuit ${m.nuit}, fermés ${m.fermes}, clients ${m.clients.map(c => c.id + ':' + c.statut).join(' ')}, chèque ${m.retardataire.statut}, prospect ${m.prospect.statut}, tournée ${m.tour.join(' ')}, au volant ${J.auVolant}, geste ${J.gestes.actif}, téléphone ${T.ouvert && T.app}, cède ${!!CL.pilote.cede}, objectif « ${document.querySelector('#objectif').textContent} »` : '';
+    log.push(['tournée complète en conduite assistée (' + VEH + ', ' + Math.round(t) + ' s de jeu' + (nuits ? ', reprise au matin après ' + nuits + ' nuit' : '') + ')' + reste, !bloque && m.clients.every(c => c.statut === 'livree') && m.retardataire.statut === 'recupere' && J.distance(J.lieux.pc) < 6.5]);
     log.push(['aucun choc en route (' + chocs + ')', chocs === 0]);
     log.push(['le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
     return log;
