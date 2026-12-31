@@ -1216,7 +1216,9 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
       col = mix(col, cm * vec3(0.9, 0.88, 0.84), tombe);
       k = mix(ke, km * 0.95, tombe);
       if (rel) cl_pente(bp * tombe);
-      if (rel) cl_g += cl_gradH(smoothstep(0.8, 0.825, m0) * -0.012 + f * 0.003 * (1.0 - tombe), uv, 0.043) * cl_motif(0.06);
+      // (31/12/2026 : la marche du bord était nette, 0,8 à 0,825 ; sa pente, connue par carré de 2 x 2 pixels, sortait en
+      // escalier clair et sombre ; adoucie, le bord de l'enduit est un chanfrein)
+      if (rel) cl_g += cl_gradH(smoothstep(0.775, 0.855, m0) * -0.012 + f * 0.003 * (1.0 - tombe), uv, 0.043) * cl_motif(0.06);
       col = cl_murVieux(col, uv, nW, f, g, hy);
     }
   } else if (m == 19) {
