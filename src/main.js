@@ -4360,7 +4360,7 @@ window.CL = {
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, souterrain, manege, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
-  bout, gestes, BOUTS, camion6, RECUL6, habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos,
+  bout, gestes, BOUTS, camion6, RECUL6, habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos, verres,
   perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
   versMission2() { mission.aller('dodo'); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); },

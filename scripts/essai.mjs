@@ -488,6 +488,30 @@ if (scenario === 'premiere') {
   ok(q.moyen === 0 && q.haut === 0, `de haut à moyen, et retour : aucun programme refait (${q.moyen}, ${q.haut})`);
   await p.close();
 }
+if (scenario === 'verres') {
+  // « Servir un verre » : jamais à un enfant (audit du 31/12/2026, ANX-1 : ceux du square trinquaient). Un mercredi à 15 h au
+  // square du Clos du Bourg, puis à l'école et au manège : chaque enfant qui passe par les candidats (verres.js) est approché
+  // à le toucher, et n'est jamais celui qu'on peut servir ; un adulte, lui, l'est toujours (le contrôle mord).
+  // DEFAUT=enfant : la ligne de verres.js ôtée.
+  await ev(D => { CL.jouer(); CL.step(200);
+    if (D === 'enfant') { const V = CL.verres; V.essayer = (p, portee) => { if (p.verre > 0 || p.sautT > 0 || (p.servi && V.temps - p.servi < 60)) return; const j = CL.jeu.joueur, d = Math.hypot(p.pos.x - j.pos.x, p.pos.z - j.pos.z); if (d < portee && d < V.dmin) { V.dmin = d; V.servable = p; } }; } }, process.env.DEFAUT || '');
+  const r = await ev(() => {
+    const J = CL.jeu, V = CL.verres, vus = new Set(), servis = [], lieux = {}; let adulte = null;
+    const tour = nom => { const C = []; V.c.candidats(p => { if (!C.includes(p)) C.push(p); }); let n = 0;
+      for (const p of C) { if (!p.m) continue;
+        if (!p.m.enfant) { if (!adulte && p.m.groupe.visible && !(p.verre > 0)) { CL.teleporter(p.pos.x + 1.2, p.pos.z + 0.2, -1.57); V.chercher(true); if (V.servable === p) adulte = nom; } continue; }
+        n++; vus.add(p); CL.teleporter(p.pos.x + 1.2, p.pos.z + 0.2, -1.57); V.chercher(true); if (V.servable && V.servable.m && V.servable.m.enfant) servis.push(nom); }
+      lieux[nom] = n; };
+    const E = CL.monde.lieux.ecole.portail.dehors;
+    for (const [nom, x, z, h] of [['square', 97, 104, 15], ['square 16 h 40', 97, 104, 16.65], ['école', E.x, E.z, 16.6], ['manège', 94.6, -41, 15.2]]) {
+      J.minutes = 1440 + h * 60; CL.teleporter(x, z, 3.14); CL.step(420); tour(nom); }
+    return { lieux, enfants: vus.size, servis, adulte };
+  });
+  console.log(JSON.stringify(r));
+  ok(r.enfants >= 3, `des enfants passent bien par les candidats des verres (${r.enfants} ; ${JSON.stringify(r.lieux)})`);
+  ok(r.adulte, `un adulte approché de même est servable (${r.adulte})`);
+  ok(!r.servis.length, `aucun enfant n'est servable, au square, à l'école, au manège (${r.servis.length} servable(s) : ${r.servis.join(', ')})`);
+}
 if (scenario === 'libre') {
   // « Rejoindre mon domaine » (28/12/2026) : le jeu libre depuis l'accueil, la mission choisie dans le téléphone ; la mission en
   // cours n'est jamais touchée. DEFAUT=ecrase : le jeu libre enregistré à la place de la mission.
