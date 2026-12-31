@@ -4571,13 +4571,14 @@ if (scenario === 'traitement') {
     // l'avance) ; rend la parcelle, la durée, l'écart maximal à l'axe du passage pendant le coup de volant, engagé ou non
     const traiter = (id, x, z) => {
       const p = T.parcelles.find(q => q.id === id);
-      CL.teleporter(x, z, 0); CL.step(10);
-      let n = 0, engage = false, ecartMax = 0, volant = 0; CL.ctrl.ky = -1;
+      if (x !== undefined) { CL.teleporter(x, z, 0); CL.step(10); } // (sans x : on y est venu au doigt, rejoindre)
+      let n = 0, engage = false, ecartMax = 0, volant = 0, cale = false; CL.ctrl.ky = -1;
       for (; n < 60 * 200 && !p.traitee; n++) {
         CL.step(1);
         if (T.engage) engage = true;
         // un coup de volant à droite, engagé, au milieu d'un passage
-        if (T.engage && volant < 120 && T.pulverise) {
+        if (T.engage && T.pulverise && !cale) { const q = p.q, k = Math.round((CL.tr.pos.x - q.xr) / q.ecart); cale = Math.abs(CL.tr.pos.x - (q.xr + k * q.ecart)) < 0.3; } // (venu au doigt, il finit de s'aligner : le coup de volant une fois sur l'axe)
+        if (T.engage && volant < 120 && T.pulverise && cale) {
           CL.ctrl.kx = 1; volant++;
           const q = p.q, tr = CL.tr, k = Math.round((tr.pos.x - q.xr) / q.ecart);
           ecartMax = Math.max(ecartMax, Math.abs(tr.pos.x - (q.xr + k * q.ecart)));
@@ -4586,6 +4587,17 @@ if (scenario === 'traitement') {
       CL.ctrl.ky = 0; CL.ctrl.kx = 0; CL.step(30);
       return [p, n / 60, ecartMax, engage, volant];
     };
+    // (31/12/2026) rejoindre une parcelle (ou le réseau) au doigt, sans téléporter : le doigt posé, manche au centre, la
+    // conduite assistée seule, jusqu'à but() ; rend la durée, les secours, où l'on est. Avant, le banc posait l'enjambeur à
+    // l'entrée de chaque parcelle : il ne voyait pas que la conduite assistée n'arrivait jamais aux Grands Champs.
+    const rejoindre = (but, max) => {
+      const C = CL.ctrl, s0 = J.secouru || 0, ici = () => `${CL.tr.pos.x.toFixed(0)} ; ${CL.tr.pos.z.toFixed(0)}`, de = ici(); let n = 0, s = s0, coince = '';
+      C.id = 1; C.jx = 0; C.jy = 0;
+      for (; n < 60 * max && !but(); n++) { if (C.id === null) C.id = 1; const o = ici(); CL.step(1); if ((J.secouru || 0) > s) { s = J.secouru; coince += ` ; coincé en ${o} à ${(n / 60).toFixed(0)} s`; } }
+      C.id = null; CL.step(20);
+      return { t: n / 60, ok: but(), secours: s - s0, ou: `de ${de} à ${ici()}${coince}` };
+    };
+    const parc = id => T.parcelles.find(q => q.id === id);
     const noter = ids => {
       tel.ouvrir('phyto'); tel.action('rp-nouveau');
       for (const id of ids) tel.action('rp-cocher:' + id);
@@ -4603,15 +4615,20 @@ if (scenario === 'traitement') {
       tel.ouvrir('messages'); tel.action('fil:claire'); tel.fermer(); CL.step(60);
       log.push(['message lu : monter dans l\'enjambeur', T.etape === 'preparer' && obj().includes('enjambeur')]);
       // le tracteur ne pulvérise pas : à l'aire, il faut l'enjambeur
+      const tp = CL.vehicule('tracteur').p, t0 = [tp.pos.x, tp.pos.z, tp.h];
       { const t = CL.vehicule('tracteur').p.pos; CL.teleporter(t.x + 2.4, t.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3);
       CL.teleporter(-86, -66, Math.PI); CL.step(40);
       log.push(['en tracteur à l\'aire : pas de bouillie, on dit qu\'il faut l\'enjambeur', !T.prete && !J.gestes.actif && document.querySelector('#sous-titre').textContent.includes('enjambeur')]);
       CL.agir(); CL.finirGeste(); CL.step(3);
+      tp.placer(...t0); // (le tracteur remis sous le hangar : posé là par le banc, il barrait l'aire, par où l'enjambeur repasse au doigt)
       const v = CL.vehicule('enjambeur');
       for (let k = 0; k < 40 && !J.auVolant; k++) { const a = k * 0.5; J.joueur.placer(v.p.pos.x + Math.cos(a) * 2.8, v.p.pos.z + Math.sin(a) * 2.8, 0); CL.step(2); CL.agir(); CL.finirGeste(); CL.step(2); }
       CL.teleporter(-86, -66, Math.PI); CL.step(20); CL.finirGeste(3000); CL.step(10); // (l'échelle, en bas et en haut : plus long)
       log.push(['à l\'aire de remplissage, la bouillie est prête ; on est de nouveau au volant de l\'enjambeur', T.prete && T.etape === 'traiter' && J.auVolant && J.veh.genre === 'enjambeur']);
-      const [p1, t1, e1, g1, k1] = traiter('perrieres', -147, -116);
+      { const a = rejoindre(() => T.dans(0) === parc('perrieres'), 70);
+        log.push([`au doigt, de l'aire aux Perrières (${a.t.toFixed(0)} s, en ${a.ou}) : arrivé dans la parcelle, sans secours (${a.secours})`, a.ok && a.secours === 0]); }
+      const [p1, t1, e1, g1, k1] = traiter('perrieres');
+      const fin1 = [CL.tr.pos.x, CL.tr.pos.z, CL.tr.h];
       log.push([`Les Perrières traitées (${t1.toFixed(0)} s) : engagé dans un rang, l'enjambeur fait toute la parcelle, à plus de 97 %, puis s'arrête au bout`, p1.traitee && g1 && t1 < 160 && Math.abs(CL.tr.v) < 0.5]);
       log.push([`engagé, le volant ne fait rien : la flèche de droite tenue ${(k1 / 60).toFixed(1)} s, il reste sur le rang (écart ${e1.toFixed(2)} m)`, k1 >= 60 && e1 < 0.6]);
       // une saisie par parcelle (Teddy, 26/11/2026) : on dit laquelle noter et quelle appli ouvrir ; le téléphone vibre,
@@ -4648,7 +4665,11 @@ if (scenario === 'traitement') {
       log.push(['enregistré : une ligne de plus, Les Perrières seules, envoyée, qui dit qui a saisi et quand ; la suite : Le Clos', T.registre.length === 3 && T.registre[0].parcelles.join() === 'Les Perrières' && T.registre[0].statut === 'envoye' && T.registre[0].par.startsWith('vous') && !/· 0/.test(T.registre[0].quand) && cons().includes('Le Clos')]);
       tel.fermer(); CL.step(30);
       log.push(['le téléphone fermé : direction Le Clos (parcelle 2 sur 3)', obj().includes('Le Clos') && obj().includes('2 sur 3') && !T.aDire]);
-      const [p2, t2, e2, g2] = traiter('clos', -36, -116);
+      { // (du bout des Perrières, où l'enjambeur s'est arrêté : par le haut du rang et le chemin des vignes, pas par la route de l'ouest)
+        CL.teleporter(...fin1); T.itin = null; CL.step(20);
+        const a = rejoindre(() => T.dans(0) === parc('clos'), 120);
+        log.push([`au doigt, du bout des Perrières au Clos (${a.t.toFixed(0)} s, en ${a.ou}) : par le chemin des vignes, en moins de 60 s, sans secours (${a.secours})`, a.ok && a.t < 60 && a.secours === 0]); }
+      const [p2, t2, e2, g2] = traiter('clos');
       log.push([`Le Clos traité (${t2.toFixed(0)} s), puis à noter`, p2.traitee && g2 && t2 < 160 && obj().startsWith('Notez Le Clos')]);
       tel.ouvrir('phyto'); tel.action('rp-nouveau'); tel.action('rp-cocher:perrieres'); tel.action('rp-suite');
       const refusDeja = tel.app === 'phytoP' && toast().includes('déjà notée');
@@ -4656,7 +4677,10 @@ if (scenario === 'traitement') {
       noter(['clos']);
       log.push(['Le Clos : Les Perrières refusées (déjà notées), puis Le Clos noté et envoyé', refusDeja && T.registre.length === 4 && T.registre[0].parcelles.join() === 'Le Clos' && T.registre[0].statut === 'envoye']);
       tel.fermer(); CL.step(30);
-      const [p3, t3] = traiter('grandschamps', -29, 24);
+      { // (du bout du Clos, tourné vers le sud : le demi-tour dans la tournière, un rang en remontant, le domaine, la départementale, le chemin)
+        const a = rejoindre(() => T.dans(0) === parc('grandschamps'), 200);
+        log.push([`au doigt, du bout du Clos aux Grands Champs (${a.t.toFixed(0)} s, en ${a.ou}) : arrivé dans la parcelle par le chemin, sans secours (${a.secours})`, a.ok && a.t < 150 && a.secours === 0]); }
+      const [p3, t3] = traiter('grandschamps');
       log.push([`Les Grands Champs traités (${t3.toFixed(0)} s) ; pas de réseau : la noter quand même, sur place`, p3.traitee && !T.reseau && obj().startsWith('Sans réseau, notez quand même Les Grands Champs') && document.querySelector('#tel-res').textContent === 'Pas de service']);
       tel.ouvrir('phyto'); tel.action('rp-nouveau'); tel.action('rp-cocher:grandschamps'); tel.action('rp-suite');
       for (let i = 0; i < 3; i++) tel.action('rp-dose:cuivre:1');
@@ -4666,7 +4690,8 @@ if (scenario === 'traitement') {
       log.push(['sans réseau : la consigne le dit ; noté, en attente d\'envoi ; l\'appli dit qu\'il partira dès que ça capte', consSans && T.registre[0].statut === 'attente' && toast().includes('quand ça capte') && !!document.querySelector('#app .rp-sync.non') && cons().includes('remontez vers la route')]);
       tel.fermer(); CL.step(30);
       log.push(['objectif : remonter vers la route', obj().includes('ça capte')]);
-      CL.teleporter(-55, 12, Math.PI); CL.step(200);
+      { const a = rejoindre(() => T.reseau, 120); CL.step(200);
+        log.push([`au doigt, du bout des Grands Champs jusqu'au réseau (${a.t.toFixed(0)} s, en ${a.ou}), sans secours (${a.secours})`, a.ok && a.secours === 0]); }
       log.push(['le réseau revient : envoyé, la journée de traitement est finie', T.registre[0].statut === 'envoye' && T.etape === 'fin']);
       CL.step(60 * 7);
       log.push(['la carte de fin, avec la prévente du registre ; la mission 2 est enregistrée comme gagnée', J.finVue && document.querySelector('#fin-titre').textContent.includes('Soluphyto') && !document.querySelector('#fin-cta').hidden && CL.SAUVE.gagnees.traitement === true]);

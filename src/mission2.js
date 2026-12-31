@@ -35,7 +35,10 @@ const ENVOI = 1.5;          // secondes de réseau retrouvé avant l'envoi de ce
 export const sansReseau = p => p.x > -72 && p.x < 4 && p.z > 22;
 // l'entrée de chaque parcelle du jour, au bout nord des rangs, sur le chemin ou la tournière ; là où l'on retrouve le
 // réseau (des objets fixes : l'itinéraire jusqu'à eux n'est calculé qu'une fois, la conduite assistée garde son fil)
-const ENTREES = { perrieres: { x: -147, z: -114 }, clos: { x: -36, z: -114 }, grandschamps: { x: -29, z: 26 } };
+// (31/12/2026) Les Grands Champs : au bord ouest, contre le chemin (x = -55). En (-29 ; 26), le point du réseau le plus
+// proche était la départementale, à 16 m, pas le chemin, à 26 : l'itinéraire finissait sur la route, la conduite assistée
+// s'y arrêtait à 14 m de la balise, derrière le faubourg de la Croix, et n'entrait jamais dans la parcelle.
+const ENTREES = { perrieres: { x: -147, z: -114 }, clos: { x: -36, z: -114 }, grandschamps: { x: -50, z: 26 } };
 const RESEAU = { x: -55, z: 14 };
 const STABLES = new Set(['debut', 'message', 'preparer', 'traiter', 'fin', 'dodo', 'libre']);
 
