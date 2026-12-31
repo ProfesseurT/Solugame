@@ -4,7 +4,7 @@
 // l'ordinateur aussi, dans toutes les missions » ; vuePortable : mêmes écrans, mêmes actions, le même compte).
 // Tout texte vient de textes.js.
 import { CARNET as CX } from './textes.js'; // (le carnet : succes.js)
-import { VITICODE, PHYTO, LP_URL, MESSAGES, VERSION, BUREAU, CONSIGNE_QTE, CONSIGNE_RETOUR, CONSIGNE_NUIT, TRAITEMENT as TX, HABILLAGE as HX, EN_PREVENTE, MISSIONS } from './textes.js';
+import { VITICODE, URL_VITICODE, PHYTO, LP_URL, MESSAGES, VERSION, BUREAU, CONSIGNE_QTE, CONSIGNE_RETOUR, CONSIGNE_NUIT, TRAITEMENT as TX, HABILLAGE as HX, EN_PREVENTE, MISSIONS } from './textes.js';
 import { son } from './audio.js';
 import { MORCEAUX, LICENCES, STATIONS, ORIGINAUX } from './musique.js';
 import { SAUVE } from './sauvegarde.js';
@@ -522,7 +522,9 @@ export class Telephone {
     if (!H || !H.actif) return this.entete('Viticode', 'viticode') + `<div class="ap-corps">
       <p class="ap-sur">${esc(VITICODE.titre)}</p><h3>Cuvée du Clos, rouge</h3>
       <div class="vc-qr">${qrSvg('#e84e1b')}</div>
-      <p class="ap-txt">${esc(VITICODE.texte)}</p><p class="ap-note">${esc(VITICODE.chiffre)} · mission 3 : l'habillage, le jour d'après le traitement</p></div>`;
+      <p class="ap-txt">${esc(VITICODE.texte)}</p>
+      <a class="vc-bt large" href="${esc(URL_VITICODE)}" target="_blank" rel="noopener">${esc(VITICODE.cta)}</a>
+      <p class="ap-note">${esc(VITICODE.chiffre)} · mission 3 : l'habillage, le jour d'après le traitement</p></div>`;
     const F = H.fiche, v = HX.vin, brouillon = F.nom || F.degre !== null || F.ingr.size;
     const etat = H.publiee ? '<span class="tag ok">Publiée</span>' : `<span class="tag decroche">${brouillon ? 'Brouillon' : 'À créer'}</span>`;
     return this.entete('Viticode', 'viticode') + `<div class="ap-corps">${this.consigneVc()}

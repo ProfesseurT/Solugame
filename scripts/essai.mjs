@@ -3171,6 +3171,7 @@ if (scenario === 'partage') {
   const html = readFileSync(process.env.HTML || join(root, 'index.html'), 'utf8'), tete = html.slice(0, html.indexOf('<style>'));
   const meta = n => (new RegExp(`<meta (?:name|property)="${n}" content="([^"]*)"`).exec(tete) || [])[1];
   const URL_JEU = 'https://tournee-generale-solumatic.pages.dev/';
+  const URL_PARTAGE = URL_JEU + '?source=partage'; // (le lien que les joueurs partagent : textes.js URL_PARTAGE)
   ok(meta('og:title') && meta('og:description') && meta('og:url') === URL_JEU && meta('og:image') === URL_JEU + 'partage.jpg' && meta('og:image:width') === '1200' && meta('og:image:height') === '630' && meta('og:type') === 'website',
     `Open Graph : « ${meta('og:title')} », l'image en adresse absolue (${meta('og:image')})`);
   ok(meta('twitter:card') === 'summary_large_image' && meta('twitter:image') === URL_JEU + 'partage.jpg' && !!meta('twitter:title') && !!meta('theme-color'), 'Twitter : la grande image, le titre ; la couleur du thème');
@@ -3229,7 +3230,7 @@ if (scenario === 'partage') {
   const pg = () => ev(() => ({ h: document.getElementById('pg-h').textContent, t: document.getElementById('pg-texte').textContent, dit: document.getElementById('pg-dit').textContent, img: document.getElementById('pg-img').naturalWidth, bt: !document.getElementById('pg-partager').disabled, blob: CL.partage.cours && CL.partage.cours.blob ? CL.partage.cours.blob.size : 0, type: CL.partage.cours && CL.partage.cours.blob && CL.partage.cours.blob.type }));
   await page.waitForFunction(() => document.getElementById('pg-img').naturalWidth > 0, { timeout: 5000 }); let v = await pg();
   ok(e.dlg && v.h === 'Carte postale' && v.bt && v.blob > 60000 && v.type === 'image/jpeg' && v.img === p.w, `la carte est montrée, son fichier prêt (${Math.round(v.blob / 1024)} Ko, JPEG)`);
-  ok(v.t.endsWith(URL_JEU) && /Clos Libre/.test(v.t) && !promesses.test(v.t), `son texte : « ${v.t} »`);
+  ok(v.t.endsWith(URL_PARTAGE) && /Clos Libre/.test(v.t) && !promesses.test(v.t), `son texte : « ${v.t} »`);
   const dateP = await ev(() => CL.appareil.c.contexte().date);
   ok(/^[a-zé]+ \d+ décembre, \d+ h \d\d$/.test(dateP), `la date du jeu sur la carte : « ${dateP} »`);
   ok(String(await ev(() => window.__succes)) === 'photo', 'le carnet de succès est prévenu à la première photo');
@@ -3238,13 +3239,13 @@ if (scenario === 'partage') {
   const part = await ev(async () => { let r = null; navigator.canShare = d => !!(d && d.files && d.files.length); navigator.share = async d => { r = { n: d.files.length, nom: d.files[0].name, type: d.files[0].type, taille: d.files[0].size, text: d.text }; };
     document.getElementById('pg-partager').click(); await new Promise(f => setTimeout(f, 100)); return r; });
   v = await pg();
-  ok(!!part && part.n === 1 && part.nom === 'tournee-generale-carte-postale.jpg' && part.type === 'image/jpeg' && part.taille > 60000 && part.text.endsWith(URL_JEU) && !!v.dit, `« Partager » : la feuille de partage reçoit ${part && part.nom} et le texte avec le lien`);
+  ok(!!part && part.n === 1 && part.nom === 'tournee-generale-carte-postale.jpg' && part.type === 'image/jpeg' && part.taille > 60000 && part.text.endsWith(URL_PARTAGE) && !!v.dit, `« Partager » : la feuille de partage reçoit ${part && part.nom} et le texte avec le lien`);
   ok(String(await ev(() => window.__succes)) === 'photo,partage', 'le carnet de succès est prévenu au premier partage');
   // sans feuille de partage : l'image téléchargée, le texte copié
   const tel = await ev(async () => { let nom = null, copie = null; delete navigator.share; navigator.share = undefined; navigator.canShare = undefined; const c0 = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { nom = this.download; };
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { copie = t; } } });
     document.getElementById('pg-partager').click(); await new Promise(f => setTimeout(f, 100)); const a = [nom, copie]; nom = null; document.getElementById('pg-enregistrer').click(); HTMLAnchorElement.prototype.click = c0; return [...a, nom]; });
-  ok(tel[0] === 'tournee-generale-carte-postale.jpg' && tel[1] && tel[1].endsWith(URL_JEU) && tel[2] === tel[0], 'sans feuille de partage : l\'image téléchargée et le texte copié ; « Enregistrer » télécharge');
+  ok(tel[0] === 'tournee-generale-carte-postale.jpg' && tel[1] && tel[1].endsWith(URL_PARTAGE) && tel[2] === tel[0], 'sans feuille de partage : l\'image téléchargée et le texte copié ; « Enregistrer » télécharge');
   // fermer : l'interface revient, le jeu reprend
   await ev(() => { document.getElementById('pg-fermer').click(); document.getElementById('vis-fermer').click(); }); await attendre(2600); e = await etat();
   ok(!e.actif && !e.classe && !e.viseur && e.hud === 'visible' && e.etq === 'visible' && !e.dlg, 'l\'appareil rangé : l\'interface revient');
@@ -3306,7 +3307,7 @@ if (scenario === 'partage') {
     await ev(() => document.getElementById('fin-partage').click());
     await page.waitForFunction(() => document.getElementById('pg-img').naturalWidth > 0, { timeout: 8000 });
     const c = await ev(() => { const cv = CL.partage.cours.image; return { ...__lire(cv, 0, 340, 1080, 260), bas: __lire(cv, 40, 800, 1000, 500), nom: CL.partage.cours.nom, t: document.getElementById('pg-texte').textContent, titre: document.getElementById('pg-h').textContent }; });
-    if (bt === 'Défier un collègue' && !refus && c.w === 1080 && c.h === 1350 && c.m > 25 && c.e > 14 && c.bas.e > 20 && c.nom === `tournee-generale-${id}.jpg` && c.t.endsWith(URL_JEU) && c.t.length > 60 && !promesses.test(c.t) && c.titre === 'Mission gagnée') faites.push(id);
+    if (bt === 'Défier un collègue' && !refus && c.w === 1080 && c.h === 1350 && c.m > 25 && c.e > 14 && c.bas.e > 20 && c.nom === `tournee-generale-${id}.jpg` && c.t.endsWith(URL_PARTAGE) && c.t.length > 60 && !promesses.test(c.t) && c.titre === 'Mission gagnée') faites.push(id);
     else console.log('   ', id, JSON.stringify({ bt, refus, c }));
     if (id === 'tournee' || id === 'vrac') { await capture('fin-' + id); await sauver(() => CL.partage.cours.image.toDataURL('image/jpeg', 0.9), 'carte-mission-' + id); }
     await ev(() => { document.getElementById('pg-fermer').click(); });

@@ -8,7 +8,7 @@
 // - Le nom du jeu : les blocs de tuffeau de l'accueil (lettres.js : peindreNom), trois lettres peintes par mission gagnée.
 // - Les textes : textes.js, PARTAGE. Le nom du domaine : outils.js, nomDomaine.
 // - Le carnet de succès est prévenu au premier partage (l'événement 'tg-succes', détail 'partage').
-import { PARTAGE as T, URL_JEU } from './textes.js';
+import { PARTAGE as T, URL_JEU, URL_PARTAGE } from './textes.js';
 import { peindreNom } from './lettres.js';
 
 const $ = id => document.getElementById(id);
@@ -112,7 +112,7 @@ function telecharger() {
 async function partager() {
   if (!cours || !cours.blob) return;
   // (c : cette image-là ; la fenêtre fermée ou rouverte sur une autre pendant la feuille de partage ou la copie, on ne dit plus rien)
-  const c = cours, texte = `${c.texte} ${URL_JEU}`, f = fichier(), la = t => { if (cours === c) dire(t); };
+  const c = cours, texte = `${c.texte} ${URL_PARTAGE}`, f = fichier(), la = t => { if (cours === c) dire(t); };
   if (navigator.share && navigator.canShare && navigator.canShare({ files: [f] })) {
     try { await navigator.share({ files: [f], text: texte }); succes(); la(T.envoye); return; } catch (e) { if (e && e.name === 'AbortError') return; if (cours !== c) return; }
   }
@@ -138,7 +138,7 @@ export const partage = {
   montrer({ titre: h, image, nom, texte, fin = null }) {
     brancher(); if (cours) ranger();
     const D = $('partage'), c = cours = { image, nom, texte, fin, blob: null };
-    $('pg-h').textContent = h; $('pg-texte').textContent = `${texte} ${URL_JEU}`; dire('');
+    $('pg-h').textContent = h; $('pg-texte').textContent = `${texte} ${URL_PARTAGE}`; dire('');
     $('pg-partager').disabled = $('pg-enregistrer').disabled = true;
     $('pg-img').style.aspectRatio = `${image.width} / ${image.height}`;
     if (!D.open) D.showModal(); D.scrollTop = 0;
