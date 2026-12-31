@@ -4005,6 +4005,7 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
 let tSauve = 0, objHors = null; // (objHors : l'objectif d'une tournée hors tournée, écrit par-dessus celui de la mission)
 function sauver() {
   succes.sauver(); // (le carnet, à part : ses compteurs)
+  if (SAUVE.refuse && etat === 'jeu') PANNE.stockage(hud); // (le navigateur ne garde rien : le joueur est prévenu, une fois)
   if (etat === 'jeu' && restos.rencontres.length) restos.sauver(); // (les restaurateurs du coin, à part : toujours dans un état sûr)
   if (etat !== 'jeu' || gestes.actif || chai.auChai || chai.dansChai) return;
   const M = enCours();
@@ -4012,6 +4013,7 @@ function sauver() {
   if (jeu.libre) { if (!mission.extras.some(c => c.statut === 'chargee')) SAUVE.enregistrerLibre({ mission: 'tournee', minutes: jeu.minutes, ventes: jeu.ventes, etat: {}, quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() }); return; }
   if (!M.stable) return;
   SAUVE.enregistrer({ mission: jeu.enCoursId, minutes: jeu.minutes, ventes: jeu.ventes, etat: M.instantane(), quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() });
+  if (SAUVE.refuse) PANNE.stockage(hud); // (dès la première écriture refusée)
 }
 /* Ce que la partie garde du monde (JOURNAL, lots 44 et 45, « Reste » : les voitures qu'on prend, celles qu'un choc a
    poussées, les poteaux qu'on renverse revenaient tous à leur place) : à la reprise, chacun est où on l'a laissé.

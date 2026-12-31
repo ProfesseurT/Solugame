@@ -73,12 +73,17 @@ const carnetSain = o => objet(o) && o.v === V && nombres(o.g, 9) && nombres(o.n,
 // les travaux du domaine (travaux.js) relus : { v, c: connus, f: fois faits, j: le jour, m: le meilleur bilan, e: l'étape, t: le
 // tableau lu, d: ce que les visiteurs du caveau ont déjà dit, leur commande en attente, a: ajoutés à sa journée (absents d'une sauvegarde d'avant) }, rien que des nombres sous des clés courtes
 const travauxSains = o => objet(o) && o.v === V && ['c', 'f', 'j', 'm', 'e', 'd', 'a'].every(k => o[k] === undefined || nombres(o[k], 1e6)) && (o.t === undefined || o.t === 0 || o.t === 1);
-const ecrire = o => { try { localStorage.setItem(CLE, JSON.stringify(o)); } catch (_) { /* navigation privée, ou plein */ } };
+// Écrire dans le navigateur (31/12/2026) : s'il refuse (navigation privée stricte, mémoire pleine, stockage interdit), le jeu
+// marche quand même, et SAUVE.refuse le retient : main.js prévient le joueur, une fois (panne.js : stockage).
+let refuse = false;
+const garder = (k, t) => { try { localStorage.setItem(k, t); return true; } catch (_) { refuse = true; return false; } };
+const ecrire = o => garder(CLE, JSON.stringify(o));
 
 export const SAUVE = {
   essai: ESSAI, // 'fin', 'tout' (le jeu fini, les prospects aussi), ou null (le jeu)
   fige: !!ESSAI, // (plus rien ne s'enregistre : un essai, ou la page qui se recharge pour rejouer une mission)
   clos: false, // (tout vient d'être effacé ou importé : plus rien ne s'écrit par-dessus d'ici le rechargement)
+  get refuse() { return refuse; }, // (le navigateur a refusé une écriture : rien ne dit que la partie est gardée)
   // missions gagnées : { tournee: true, traitement: true }
   get gagnees() { return ESSAI ? { ...TOUTES } : lire().gagnees; },
   gagner(id) { if (ESSAI || this.clos) return; const o = lire(); if (!o.gagnees[id]) { o.gagnees[id] = true; ecrire(o); } },
@@ -92,7 +97,7 @@ export const SAUVE = {
   // Le jeu libre (« Rejoindre mon domaine », main.js rejoindreDomaine), à part : ni une mission lancée ni une mission rejouée ne
   // l'efface, et il n'efface pas la mission en cours. La même forme qu'une partie (partieSaine).
   get libre() { if (ESSAI) return null; try { const o = JSON.parse(localStorage.getItem(LIBRE)); if (partieSaine(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
-  enregistrerLibre(p) { if (this.fige) return; try { localStorage.setItem(LIBRE, JSON.stringify(p)); } catch (_) { /* navigation privée, ou plein */ } },
+  enregistrerLibre(p) { if (this.fige) return; garder(LIBRE, JSON.stringify(p)); },
   effacerPartie() { if (ESSAI) return; const o = lire(); o.partie = null; ecrire(o); },
   // rejouer une mission (gagnée) : la partie en cours est remplacée ; la page se recharge et la lance
   rejouer(id) {
@@ -113,21 +118,21 @@ export const SAUVE = {
   // Les restaurateurs du coin (restaurateurs.js), à part : qui l'on a rencontré, où en est chacun (relance, commande,
   // signature). Ce n'est pas une mission : rejouer une mission ne l'efface pas.
   get restos() { if (ESSAI) return null; try { const o = JSON.parse(localStorage.getItem(RESTOS)); if (restosSains(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
-  enregistrerRestos(o) { if (ESSAI || this.clos) return; try { localStorage.setItem(RESTOS, JSON.stringify({ v: V, ...o })); } catch (_) { /* navigation privée, ou plein */ } },
+  enregistrerRestos(o) { if (ESSAI || this.clos) return; garder(RESTOS, JSON.stringify({ v: V, ...o })); },
   // La caisse des portes ouvertes (mission4.js, caisse.js), à part : parties, le nombre de missions 4 commencées (chacune
   // tire ses commandes d'après son rang : tirer) ; meilleur, le meilleur service ({ medaille, corrections, temps, ca }).
   // Rejouer une mission ne l'efface pas : c'est ce qui fait changer les commandes d'une partie à l'autre.
   // (un essai : en mémoire, le temps de la page)
   get caisse() { if (ESSAI) return this.caisseEssai || (this.caisseEssai = { v: V, parties: 0, meilleur: null }); try { const o = JSON.parse(localStorage.getItem(CAISSE)); if (caisseSaine(o)) return o; } catch (_) { /* illisible, ou interdit */ } return { v: V, parties: 0, meilleur: null }; },
-  enregistrerCaisse(o) { if (this.clos) return; if (ESSAI) { this.caisseEssai = { ...o, v: V }; return; } try { localStorage.setItem(CAISSE, JSON.stringify({ ...o, v: V })); } catch (_) { /* navigation privée, ou plein */ } },
+  enregistrerCaisse(o) { if (this.clos) return; if (ESSAI) { this.caisseEssai = { ...o, v: V }; return; } garder(CAISSE, JSON.stringify({ ...o, v: V })); },
   // Le carnet (succes.js), à part : les succès gagnés (g : le palier atteint) et les compteurs (n). Ni une mission rejouée ni
   // une partie remplacée ne l'effacent ; « recommencer de zéro » oui. (un essai : en mémoire, le temps de la page)
   get carnet() { if (ESSAI) return this.carnetEssai || null; try { const o = JSON.parse(localStorage.getItem(CARNET)); if (carnetSain(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
-  enregistrerCarnet(o) { if (this.clos) return; if (ESSAI) { this.carnetEssai = { ...o, v: V }; return; } try { localStorage.setItem(CARNET, JSON.stringify({ ...o, v: V })); } catch (_) { /* navigation privée, ou plein */ } },
+  enregistrerCarnet(o) { if (this.clos) return; if (ESSAI) { this.carnetEssai = { ...o, v: V }; return; } garder(CARNET, JSON.stringify({ ...o, v: V })); },
   // Les travaux du domaine (travaux.js), à part comme le carnet : ceux qu'on connaît, ceux qu'on a faits et quel jour, le
   // meilleur bilan, l'étape des colis. (un essai : en mémoire, le temps de la page)
   get travaux() { let o = null; if (ESSAI) o = this.travauxEssai || null; else try { const x = JSON.parse(localStorage.getItem(TRAVAUX)); if (travauxSains(x)) o = x; } catch (_) { /* illisible, ou interdit */ } return o && { v: o.c, f: o.f, j: o.j, m: o.m, e: o.e, t: o.t, d: o.d, a: o.a }; },
-  enregistrerTravaux(E) { if (this.clos) return; const o = { v: V, c: E.v, f: E.f, j: E.j, m: E.m, e: E.e, t: E.t ? 1 : 0, d: E.d, a: E.a || {} }; if (ESSAI) { this.travauxEssai = JSON.parse(JSON.stringify(o)); return; } try { localStorage.setItem(TRAVAUX, JSON.stringify(o)); } catch (_) { /* navigation privée, ou plein */ } },
+  enregistrerTravaux(E) { if (this.clos) return; const o = { v: V, c: E.v, f: E.f, j: E.j, m: E.m, e: E.e, t: E.t ? 1 : 0, d: E.d, a: E.a || {} }; if (ESSAI) { this.travauxEssai = JSON.parse(JSON.stringify(o)); return; } garder(TRAVAUX, JSON.stringify(o)); },
   // « Ma partie » (partie.js) : y a-t-il quelque chose à exporter ou à effacer
   get aGarder() { return !ESSAI && (!!this.partie || !!this.libre || Object.values(this.gagnees).some(Boolean) || !!brut(RESTOS) || !!brut(CAISSE) || !!brut(CARNET) || !!brut(TRAVAUX)); },
   exporter() {
