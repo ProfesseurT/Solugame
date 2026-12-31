@@ -40,6 +40,22 @@ export const sansReseau = p => p.x > -72 && p.x < 4 && p.z > 22;
 // s'y arrêtait à 14 m de la balise, derrière le faubourg de la Croix, et n'entrait jamais dans la parcelle.
 const ENTREES = { perrieres: { x: -147, z: -114 }, clos: { x: -36, z: -114 }, grandschamps: { x: -50, z: 26 } };
 const RESEAU = { x: -55, z: 14 };
+// (31/12/2026) L'enjambeur, large, bien à droite sur la départementale. La conduite assistée (pilote.js : decaler) ne met
+// qu'à moitié sur la file de droite un bout de route pris entre deux carrefours (de l'allée du domaine au chemin des
+// Grands Champs, 25 m) : l'enjambeur y mordait sur l'axe, le car de la ligne 12 d'en face s'arrêtait devant lui et chacun
+// attendait l'autre, 48 s, jusqu'au dernier recours (banc traitement). Un point à 3 m de chaque bout d'un tronçon de la
+// départementale : entre eux, toute la file de droite.
+const serrer = pts => {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    out.push(pts[i]);
+    const A = pts[i], B = pts[i + 1];
+    if (!B || Math.abs(A[1] - 10) > 0.3 || Math.abs(B[1] - 10) > 0.3 || A[0] < -262 || B[0] < -262 || A[0] > 395 || B[0] > 395) continue; // (la départementale droite : CLAUDE.md)
+    const l = Math.abs(B[0] - A[0]), d = Math.sign(B[0] - A[0]);
+    if (l > 10) out.push([A[0] + d * 3, 10], [B[0] - d * 3, 10]);
+  }
+  return out;
+};
 const STABLES = new Set(['debut', 'message', 'preparer', 'traiter', 'fin', 'dodo', 'libre']);
 
 export class Traitement {
@@ -180,6 +196,7 @@ export class Traitement {
       // l'autre côté du faubourg de la Croix (il butait contre le dos des maisons).
       const o = j.auVolant ? j.tr.pos : j.joueur.pos, s = p && this.enEnjambeur ? this.sortie(p, o, j.tr.h) : null;
       this.itin = { c, pts: s ? s.concat(j.reseau.itineraire(ENTREES[p.id], c)).filter((q, i, l) => i === 0 || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.05) : j.reseau.itineraire(o, c) };
+      if (this.enEnjambeur) this.itin.pts = serrer(this.itin.pts);
     }
     return this.itin.pts;
   }
