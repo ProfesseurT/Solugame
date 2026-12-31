@@ -41,7 +41,10 @@ import { ouvert, appelPossible, heureDe, jourDe } from './outils.js';
 
 import { succes } from './succes.js'; // (le carnet)
 export const COULEUR = '#ff7a2f'; // la balise et l'itinéraire de la mission (main.js, hud.js)
-const RETARD_ETOILE = 40; // secondes avant chaque nouvelle étoile de retard
+// secondes avant chaque nouvelle étoile de retard (31/12/2026 : 70 au lieu de 40. À 40, la conduite assistée sans une
+// hésitation en prenait déjà deux, et tout joueur les cinq : elles ne disaient plus rien. À régler avec l'heure de
+// départ de la tournée.)
+const RETARD_ETOILE = 70;
 const ORDRE = ['epicerie', 'cave', 'bar', 'treille', 'auberge']; // ordre des arrêts de la tournée
 const LIVRAISONS = ['cave', 'bar', 'treille'];        // les commandes, dans l'ordre de la tournée
 const FAITS = { cheque: ['recupere', 'depose', 'saisi'], prospect: ['a_rappeler'], client: ['livree', 'facturee', 'transmise'] };
@@ -59,7 +62,7 @@ const COLONNES = 6;       // colonnes de cartons d'un véhicule (3 cartons chacu
 
 export class Mission {
   constructor(jeu) {
-    this.j = jeu; this.etape = 'avant'; this.t = 0; this.horloge = 0; this.retard = 0; this.etoiles = 0;
+    this.j = jeu; this.etape = 'avant'; this.t = 0; this.horloge = 0; this.retard = 0; this.etoiles = 0; this.etoileDite = false;
     this.clients = CLIENTS.map(c => ({ ...c, cartons: 0, statut: 'a_traiter', tSign: 0, tRep: 0, veh: null }));
     // le règlement en retard de l'épicerie : a_planifier (tâche du jour), attendu (à aller chercher), recupere (le chèque),
     // depose (au bureau), saisi (dans Vitisoft)
@@ -455,7 +458,7 @@ export class Mission {
     if (this.jour) return;
     if (['journee', 'livraisons', 'chargement'].includes(this.etape) && this.clients.some(c => (c.statut === 'signee' || c.statut === 'chargee') && this.ouvertA(c.id)) && !j.tel.ouvert && !j.gestes.actif) {
       this.retard += dt;
-      if (this.retard > RETARD_ETOILE && this.etoiles < 5) { this.retard = 0; this.etoiles++; hud.etoiles(this.etoiles); son.jouer('etoile'); if (this.etoiles === 5) succes.gagner('retard'); }
+      if (this.retard > RETARD_ETOILE && this.etoiles < 5) { this.retard = 0; this.etoiles++; hud.etoiles(this.etoiles); son.jouer('etoile'); if (this.etoiles === 5) succes.gagner('retard'); if (this.etoiles === 1 && !this.etoileDite) { this.etoileDite = true; hud.dire(DIALOGUES.etoile); } } // (la première : on dit ce qu'elles comptent)
     }
     const o = this.objectif;
     if (o && o !== this.objAff) { this.objAff = o; hud.objectif(o); }

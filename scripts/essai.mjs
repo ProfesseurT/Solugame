@@ -4618,7 +4618,7 @@ if (scenario === 'traitement') {
       CL.versMission2(); CL.step(300);
       log.push(['au réveil, le lendemain : la mission 2, le message de Claire', T.actif && J.minutes >= 1440 + 420 && J.minutes < 1440 + 480 && tel.notif === 'messages' && obj().includes('Claire')]);
       tel.ouvrir('messages'); tel.action('fil:claire'); tel.fermer(); CL.step(60);
-      log.push(['message lu : monter dans l\'enjambeur', T.etape === 'preparer' && obj().includes('enjambeur')]);
+      log.push(['message lu : monter dans l\'enjambeur ; les étoiles de retard de la tournée ne sont plus affichées', T.etape === 'preparer' && obj().includes('enjambeur') && document.getElementById('etoiles').hidden]);
       // le tracteur ne pulvérise pas : à l'aire, il faut l'enjambeur
       { // (31/12/2026) en van, le guide mène à l'enjambeur : le van se range à côté, pas devant lui (il bouchait le hangar)
         CL.monterTouche('van');
@@ -5160,8 +5160,11 @@ if (scenario === 'conduite') {
     { const p = CL.vehicule(VEH).p.pos; CL.teleporter(p.x + 2.4, p.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3);
     const C = CL.ctrl; C.id = 1; C.jx = 0; C.jy = 0;
     let t = 0, chocs = 0, arret = 0, bloque = false, nuits = 0;
+    let etoileDite = false, etoilesCachees = false; // (les étoiles de retard : vues pendant la tournée, la première expliquée)
     const alv = { n: new Set(), max: 0, recule: false, avant: 0 }, alvEl = document.getElementById('alveoles'); // (les alvéoles de la tournée, sous l'objectif)
     for (let k = 0; k < 60 * 400 && m.etape !== 'pc'; k++) {
+      if (m.etoiles === 1 && !etoileDite && /étoile de retard/.test(q('#sous-titre').textContent)) etoileDite = true;
+      if (document.getElementById('etoiles').hidden) etoilesCachees = true;
       if (!alvEl.hidden && m.etape === 'livraisons') { const p = alvEl.querySelectorAll('.plein').length; alv.n.add(alvEl.children.length); if (p < alv.avant) alv.recule = true; alv.avant = p; alv.max = Math.max(alv.max, p); }
       if (T.ouvert && T.app === 'bl') { T.encre = 200; q('#bt-livrer').disabled = false; q('#bt-livrer').click(); }
       // 19 h 30 : les clients ferment (outils.js, HORAIRES) ; on lève le doigt, on descend, on rentre dormir ; le matin, on
@@ -5196,6 +5199,7 @@ if (scenario === 'conduite') {
     log.push(['aucun choc en route (' + chocs + ')', chocs === 0]);
     log.push([`les alvéoles de la tournée : ${[...alv.n].join(', ')} cases, jusqu'à ${alv.max} pleines, jamais une de moins`, alv.n.size === 1 && alv.n.has(5) && alv.max >= 4 && !alv.recule]);
     log.push(['le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
+    log.push([`les étoiles de retard : affichées pendant la tournée, la première expliquée (${etoileDite}) ; la conduite assistée, sans hésiter, en a ${m.etoiles} sur 5`, !etoilesCachees && etoileDite && m.etoiles >= 1 && m.etoiles <= 3]);
     return log;
   }, process.env.VEHICULE || 'tracteur').catch(e => [['scénario interrompu : ' + e.message, false]]);
   for (const [msg, c] of r) ok(c, msg);

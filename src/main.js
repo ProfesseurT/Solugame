@@ -3476,6 +3476,7 @@ function miseAJour(dt) {
   mission.hors(dt, enCours() === mission || (portesOuvertes.actif && portesOuvertes.etape === 'livraisons' && portesOuvertes.livOuverte));
   paletteHors(dt);
   // les livraisons de la tournée, une alvéole par arrêt (hud.js)
+  hud.etoilesVues(enCours() === mission && !mission.jour && !jeu.libre && !['avant', 'dodo', 'libre'].includes(mission.etape)); // (les étoiles de retard : la tournée seulement)
   // (31/12/2026 : les arrêts de la journée, ceux qui sont faits pleins. Avant, on comptait les livrées parmi mission.tour,
   // qui ne garde que les arrêts restants : une case disparaissait à chaque arrêt, aucune ne se remplissait jamais.)
   { const T = enCours() === mission && mission.etape === 'livraisons' ? mission.ordre : null; let n = 0; if (T) for (const id of T) if (mission.fait(mission.arretDe(id))) n++; hud.alveoles(n, T ? T.length : 0); }

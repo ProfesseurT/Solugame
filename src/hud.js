@@ -189,6 +189,9 @@ export class Hud {
     el.querySelector('span').textContent = i ? i.ligne + '\n' + (sv ? `${t} : ${sv}` : `${t} pour couper`) : `${t} pour la rallumer`;
     el.classList.add('vu'); this.tRadio = 3.4;
   }
+  // (31/12/2026) les étoiles de retard ne se voient que pendant la tournée (main.js) : en missions 2 à 6, elles restaient
+  // affichées, vides, sans objet
+  etoilesVues(v) { if (v === this.etV) return; this.etV = v; $('etoiles').hidden = !v; }
   etoiles(n) {
     const els = $('etoiles').children;
     for (let i = 0; i < els.length; i++) els[i].classList.toggle('on', i < n);
