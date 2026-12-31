@@ -13,6 +13,7 @@
 // sauver) ; une mission pas jouée (lancée depuis l'accueil) : la veille de la suivante.
 import { JOURNEES as JX, CLIENTS, RETARD, PROSPECT, VRAC, MISE } from './textes.js';
 import { jourDe, dateJeu, appelPossible } from './outils.js';
+import { SAUVE } from './sauvegarde.js';
 
 const ORDRE = ['tournee', 'traitement', 'habillage', 'portes', 'vrac', 'mise']; // (vrac : la mission 5, mission5.js)
 
@@ -45,10 +46,14 @@ export class Journees {
     L.length = 0;
     const ajouter = (jour, h, x, txt, tag) => { if (jour * 1440 + h <= now) L.push({ jour, h, ini: x.ini, coul: x.coul, nom: x.nom, lieu: x.lieu, txt, tag, cmd: x.cmd || null }); };
     // la tournée (mission 1) : ses cinq tâches, faites
+    // (31/12/2026 : pas en jeu libre tant que la mission 1 n'est pas gagnée. Un nouveau joueur qui « rejoint son domaine »
+    // lisait ici la tournée d'hier faite, livrée, le chèque récupéré, et dans l'appli Missions « Mission 1 : à venir ».)
     const j1 = this.jourTournee;
-    for (const c of CLIENTS) ajouter(j1, 0, c, T.commande(c), T.tags.commande);
-    ajouter(j1, 0, RETARD, T.cheque(RETARD), T.tags.cheque);
-    ajouter(j1, 0, PROSPECT, T.prospect, T.tags.prospect);
+    if (!(this.j.libre && !SAUVE.gagnees.tournee)) {
+      for (const c of CLIENTS) ajouter(j1, 0, c, T.commande(c), T.tags.commande);
+      ajouter(j1, 0, RETARD, T.cheque(RETARD), T.tags.cheque);
+      ajouter(j1, 0, PROSPECT, T.prospect, T.tags.prospect);
+    }
     // les jours d'après (fictifs), à leur heure
     for (const id of ['traitement', 'habillage']) if (ORDRE.indexOf(id) <= cours) { const d = this.debut(id); for (const x of JX.jours[id]) ajouter(d, x.h, x, x.txt, x.tag); }
     // le jour des invitations (mission 4), une fois passé : ses trois livraisons

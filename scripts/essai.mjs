@@ -496,10 +496,12 @@ if (scenario === 'libre') {
   await page.reload(); await pret();
   await ev(D => { if (D === 'ecrase') CL.SAUVE.enregistrerLibre = p => CL.SAUVE.enregistrer(p); }, process.env.DEFAUT || '');
   await page.click('#jouer-libre'); await page.waitForFunction(() => CL.etat === 'jeu', { timeout: 20000 });
-  const b = await ev(() => { CL.step(200); const J = CL.jeu, r = [J.libre, Math.round(J.minutes / 60 % 24), CL.traitement.actif, CL.mission.etape]; J.minutes = 1440 + 15 * 60; CL.teleporter(60, 10, 1); CL.sauver(); CL.tel.ouvrir('missions'); CL.step(4); const t = document.querySelector('#tel');
-    return { r, P: CL.SAUVE.partie && [CL.SAUVE.partie.minutes, CL.SAUVE.partie.ventes], L: CL.SAUVE.libre && Math.round(CL.SAUVE.libre.minutes), bts: [...t.querySelectorAll('[data-a^="passer"],[data-a^="rejouer"]')].map(e => e.dataset.a + '=' + e.textContent), txt: t.textContent.includes('Jeu libre') }; });
+  const b = await ev(() => { CL.step(200); const J = CL.jeu, r = [J.libre, Math.round(J.minutes / 60 % 24), CL.traitement.actif, CL.mission.etape]; J.minutes = 1440 + 15 * 60; CL.teleporter(60, 10, 1); CL.sauver(); CL.tel.ouvrir('bureau'); CL.step(4); const bur = document.querySelector('#tel').textContent; CL.tel.ouvrir('missions'); CL.step(4); const t = document.querySelector('#tel');
+    return { bur: [/1194/.test(bur), /Hier/.test(bur), /MISSION 1\s*À venir|Mission 1\s*À venir/i.test(t.textContent.replace(/\s+/g, ' ')), bur.replace(/\s+/g, ' ').slice(0, 160)], r, P: CL.SAUVE.partie && [CL.SAUVE.partie.minutes, CL.SAUVE.partie.ventes], L: CL.SAUVE.libre && Math.round(CL.SAUVE.libre.minutes), bts: [...t.querySelectorAll('[data-a^="passer"],[data-a^="rejouer"]')].map(e => e.dataset.a + '=' + e.textContent), txt: t.textContent.includes('Jeu libre') }; });
   ok(b.r[0] === true && b.r[1] === 9 && !b.r[2] && b.r[3] === 'libre', `« Rejoindre mon domaine » : au domaine, à 9 h, aucune mission ne court (${JSON.stringify(b.r)})`);
   ok(b.P && Math.abs(b.P[0] - a) < 1 && b.P[1] === 123 && Math.abs(b.L - 2340) < 3, `la mission en cours reste enregistrée telle quelle (${JSON.stringify(b.P)}), le domaine à part (${b.L})`);
+  // (31/12/2026) la mission 1 pas gagnée : Le bureau ne raconte pas la tournée d'hier comme faite
+  ok(!b.bur[0] && !b.bur[1], `jeu libre, la mission 1 pas encore gagnée : Le bureau ne dit pas la tournée d'hier faite (« ${b.bur[3]} »)`);
   ok(b.txt && b.bts.some(x => x === 'passer:reprendre=Continuer'), `l'appli Missions propose de continuer la mission (${b.bts.join(' ; ')})`);
   await capture('libre-missions');
   // dormir : le jeu libre reste libre
