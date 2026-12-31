@@ -473,7 +473,11 @@ export const PHYTO = EN_PREVENTE ? {
   cta: 'Je me préinscris',
 } : {
   titre: 'Le registre phyto est numérique depuis le 1er janvier 2027.',
-  texte: 'Soluphyto : 9,99 € HT/mois.',
+  // (31/12/2026 : après la prévente, le texte ne disait plus que le prix. Ce que fait l'appli : seulement la liste de la
+  // page de prévente, en tête du bloc TRAITEMENT ; ouverte depuis le 1er janvier 2027 ; jamais « en règle ».
+  // `court` : sur la carte de fin de la mission 2, qui vient de dire tout cela)
+  texte: 'Soluphyto est ouvert. Un traitement se note dans la vigne, sur le téléphone ; sans réseau, il est noté, puis envoyé quand ça capte. En cas de contrôle : PDF, format officiel et fiche Stat\'Phyto. 9,99 € HT/mois.',
+  court: 'Soluphyto est ouvert : 9,99 € HT/mois.',
   cta: 'Découvrir Soluphyto',
 };
 
@@ -823,7 +827,7 @@ export const TRAITEMENT = {
     registre: 'Cette campagne', registreNote: 'Chaque ligne dit qui a saisi, et quand.',
     exporter: 'Exporter pour un contrôle', exportNote: 'PDF, format officiel et fiche Stat\'Phyto.', exportOk: 'Export prêt.',
     apercu: 'Aperçu de l\'application, données fictives. Ouverture le 1er janvier 2027.',
-    apercuApres: 'Données fictives.',
+    apercuApres: 'Démonstration, données fictives.', // (31/12/2026 : l'histoire se passe en décembre 2026, l'appli ouverte depuis)
     // ce que le téléphone rappelle quand la saisie ne correspond pas à ce qui a été fait
     pasTraitee: (noms, n) => `${noms} : pas encore traitée${n > 1 ? 's' : ''} aujourd'hui.`,
     aucune: 'Cochez les parcelles traitées.',

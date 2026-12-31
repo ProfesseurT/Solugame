@@ -847,7 +847,7 @@ function montrerFin(F, phyto, id) {
   const cta = $('fin-cta'), lien = phyto ? { t: PHYTO.cta, u: LP_URL, c: 'bt cyan' } : F.cta ? { t: F.cta, u: F.url, c: 'bt viticode' } : null;
   cta.hidden = !lien;
   if (lien) { cta.textContent = lien.t; cta.href = lien.u; cta.className = lien.c; cta.style.setProperty('--f', F.fond || ''); cta.style.color = F.fond ? 'var(--encre)' : ''; } // (fond : la couleur de l'appli, Vitisoft pour la mission 4)
-  if (phyto) $('fin-phyto').textContent = PHYTO.titre + ' ' + PHYTO.texte;
+  if (phyto) $('fin-phyto').textContent = PHYTO.titre + ' ' + (PHYTO.court || PHYTO.texte);
   $('fin-phyto').hidden = !phyto;
   $('continuer').textContent = F.bouton;
   $('fin-partage').textContent = PARTAGE.mission.bouton; $('fin-partage').hidden = !PARTAGE.mission.textes[id];
