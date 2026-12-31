@@ -2025,3 +2025,25 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 - Corrections : deux tables lues par une boucle, un texte commun, un seul type d'ombre sur ordinateur, les Caves préparées après « Jouer ».
 - L'image n'a pas changé (21 cadrages dehors et dedans, aux paliers haut et faible : les écarts sont le vent et les lumières animées). Une image coûte 4 à 8 % de moins à la carte graphique sur ordinateur, autant qu'avant au téléphone.
 - Vérifié : banc neuf `premiere` (deux défauts remis, vus), post, scintille, rive, souterrain (quatre parties), caves, maison, solumatic, eglise, noel, tunnel, gravite, libre, budget, ouverture, essai-allege. caves et noel ont chacun échoué une fois, machine chargée, puis passé six fois sur six. Pas essayé sur un vrai téléphone.
+
+## 31/12/2026 · L'audit complet et ses corrections
+
+**Demande de Teddy** : auditer tout le jeu (moteur, déploiement, optimisation, stack, textures, comportements, cohérence des missions et des missions secondaires), puis corriger ; rendre les bureaux de Solumatic le plus visitables et réalistes possible ; le jeu doit promouvoir Solumatic et faire rayonner le métier.
+
+Huit audits en lecture seule (rapports gardés hors dépôt), puis sept lots de correction, chacun dans sa copie, fusionnés et publiés un par un après leurs bancs.
+
+- **Urgent, le soir même** : le bouton Soluphyto mène à soluphyto.fr dès le 1er janvier 2027 (choix de Teddy), le lien reste sous les écrans de l'appli ; on ne sert plus de verre à un enfant.
+- **Parcours vers nos outils** : cartes de fin (chacune dit ce que l'appli a apporté), une carte de conclusion du jeu avec les quatre outils, « À propos », « Un jeu de l'équipe Solumatic » à l'accueil du téléphone, tous les liens avec leur source, banc `prevente` (avant et après minuit) et `outils`.
+- **Robustesse** : panne.js (carte « Recharger »), contexte perdu, stockage refusé, palier qui remonte prudemment, cadence d'après l'écran (100 Hz), migration de sauvegarde prête, publie.mjs qui vérifie et relit, `_headers` chez Cloudflare, wrangler épinglé.
+- **Missions 1 à 3** : la conduite au doigt arrive aux Grands Champs (le banc `traitement` conduit au lieu de téléporter), sortie des parcelles, mauvais véhicule rangé sur le côté, alvéoles, marcher appris, étoiles expliquées (seuil 70 s), mission 3 sans attente.
+- **Missions 4 à 6** : la suite après les portes ouvertes, la mission 5 un jour fermé (la nuit saute au prochain jour ouvré), la soirée (le lit dès qu'on a dansé ou à 19 h 20), les écrans de Vitisoft au téléphone, la DRM, Le bureau.
+- **Missions secondaires** : travaux proposés en jeu libre, « Ma journée » qui dit vrai, la taille et la galerie gardées à part (`SAUVE.acquis`), l'objectif du domaine (`objectifLibre`), colis et jours fériés, passants à l'heure de la partie ; le jeu fini, « Rejoindre mon domaine » reprend la partie finie.
+- **Bureaux de Solumatic** : plaque, affiches, borne, visite guidée (succès `visite` : 65), repas, point d'équipe, sapin, parking, circulation et caméra. Pas fait : le jour par les fenêtres (table des intérieurs à 31 places).
+- **Image et comportements** : portail de l'église et têtes du tunnel la nuit, familles de l'école, promeneur de la Levée, enduit, château et manège la nuit, touristes ; le banc `apparitions` comptait mal entre deux tranches.
+
+**Laissé** : colline facettée et haies sous la neige, blancs à l'ombre, granit de l'église au nord, supermarché allumé, artefact aux Merisiers, passants qui se traversent, trois cadrages de caméra ; MOT-2 (`appareilModeste` et les iPhone : à relever sur un vrai iPhone) ; l'écran DRM de la mission 4 (« avant le 10 »).
+
+**À trancher par Teddy** : l'heure de départ de la tournée (17 h 40, fermeture 19 h 30 : elle ne peut pas finir le premier soir) ; la mesure d'audience (rien ne compte les joueurs ni les clics) ; l'adresse de « Demander une démonstration » (`DEMO_URL`, vide) ; le ménage des copies de travail (7 Go) ; « alimente la compta » et « caisse conforme à la loi de finances 2018 » (textes.js, repris du site) ; la bouillie bordelaise en décembre et le vrac à la coopérative, à faire relire par un vigneron ; soluphyto.fr disait encore « prévente » le 1er janvier à 0 h 15.
+
+**Vérifié** : les bancs de chaque lot sur la fusion (tous verts ; sous la charge, sauvegarde, rencontres et ouverture sont tombés une fois puis repassés). Pas essayé sur un vrai téléphone.
+
