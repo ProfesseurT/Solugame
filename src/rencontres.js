@@ -26,7 +26,7 @@ import { RENCONTRES as T, HABITANTS, VILLAGE } from './textes.js';
 import { ETAT as METEO } from './meteo.js';
 import { B, C, fusion, MAT } from './modeles.js';
 import { PASSAGE, auPassage } from './pieton.js';
-import { angle, versAngle, heureDe, jourDe, jourSemaine, vacances, ferie, hasard } from './outils.js';
+import { angle, versAngle, heureDe, jourDe, jourSemaine, vacances, ferie, hasard, dateJeu } from './outils.js';
 
 export const REGARDS = 6, VOISINS = 12, PORTEE = 30;
 const CLE = 'tournee-generale-rencontres';
@@ -111,6 +111,7 @@ export class Rencontres {
     this.enChoix = false;     // on nous pose une question (main.js : rien d'autre ne se propose)
     this.dits = new Set();    // ce qui a été dit (rien n'est redit tant qu'il reste du neuf)
     this.vu = this.lire();
+    if (!c.faite) c.faite = () => true; if (!c.portes) c.portes = () => null; // (main.js les donne ; un banc sans eux)
     this.G = {};              // les missions gagnées, relues quand on aborde quelqu'un (sauvegarde.js les relit du navigateur à chaque fois)
     this.X = { hm: 0, js: 0, jour: 0, date: 8, veh: '', tDesc: -1e9, auVolant: false, court: -1e9, nCourt: 0, renverses: -1, vPrec: 0 };
     this.tBulle = 0; this.tTrottoir = 0; this.tFrein = 0; this.tPoubelle = 0; this.tTracteur = 0; this.saut = false;
@@ -243,8 +244,15 @@ export class Rencontres {
       case 'messe': return X.js === 0 && h >= 9.5 * 60 && h < 11.75 * 60;
       case 'noel': return X.date >= 10 && X.date <= 23;
       case 'veille': return X.date === 24;
-      case 'tournee': case 'traitement': case 'habillage': case 'portes': case 'vrac': case 'mise': return G[si] === true;
-      case 'avantPortes': return c.mission() === 'portes' && G.portes !== true && X.date < 19;
+      // (31/12/2026 : une mission n'est « derrière nous » que gagnée et dépassée dans la partie en cours (c.faite) : la tournée
+      // rejouée, on nous parlait déjà de la fête et du camion ; avant la fête : les invitations parties (avantPortes), les
+      // tables de la mairie chargées (tablesPortes), et le jour dit est celui de la fête, même décalée)
+      case 'tournee': case 'traitement': case 'habillage': case 'portes': case 'vrac': case 'mise': return G[si] === true && c.faite(si);
+      case 'avantPortes': case 'tablesPortes': {
+        const P = c.portes();
+        if (!P || !P.actif || P.jourJ === null || X.jour >= P.jourJ || c.faite('portes')) return false;
+        return si === 'avantPortes' ? P.campagne.email || P.campagne.sms || P.campagne.courrier : P.materiel === 'charge' || P.materiel === 'installation' || P.materiel === 'installe';
+      }
       case 'solumatic': return f.sorte === 'bourg' || f.sorte === 'varennes';
       case 'aine': return f.aine;
       case 'jeune': return f.jeune;
@@ -261,7 +269,7 @@ export class Rencontres {
   ecrire(txt, f) {
     if (!txt.includes('{')) return txt;
     const fe = this.c.heros() === 'vigneronne';
-    return txt.replace(/\{vigneron\}/g, fe ? 'vigneronne' : 'vigneron').replace(/\{e\}/g, fe ? 'e' : '').replace(/\{E\}/g, f && f.femme ? 'e' : '').replace(/\{n\}/g, String(Math.max(1, 25 - this.X.date))).replace(/\{nom\}/g, f ? f.nom : '');
+    return txt.replace(/\{vigneron\}/g, fe ? 'vigneronne' : 'vigneron').replace(/\{e\}/g, fe ? 'e' : '').replace(/\{E\}/g, f && f.femme ? 'e' : '').replace(/\{n\}/g, String(Math.max(1, 25 - this.X.date))).replace(/\{nom\}/g, f ? f.nom : '').replace(/\{(j|J)ourJ\}/g, (_, k) => { const P = this.c.portes(), d = P && P.jourJ !== null ? dateJeu(P.jourJ, 'semaine') : 'samedi'; return k === 'J' ? d[0].toUpperCase() + d.slice(1) : d; });
   }
   // une réplique d'une liste, pas encore dite si possible (sinon, la liste repart)
   choisir(L) {

@@ -65,3 +65,5 @@ Les bancs du 2 au 12/12/2026 : `.claude/rules/essai-anciens.md`.
 (28/12/2026) Trois bancs neufs : `ouverture` (390x844, seul : il mesure le temps réel), `libre`, `livraisons-caves` ; leurs défauts dans main.md et souterrain.md.
 
 (31/12/2026) `premiere` : la première visite, comptée et non chronométrée (8 grands textes de fragment au plus, aucun programme refait de haut à moyen). Un temps à froid se mesure avec un Chrome neuf et des shaders rendus uniques : le Mac garde ceux des visites d'avant, `ouverture` en profite.
+
+(31/12/2026, audit des missions annexes) `verres` (390 x 844 ; aucun enfant servable au square, à l'école, au manège ; `DEFAUT=enfant`) ; `libre` : les travaux en jeu libre (`DEFAUT=stable`), Ma journée (`DEFAUT=journee`), l'objectif qui tourne et les étoiles cachées, une partie d'avant (la taille et la galerie dans son monde), le jeu fini rejoint ; `travaux` : 6 (le jeu libre), 7 (le lavage chargé, Noël passé, les lots de colis) ; `rencontres` : la tournée rejouée, avant les portes ouvertes ; `sauvegarde` : rejouer garde la taille et la galerie ; `partie` : la clé `domaine-etat` exportée, effacée, importée.

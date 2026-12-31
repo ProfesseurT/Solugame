@@ -165,6 +165,7 @@ export const HORAIRES = {
 // fermé les jours fériés (ferie). Un métier qui n'est pas ici ouvre tous les jours, à ses heures (ouvert).
 export const JOURS = {
   mairie: { semaine: true },
+  tenancier: {}, // (les restaurateurs du coin, restaurateurs.js : tous les jours, sauf Noël et le jour de l'An ; 31/12/2026)
   tonnellerie: { semaine: true },
   cooperative: { semaine: true },
   // le quartier des Varennes (quartier.js : ouvertQ) : le dimanche matin seulement

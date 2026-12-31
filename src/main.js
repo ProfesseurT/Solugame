@@ -95,7 +95,7 @@ import { PARTAGE } from './textes.js';
 import { SECOURS } from './textes.js'; // (le dernier recours : secourir)
 import { MISE as MX } from './textes.js';
 import { Mise, CHARIOT6 } from './mission6.js'; // (la mission 6, la mise en bouteille)
-import { TRAVAUX_DOMAINE } from './textes.js'; // (la ligne des travaux du domaine, à l'accueil : missionsAccueil)
+import { TRAVAUX_DOMAINE, OBJECTIFS } from './textes.js'; // (la ligne des travaux du domaine, à l'accueil : missionsAccueil)
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
 import { Envois } from './envois.js';
@@ -2551,6 +2551,7 @@ const verres = new Verres({ jeu, hud, mission, hasard: rnd,
 jeu.prospectServable = on => { for (const x of clients.liste) if (x.id === 'auberge') x.p.servable = on; };
 /* les rencontres (rencontres.js, 27/12/2026) : les gens vous voient, on leur parle, ils se parlent. gens(f) : tous ceux qui
    sont dehors et se voient, f(personne, passant ou null, sorte, rang, objet de son module) */
+const ORDRE_MISSIONS = ['tournee', 'traitement', 'habillage', 'portes', 'vrac', 'mise']; // (l'ordre de l'histoire)
 const rencontres = new Rencontres({ jeu, hud, son, camera, joueur,
   gens(f) {
     for (let i = 0; i < passants.length; i++) { const p = passants[i]; if (p.present && p.ecrase <= 0) f(p.p, p, 'bourg', i, null); }
@@ -2563,6 +2564,9 @@ const rencontres = new Rencontres({ jeu, hud, son, camera, joueur,
   },
   enJeu: () => etat === 'jeu' && !isoles && !jeu.dedans && !photo.actif, geste: () => gestes.actif,
   vehicule: () => (jeu.auVolant ? tr : null), genre: () => veh.genre,
+  // (une mission derrière nous dans la partie en cours : avant celle qui court dans l'ordre de l'histoire, ou celle-ci finie
+  // (rentrer dormir, le domaine à soi) ; le jeu libre : la tournée de la veille seule ; les portes ouvertes : mission4.js)
+  faite: id => { const k = ORDRE_MISSIONS.indexOf(id), n = ORDRE_MISSIONS.indexOf(jeu.enCoursId); return k < n || (k === n && ['dodo', 'libre'].includes(enCours().etape)); }, portes: () => portesOuvertes,
   gagnees: () => SAUVE.gagnees, mission: () => (mise.actif ? 'mise' : vrac.actif ? 'vrac' : portesOuvertes.actif ? 'portes' : habillage.actif ? 'habillage' : traitement.actif ? 'traitement' : 'tournee'),
   chat: () => (chat.porte ? 'chat' : chatte.porte ? 'chatte' : null), bete: i => (i === 0 && chien.g.visible ? chien : null), renverses: () => mobilier.stats.renverses,
   heros: () => choixHeros, garder: () => !SAUVE.fige, manette: () => ctrl.manette });
@@ -3424,6 +3428,9 @@ function miseAJour(dt) {
   { const T = enCours() === mission && mission.etape === 'livraisons' ? mission.tour : null; let n = 0; if (T) for (const id of T) { const c = mission.parCle(id); if (c && (c.statut === 'livree' || c.statut === 'facturee')) n++; } hud.alveoles(n, T ? T.length : 0); }
   if (mission.horsActif && enCours() !== mission) { const o = mission.objectifHors; if (o && hud.objTxt !== o) { objHors = o; hud.objectif(o); } }
   else if (objHors) { objHors = null; enCours().objAff = null; }
+  hud.etoilesVues(!objLibre);
+  // (31/12/2026) aucune mission ne court : l'objectif dit ce qui attend au domaine, par-dessus « Balade libre »
+  { const o = objectifLibre(dt); if (o) { if (hud.objTxt !== o) { objLibre = o; hud.objectif(o); } } else if (objLibre) { objLibre = null; enCours().objAff = null; } }
   journees.update(dt); // (Le bureau, les jours d'après la tournée : le jour où commence chaque mission)
   restos.update(dt); // les restaurateurs du coin : relances, signatures, notifications (jamais par-dessus une mission)
   // la ligne d'habillage tourne dès que les premiers palox sont rentrés (mission 3) ; le chariot, dessiné de près
@@ -3958,6 +3965,10 @@ $('fin-partage').addEventListener('click', e => { e.currentTarget.blur(); partag
 
 function pleinEcran() { if (tactile) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) { /* refusé */ } } }
 function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 'caisse' (la caisse des portes ouvertes, rejouée), 'fin' (le jeu fini : ?fin), ou 'reprendre' (la partie enregistrée)
+  // (31/12/2026 : le jeu fini, la partie enregistrée est déjà le domaine sans mission ; « Rejoindre mon domaine » la reprend,
+  // au lieu d'ouvrir un autre domaine au 9 décembre qui ne sait rien des six missions. Le jeu libre à part reste pour qui n'a
+  // pas fini : il protège la mission en cours.)
+  if (m === 'domaine' && jeuFiniEnregistre()) m = 'reprendre';
   peupler();
   ctrl.actions.length = 0; ctrl.touchers.length = 0; // rien de ce qui a été tapé sur l'accueil n'est rejoué
   son.demarrer();
@@ -3981,6 +3992,8 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
   else if (m === 'vrac') lancerVrac(); // le lundi après les portes ouvertes, 7 h
   else if (m === 'mise') lancerMise(); // le mardi, 7 h
   else mission.demarrer();
+  // (la taille et la galerie murée : acquises au domaine, quelle que soit la partie lancée, rejouée ou reprise)
+  reprendreAcquis(m === 'reprendre' ? SAUVE.partie && SAUVE.partie.monde : m === 'domaine' ? SAUVE.libre && SAUVE.libre.monde : null);
   dernier = performance.now();
 }
 
@@ -3988,14 +4001,43 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
    La partie s'enregistre toute seule, toutes les quatre secondes de jeu et quand on quitte la page, à un moment sûr :
    aucun geste en cours (monter, charger, livrer), rien au chai, et la mission dans un état qu'on sait reprendre
    (mission.js, mission2.js : stable, instantane). À l'accueil, « Continuer » la reprend, au domaine. */
+/* L'objectif quand aucune mission ne court (31/12/2026 : « Balade libre », « le domaine est à vous », figés pour toujours) : le
+   jeu libre et le jeu fini. D'après l'état réel, ce qui presse d'abord (une commande à charger, à facturer, un prospect à
+   rappeler ou à voir, les travaux de sa journée), sinon une piste qui change chaque matin (le tableau, la taille, les
+   prospects, le carnet). Rien au téléphone ; jamais pendant une mission ni une tournée hors tournée. Relu deux fois par seconde. */
+let objLibre = null, objL = null, tObjL = 0;
+function objectifLibre(dt) {
+  const M = enCours();
+  if (!((jeu.libre && M === mission && M.etape === 'libre') || (jeu.fini && jeu.fini())) || mission.horsActif) return (objL = null);
+  if ((tObjL -= dt) > 0) return objL;
+  tObjL = 0.5;
+  const X = OBJECTIFS.libres, m = jeu.minutes, h = heureDe(m), jour = jourDe(m), ouvre = h >= 450 && h < 1110, appel = h >= 480 && h < 1200;
+  if (mission.aCharger.length) return (objL = X.charger);
+  const f = mission.extras.find(c => c.statut === 'livree');
+  if (f) return (objL = X.facturer(f.nom));
+  const r = appel && restos.liste.find(x => x.statut === 'a_rappeler' && !restos.aVoir(x));
+  if (r) return (objL = X.rappeler(r.F.nom));
+  if (ouvre && restos.aVisiter) return (objL = X.visiter);
+  const n = ouvre ? travaux.aFaireBureau : 0;
+  if (n) return (objL = X.travaux(n));
+  const L = [];
+  if (ouvre && !travaux.E.t) L.push(X.tableau); else if (ouvre && travaux.liste.some(W => travaux.aFaire(W, m))) L.push(X.tableauLu);
+  if (ouvre && taille.parcelles < TRAITEMENT.parcelles.length) L.push(X.taille);
+  if (ouvre && restos.rencontres.length < restos.liste.length) L.push(X.prospects);
+  if (succes.gagnes < succes.total) L.push(X.carnet(succes.gagnes, succes.total));
+  return (objL = L.length ? L[jour % L.length] : null);
+}
 let tSauve = 0, objHors = null; // (objHors : l'objectif d'une tournée hors tournée, écrit par-dessus celui de la mission)
 function sauver() {
   succes.sauver(); // (le carnet, à part : ses compteurs)
   if (etat === 'jeu' && restos.rencontres.length) restos.sauver(); // (les restaurateurs du coin, à part : toujours dans un état sûr)
   if (etat !== 'jeu' || gestes.actif || chai.auChai || chai.dansChai) return;
+  sauverAcquis(); // (la taille, la galerie murée : à part, quelle que soit la partie)
   const M = enCours();
   // (le jeu libre : sa place à lui, la mission en cours reste telle qu'on l'a laissée ; pas avec une tournée hors tournée chargée)
-  if (jeu.libre) { if (!mission.extras.some(c => c.statut === 'chargee')) SAUVE.enregistrerLibre({ mission: 'tournee', minutes: jeu.minutes, ventes: jeu.ventes, etat: {}, quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() }); return; }
+  // (31/12/2026 : une commande hors tournée chargée ne suspend plus la sauvegarde du domaine ; à la reprise elle est de
+  // nouveau sur la palette, restaurateurs.js, et les véhicules du domaine sont vides)
+  if (jeu.libre) { SAUVE.enregistrerLibre({ mission: 'tournee', minutes: jeu.minutes, ventes: jeu.ventes, etat: {}, quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() }); return; }
   if (!M.stable) return;
   SAUVE.enregistrer({ mission: jeu.enCoursId, minutes: jeu.minutes, ventes: jeu.ventes, etat: M.instantane(), quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() });
 }
@@ -4035,8 +4077,10 @@ function instantaneMonde() {
       ve.push([v.gare ?? -1, m.genre, m.couleur, o.panier || 0, o.selle2 || 0, o.lumiere ? 1 : 0, x, z, h, ...pose, r3(p.mani), r3(p.roue), r3(p.selleE), y]);
     }
   }
-  const mo = mobilier.instantane(), ch = chariots.instantane(), ta = taille.instantane(), gl = souterrain.galerie.instantane(); // (gl : la galerie murée, galerie.js) (ta : les ceps taillés, taille.js)
-  return ot.length || ga.length || pr.length || ve.length || mo.length || ch || ta || gl ? { ot, ga, pr, ve, mo, ch, ta, gl } : undefined;
+  // (ta : la brouette qui brûle seulement ; les ceps taillés et la galerie murée sont gardés à part de la partie depuis le
+  // 31/12/2026 : sauverAcquis)
+  const mo = mobilier.instantane(), ch = chariots.instantane(), tf = taille.instantane(), ta = tf && tf.f ? { f: tf.f } : undefined;
+  return ot.length || ga.length || pr.length || ve.length || mo.length || ch || ta ? { ot, ga, pr, ve, mo, ch, ta } : undefined;
 }
 // une machine de la coopérative prise (src : son numéro, cooperative.js : machines ; mT, le tracteur de la CUMA ; mC, le
 // chariot élévateur) : retirée du décor ou de la coopérative, sa jumelle là où on l'a laissée
@@ -4059,9 +4103,29 @@ function reprendreMachine(genre, x, z, h, y, nom, src) {
   const v = creerVehicule(genre, m, { x, z, h, y }, posteDe(m), Machine);
   v.prise = { couleur: 0, nom, src }; v.machine = src;
 }
+/* Ce qui est acquis au domaine (31/12/2026) : les ceps taillés et la galerie murée, gardés à part de la partie comme le carnet,
+   les travaux et les prospects (sauvegarde.js : acquis). Avant, ils étaient dans le « monde » de la partie : rejouer une
+   mission les effaçait, le jeu libre avait les siens. Écrits quand ils changent ; remis au lancement de toute partie
+   (lancer). Une partie d'avant, sans la clé : relus dans le « monde » (celui qu'on reprend, sinon le plus avancé des deux). */
+let acquisEcrit = '';
+function sauverAcquis() {
+  const ta = taille.instantane(), gl = souterrain.galerie.instantane();
+  if (!ta && !gl) return;
+  const o = { ta: ta ? { c: ta.c, b: ta.b, p: ta.p } : undefined, gl }, s = JSON.stringify(o);
+  if (s !== acquisEcrit) { acquisEcrit = s; SAUVE.enregistrerAcquis(o); }
+}
+function reprendreAcquis(M) {
+  const A = SAUVE.acquis; let ta = A ? A.ta : null, gl = A ? A.gl : null;
+  if (!A) for (const m of [M, SAUVE.partie && SAUVE.partie.monde, SAUVE.libre && SAUVE.libre.monde]) {
+    if (!m) continue;
+    if (m.ta && m.ta.p && (!ta || (m.ta.c | 0) > (ta.c | 0))) ta = m.ta;
+    if (m.gl && (!gl || (m.gl.e | 0) > (gl.e | 0))) gl = m.gl;
+  }
+  try { souterrain.galerie.reprendre(gl); } catch (_) { /* le mur fermé */ }
+  try { taille.reprendre({ ...(ta || {}), f: M && M.ta ? M.ta.f : undefined }); } catch (_) { /* les rangs pas taillés */ }
+}
 function reprendreMonde(M) {
   if (!M) return;
-  souterrain.galerie.reprendre(M.gl);
   // (chacun à part : une entrée qu'une autre version du jeu ne comprend plus est laissée, les autres sont remises)
   const chacun = (l, f) => { for (const e of Array.isArray(l) ? l : []) try { f(e); } catch (_) { /* laissée */ } };
   chacun(M.ot, id => {
@@ -4110,7 +4174,6 @@ function reprendreMonde(M) {
   });
   try { mobilier.reprendre(M.mo); } catch (_) { /* laissés debout */ }
   try { chariots.reprendre(M.ch); } catch (_) { /* à leur place de départ */ }
-  try { taille.reprendre(M.ta); } catch (_) { /* les rangs pas taillés */ }
   for (const a of VEHICULES) a.p.autres = VEHICULES.filter(b => b !== a).map(b => b.p);
 }
 addEventListener('pagehide', sauver);
@@ -4247,6 +4310,8 @@ function rejoindreDomaine() {
 // ce qu'on dit de la partie enregistrée (à l'accueil, à la reprise) : la mission, ou rentrer dormir, ou tout est gagné
 const libelle = P => (P.mission === 'tournee' && P.etat.etape === 'dodo' ? 'dodo1' : P.mission === 'traitement' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo' : P.mission === 'habillage' && ['dodo', 'libre'].includes(P.etat.etape) ? 'dodo3'
   : P.mission === 'portes' && P.etat.etape === 'libre' ? 'libre' : P.mission === 'vrac' && P.etat.etape === 'libre' ? 'libre5' : P.mission === 'vrac' && P.etat.etape === 'dodo' ? 'dodo5' : P.mission === 'mise' && P.etat.etape === 'libre' ? 'libre6' : P.mission === 'mise' && P.etat.etape === 'dodo' ? 'dodo6' : P.mission);
+const jeuFiniEnregistre = () => { const P = SAUVE.partie; return !!(P && P.etat && libelle(P) === 'libre6'); };
+jeu.fini = () => !jeu.libre && mise.actif && mise.etape === 'libre'; // (les six missions derrière nous, dans cette partie)
 // Les missions de l'accueil (Teddy, 25/11/2026 : « les niveaux ne sont pas accessibles dès le début ») : la 1 toujours ;
 // chacune des suivantes quand la précédente est gagnée (ou elle-même déjà gagnée). Le grand bouton : « Continuer » la
 // partie enregistrée, sinon « Jouer » la première mission ouverte et pas encore gagnée.
@@ -4416,7 +4481,8 @@ window.CL = {
     hud.vider(); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste();
   },
   mise, get miseMonde() { return jeu.miseMonde; }, lancerMise, mNina,
-  sauver() { sauver(); return SAUVE.partie; }, SAUVE, lancer,
+  sauver() { sauver(); return SAUVE.partie; }, SAUVE, lancer, acquis: { sauver: sauverAcquis, reprendre: reprendreAcquis }, // (la taille et la galerie murée, à part de la partie)
+ 
   get maquette() { return maquette; }, etatMaquette: ETAT_M, choisirMission: i => choisirMission(i), peindreIcone, peindreNom, // (l'accueil et la fin : maquette.js ; scripts/partage.mjs)
   get tr() { return tr; },
   vehicule(genre) { return VEHICULES.find(v => v.genre === genre); },

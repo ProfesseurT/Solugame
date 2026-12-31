@@ -805,7 +805,8 @@ export class Telephone {
     const oui = (id, t) => `<div class="reg-choix"><button class="ap-bt plein" data-a="rejouerOk:${id}">${esc(t)}</button><button class="ap-bt" data-a="rejouerNon">Annuler</button></div>`;
     const conf = this.confirme === 'caisse' ? `<div class="carte-a-faire ms-conf"><p>${esc(K.confirme)}</p>${oui('caisse', K.bouton)}</div>`
       : c ? `<div class="carte-a-faire ms-conf"><p>${esc(G[c.id] ? MISSIONS.confirme(c.titre) : MISSIONS.libre.confirme(c.titre))}</p>${oui(c.id, G[c.id] ? 'Rejouer' : 'Jouer')}</div>` : '';
-    const dom = SAUVE.essai ? '' : libre ? `<p class="ap-note">${esc(MISSIONS.libre.note)}</p>` : `<button class="ap-bt large" data-a="passer:domaine">${esc(MISSIONS.libre.bouton)}</button><p class="ap-note">${esc(MISSIONS.libre.aide)}</p>`;
+    // (le jeu fini : on est déjà au domaine, sans mission)
+    const dom = SAUVE.essai || (this.jeu.fini && this.jeu.fini()) ? '' : libre ? `<p class="ap-note">${esc(MISSIONS.libre.note)}</p>` : `<button class="ap-bt large" data-a="passer:domaine">${esc(MISSIONS.libre.bouton)}</button><p class="ap-note">${esc(MISSIONS.libre.aide)}</p>`;
     const lignes = MISSIONS.liste.map((M, i) => {
       const gagnee = !!G[M.id], etat = gagnee ? '<b class="ms-e ok">Gagnée ✓</b>' : M.id === cours ? '<b class="ms-e cours">En cours</b>' : '<b class="ms-e">À venir</b>';
       const caisse = M.id === 'portes' && gagnee;

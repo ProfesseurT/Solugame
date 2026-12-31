@@ -189,6 +189,9 @@ export class Hud {
     el.querySelector('span').textContent = i ? i.ligne + '\n' + (sv ? `${t} : ${sv}` : `${t} pour couper`) : `${t} pour la rallumer`;
     el.classList.add('vu'); this.tRadio = 3.4;
   }
+  // (31/12/2026) les étoiles de retard ne servent qu'à la tournée : hors d'elle (le jeu libre, le jeu fini), cinq étoiles
+  // grises laissaient croire à une note qu'on n'obtient jamais ; la place est gardée
+  etoilesVues(v) { if (v !== this.eVues) { this.eVues = v; $('etoiles').style.visibility = v ? '' : 'hidden'; } }
   etoiles(n) {
     const els = $('etoiles').children;
     for (let i = 0; i < els.length; i++) els[i].classList.toggle('on', i < n);

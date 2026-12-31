@@ -17,3 +17,5 @@ La galerie murée, quête annexe facultative des Caves du domaine (Teddy, 27/12/
 6. Le panneau de bois, derrière la scène de la salle des fêtes : ouvert une fois la quête finie, dans les deux sens.
 
 `Galerie.lieux` : les places, pour le banc `souterrain` (`PART=quete` ; `DEFAUT=ordre`, `garde`, `pierres`).
+
+(31/12/2026) L'état est gardé à part de la partie (sauvegarde.js `acquis.gl`, main.js `sauverAcquis`, `reprendreAcquis`), plus dans le `monde` : une mission rejouée ne referme plus le mur ; une partie d'avant se relit.

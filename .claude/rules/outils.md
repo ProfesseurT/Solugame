@@ -29,3 +29,5 @@ Les jours (02/12/2026) : `JOURS` (mairie et tonnellerie du lundi au vendredi ; s
 (27/12/2026) `HORAIRES` et `JOURS` : `fleuriste`, `coiffeur`, `librairie`, `cafe`, `fromager` (les vitrines du Clos du Bourg, clos.js).
 
 (28/12/2026) `HORAIRES.mediatheque` (de 10 h à 18 h 30) et `JOURS.mediatheque` (fermée le dimanche et le lundi) : la médiathèque de l'Échiquier (ilot.js).
+
+(31/12/2026) `JOURS.tenancier` : les restaurateurs du coin ferment les jours fériés (`ouvertLe`).

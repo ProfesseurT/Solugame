@@ -65,6 +65,20 @@ export const OBJECTIFS = {
   dodo: 'Il est tard : rentrez dormir, à la maison du domaine',
   dodoJour: 'La journée de traitement, c\'est demain : rentrez dormir, à la maison du domaine',
   libre: 'Balade libre',
+  // (31/12/2026) aucune mission ne court (le jeu libre, le jeu fini) : l'objectif dit ce qui attend, d'après l'état réel
+  // (main.js objectifLibre) ; une idée à la fois, ce qui presse d'abord, sinon une piste qui change chaque matin
+  libres: {
+    charger: 'Au chai : une commande signée à charger',
+    facturer: nom => `Au bureau du chai : la commande livrée (${nom}) à facturer dans Vitisoft`,
+    rappeler: nom => `Le bureau : ${nom} à rappeler`,
+    visiter: 'Le bureau : un client à aller voir',
+    travaux: n => (n > 1 ? `Au domaine : ${n} travaux dans votre journée` : 'Au domaine : 1 travail dans votre journée'),
+    tableau: 'Marc a noté des travaux au tableau du chai',
+    tableauLu: 'Le tableau du chai : des travaux à faire aujourd\'hui',
+    taille: 'Décembre : les rangs du domaine attendent le sécateur',
+    prospects: 'On dit que des restaurateurs du coin cherchent un vin de Loire',
+    carnet: (n, t) => `Le carnet du téléphone : ${n} succès sur ${t}`,
+  },
   // la nuit (outils.js : HORAIRES), les clients fermés : d'abord ce qui se fait seul (charger au chai, les tâches du
   // bureau, Vitisoft), sinon rentrer dormir ; le matin, avant 8 h, les clients ne s'appellent pas encore
   nuit: {
@@ -274,7 +288,9 @@ export const RENCONTRES = {
     ['tournee', 2.2, ['Il paraît que vous avez fait toute la tournée d\'une traite. Le caviste n\'en revient pas.', 'On vous a vu{e} livrer partout. Vous ne vous êtes pas perdu{e}, c\'est déjà ça.', 'L\'épicier a fini par payer, à ce qu\'on dit ? Tout arrive.']],
     ['traitement', 2.2, ['Je vous ai vu{e} dans les rangs, l\'autre matin, perché{e} là-haut. Ça ne donne pas le vertige ?', 'Du bleu sur les ceps, c\'est la bouillie ? Ma grand-mère en mettait sur ses rosiers.', 'Vous notez tout ce que vous faites dans la vigne, il paraît. Moi, je note mes rendez-vous chez le dentiste, et encore.']],
     ['habillage', 2.2, ['On a vu passer la remorque avec les palox. Ça en fait, des bouteilles à habiller.', 'Les nouvelles étiquettes, vous m\'en gardez une ? Je les colle sur le frigo.', 'Il paraît qu\'il y a un petit carré à scanner sur vos bouteilles. Ma petite-fille m\'a montré, c\'est malin.']],
-    ['avantPortes', 2.4, ['C\'est bien samedi, vos portes ouvertes ? J\'ai reçu l\'invitation. Je viens avec ma sœur, elle boit pour deux.', 'Samedi, on vient chez vous. Prévoyez large, les gens d\'ici ont soif en décembre.', 'J\'ai vu les tables de la mairie partir chez vous. Ça va être une belle fête.']],
+    // (31/12/2026 : les invitations parties ; {jourJ} : le jour de la fête, même décalée ; les tables : une fois chargées)
+    ['avantPortes', 2.4, ['C\'est bien {jourJ}, vos portes ouvertes ? J\'ai reçu l\'invitation. Je viens avec ma sœur, elle boit pour deux.', '{JourJ}, on vient chez vous. Prévoyez large, les gens d\'ici ont soif en décembre.']],
+    ['tablesPortes', 2.4, ['J\'ai vu les tables de la mairie partir chez vous. Ça va être une belle fête.']],
     ['portes', 2.2, ['Belle fête, vos portes ouvertes ! J\'y étais. J\'y serais encore s\'il restait du monde.', 'Ma sœur a dansé jusqu\'à la fermeture. Je ne l\'avais pas vue comme ça depuis son mariage.', 'On en parle encore, de votre soirée. Surtout ceux qui n\'y étaient pas.']],
     ['mise', 2.2, ['Le gros camion, sur votre parvis, c\'était pour les bouteilles ? On l\'a entendu cliqueter d\'ici.', 'Alors, c\'est en bouteille ? Il n\'y a plus qu\'à attendre, c\'est le plus dur.']],
     ['vrac', 2.2, ['La citerne, sur la route de la coopérative, c\'était vous ? Ça fait du vin, tout ça.', 'Il paraît que la coopérative a pris votre chenin. Ils ont du goût, là-haut.']],
@@ -3085,8 +3101,9 @@ export const JOURNEES = {
   tournee: {
     commande: c => `Commande ${c.numero} signée en ligne : ${c.demande} carton${s(c.demande)} de ${c.produit}, livrée, bon de livraison ${c.bl} signé`,
     cheque: r => `Facture ${r.facture} en retard : le chèque de ${eur(r.ttc)} récupéré à la tournée, le règlement saisi dans Vitisoft`,
-    prospect: 'Visite : a goûté la Cuvée du Clos, rouge, pour sa carte d\'hiver. À rappeler.',
-    tags: { commande: 'Livrée', cheque: 'Réglée', prospect: 'À rappeler' },
+    // (31/12/2026 : « À rappeler » restait là pour toujours, sans bouton ni suite ; la visite est notée, le rappel planifié vient plus bas, dans les faits des jours suivants)
+    prospect: 'Visite : a goûté la Cuvée du Clos, rouge, pour sa carte d\'hiver.',
+    tags: { commande: 'Livrée', cheque: 'Réglée', prospect: 'Visite notée' },
   },
   // les jours d'après, faits sans qu'on les voie faire (fictifs) : h, l'heure en minutes ; tag, ce que montre le fil
   jours: {
@@ -3282,6 +3299,8 @@ export const SECOURS = {
   ],
 };
 export const HORS = {
+  // (31/12/2026) le bon signé : la facture reste à faire (la commande est déjà dans Vitisoft, sans ressaisie)
+  resteFacture: [{ qui: '', txt: 'Livré. Reste la facture : Vitisoft, au bureau du chai.' }],
   // le bureau : la commande signée, ses cartons au chai
   signee: c => `${c.nom} a signé la commande ${c.numero} : ${c.cartons} carton${s(c.cartons)} à livrer, ils vous attendent au chai.`,
   // au chai : ce qui ne passe pas, ce qui ne tient pas
@@ -3724,11 +3743,11 @@ export const TAILLE = {
   etiquettes: { tailler: 'Tailler la vigne', finir: 'Finir le rang' },
   // les deux premiers ceps apprennent le geste
   lecon: [
-    [{ txt: 'Taille Guyot simple. D\'abord, enlève la vieille baguette : touche le repère, au ras de la tête.' },
-      { txt: 'Restent deux bois : garde l\'un entier, c\'est la baguette. Coupe l\'autre au-dessus de son deuxième œil, c\'est le courson.' }],
-    [{ txt: 'Pareil : la vieille baguette s\'en va, un bois reste entier, l\'autre est coupé à deux yeux.' }],
+    [{ qui: 'Marc', txt: 'Taille Guyot simple. D\'abord, enlève la vieille baguette : touche le repère, au ras de la tête.' },
+      { qui: 'Marc', txt: 'Restent deux bois : garde l\'un entier, c\'est la baguette. Coupe l\'autre au-dessus de son deuxième œil, c\'est le courson.' }],
+    [{ qui: 'Marc', txt: 'Pareil : la vieille baguette s\'en va, un bois reste entier, l\'autre est coupé à deux yeux.' }],
   ],
-  aide: { doigt: 'Pour ranger le sécateur, fais glisser le doigt.', clavier: 'Au clavier : les flèches choisissent le bois et la hauteur, E coupe, Échap range le sécateur.',
+  aide: { doigt: 'Pour ranger le sécateur, faites glisser le doigt.', clavier: 'Au clavier : les flèches choisissent le bois et la hauteur, E coupe, Échap range le sécateur.',
     manette: 'À la manette : le stick ou la croix choisissent le bois et la hauteur, A coupe, B range le sécateur.' },
   verdicts: { bien: 'Bien taillé', court: 'Courson trop court', long: 'Courson trop long', sans: 'Il manque le courson', rien: 'Plus de baguette' },
   conseils: {
@@ -3822,7 +3841,7 @@ export const CAVEAU = {
   // nouveau, carte (la carte de fidélité), club ; paie, ticket : ses habitudes ; bonjour : la raison de sa venue
   visites: [
     { nom: 'M. et Mme Castaing', ini: 'MC', coul: '#8e5a2a', gens: [['Mme Castaing', true, 'adulte'], ['M. Castaing', false, 'adulte']], fiche: 'nouveau', paie: 'carte', ticket: 'facturette',
-      appels: ['Il y a quelqu\'un ?', 'On a vu le panneau, c\'est ouvert ?'], bonjour: 'On descend chez mes parents pour Noël. On ne va pas arriver les mains vides.', moi: 'Bonjour, bienvenue au domaine ! On goûte d\'abord ?', adieu: 'Mon père va être content. Bonnes fêtes !' },
+      appels: ['Il y a quelqu\'un ?', 'On a vu le panneau, c\'est ouvert ?'], bonjour: 'On descend chez mes parents pour Noël. On ne va pas arriver les mains vides.', moi: 'Bonjour, bienvenue au domaine ! On goûte d\'abord ?', adieu: 'Mon père va être content. Bonnes fêtes !', noel: true }, // (noel : plus après le 23 décembre, travaux.js)
     { nom: 'Mme Fauvel', ini: 'OF', coul: '#6c4a7a', gens: [['Mme Fauvel', true, 'aine']], fiche: 'carte', paie: 'cheque', ticket: 'facturette',
       appels: ['Youhou ! C\'est encore moi !', 'Prenez votre temps, je suis à la retraite.'], bonjour: 'C\'est mon tour de recevoir le club de bridge. Elles sont difficiles, vous savez.', moi: 'Alors on va choisir avec soin. Installez-vous.', adieu: 'Si elles se plaignent, je garde tout pour moi.' },
     { nom: 'Manon et Clarisse', ini: 'MC', coul: '#c2577a', gens: [['Clarisse', true, 'jeune'], ['Son amie', true, 'jeune']], fiche: 'nouveau', paie: 'sans', ticket: 'mail',
@@ -4017,8 +4036,8 @@ export const TRAVAUX_DOMAINE = {
       caveau: [null, 'Ils ont choisi : faire leur facture à la caisse de Vitisoft.'] },
     ous: { colis: [null, 'Au chai, devant la grande porte', 'Le tabac-presse des Varennes'], caveau: [null, 'Au bureau du chai'] },
   },
-  heures: 'De 7 h 30 à 18 h 30', heuresCaveau: 'De 10 h à 18 h',
-  quitter: { doigt: 'Pour arrêter, fais glisser le doigt.', clavier: 'Les flèches choisissent, E valide, Échap arrête.', manette: 'Le stick choisit, A valide, B arrête.' },
+  heures: 'De 7 h 30 à 18 h 30', heuresCaveau: 'De 10 h à 18 h', ferie: 'Jour férié : personne au caveau aujourd\'hui',
+  quitter: { doigt: 'Pour arrêter, faites glisser le doigt.', clavier: 'Les flèches choisissent, E valide, Échap arrête.', manette: 'Le stick choisit, A valide, B arrête.' },
   banniere: 'Travail fait',
   bilan: { 3: 'Du beau travail, sans une faute.', 2: 'C\'est fait, et bien fait.', 1: 'C\'est fait. La main viendra.' },
   suite: [
@@ -4027,7 +4046,7 @@ export const TRAVAUX_DOMAINE = {
   ],
   tout: [{ qui: 'Marc', txt: 'Tout le tableau y est passé. Le domaine tourne rond.' }],
   ouillage: {
-    debut: [{ txt: 'Le vin s\'évapore à travers le bois : on refait le niveau, au ras de la bonde, pour ne pas laisser d\'air.' }, { txt: 'Ôte la bonde, verse, et arrête quand le vin arrive au ras.' }],
+    debut: [{ qui: 'Marc', txt: 'Le vin s\'évapore à travers le bois : on refait le niveau, au ras de la bonde, pour ne pas laisser d\'air.' }, { qui: 'Marc', txt: 'Ôte la bonde, verse, et arrête quand le vin arrive au ras.' }],
     oter: 'Ôter la bonde', verser: 'Verser', stop: 'Arrêter', jauge: 'Le niveau dans la barrique',
     compte: (i, n) => `Barrique ${i} sur ${n}`,
     verdicts: { bien: 'Au ras', bas: 'Pas assez', trop: 'Ça déborde' },
@@ -4036,7 +4055,7 @@ export const TRAVAUX_DOMAINE = {
     fin: (b, n) => `${b} barrique${b > 1 ? 's' : ''} sur ${n} au ras de la bonde.`,
   },
   soutirage: {
-    debut: [{ txt: 'Soutirer, c\'est passer le vin clair dans une autre cuve et laisser les lies au fond.' }, { txt: 'Branche le tuyau, ouvre la vanne, lance la pompe. Regarde le vin passer : dès qu\'il se trouble, arrête.' }],
+    debut: [{ qui: 'Marc', txt: 'Soutirer, c\'est passer le vin clair dans une autre cuve et laisser les lies au fond.' }, { qui: 'Marc', txt: 'Branche le tuyau, ouvre la vanne, lance la pompe. Regarde le vin passer : dès qu\'il se trouble, arrête.' }],
     brancher: 'Brancher le tuyau', ouvrir: 'Ouvrir la vanne', lancer: 'Lancer la pompe', stop: 'Arrêter la pompe', fermer: 'Fermer la vanne',
     jauge: 'Le vin au regard du tuyau', clair: 'clair', trouble: 'trouble',
     verdicts: { bien: 'Clair, sans les lies', tot: 'Arrêté trop tôt', tard: 'Des lies sont passées' },
@@ -4046,7 +4065,7 @@ export const TRAVAUX_DOMAINE = {
   },
   palissage: {
     titre: 'Réparer le palissage',
-    debut: [{ txt: 'Trois piquets cassés à remplacer, un par un. Puis le fil à retendre au bout du rang.' }],
+    debut: [{ qui: 'Marc', txt: 'Trois piquets cassés à remplacer, un par un. Puis le fil à retendre au bout du rang.' }],
     // en haut de l'écran : l'étape (trois piquets, puis le fil), et ce qu'il faut faire maintenant
     etape: (k, n) => (k < n ? `Palissage : piquet ${k + 1} sur ${n}` : 'Palissage : le fil, pour finir'),
     va: 'On va au piquet cassé.', vaT: 'On va au bout du rang.',
@@ -4062,29 +4081,44 @@ export const TRAVAUX_DOMAINE = {
     fin: (b, n) => `${b} piquet${b > 1 ? 's' : ''} sur ${n} bien droit${b > 1 ? 's' : ''}, les fils agrafés et retendus.`,
   },
   lavage: {
-    debut: [{ txt: 'La boue des vignes, on la laisse sur l\'aire : l\'eau part à la grille.' }, { txt: 'Touche la boue pour y porter le jet.' }],
-    ou: [{ txt: 'Le tracteur se lave ici, sur l\'aire : amène-le entre les deux murets.' }],
+    debut: [{ qui: 'Marc', txt: 'La boue des vignes, on la laisse sur l\'aire : l\'eau part à la grille.' }, { qui: 'Marc', txt: 'Touche la boue pour y porter le jet.' }],
+    ou: [{ qui: 'Marc', txt: 'Le tracteur se lave ici, sur l\'aire : amène-le entre les deux murets.' }],
+    attele: [{ qui: 'Marc', txt: 'Dételle d\'abord : on lave le tracteur seul.' }],
+    charge: [{ qui: 'Marc', txt: 'Décharge d\'abord les cartons : le jet et le carton ne font pas bon ménage.' }],
     jet: 'Passer le jet',
     compte: (i, n) => `Boue : ${i} sur ${n}`,
     marc: [{ qui: 'Marc', txt: 'On le reconnaît, maintenant. Il est orange, en fait.' }],
     fin: 'Le tracteur est propre, la boue est partie à la grille.',
   },
   colis: {
-    debut: [{ txt: 'Trois clients ont commandé un colis de Noël. Chaque colis : trois bouteilles, celles du bon.' }, { txt: 'Touche les bouteilles du bon, une par une.' }],
-    clients: ['Mme Roux, à Nantes', 'M. Besnard, à Lille', 'Les Dupré, à Lyon'],
-    bons: [['rouge', 'rouge', 'blanc'], ['rouge', 'blanc', 'cremant'], ['cremant', 'cremant', 'blanc']],
+    debut: [{ qui: 'Marc', txt: 'Trois clients ont commandé un colis de Noël. Chaque colis : trois bouteilles, celles du bon.' }, { qui: 'Marc', txt: 'Touche les bouteilles du bon, une par une.' }],
+    // (31/12/2026 : c'étaient chaque jour les trois mêmes ; douze clients et douze bons, par lots de trois, un lot par jour
+    // (travaux.js : lot), jamais le même deux jours de suite. Des noms inventés. Chaque lot compte trois rouges, trois blancs,
+    // trois crémants : la vente reste la même, 92,50 € hors taxe.)
+    clients: ['Mme Roux, à Nantes', 'M. Besnard, à Lille', 'Les Dupré, à Lyon',
+      'M. Caron, à Rennes', 'Mme Vidal, à Toulouse', 'Les Marchand, à Strasbourg',
+      'Mme Perrin, à Bordeaux', 'M. Lemoine, à Dijon', 'Les Guillot, à Brest',
+      'Mme Faure, à Clermont-Ferrand', 'M. Renaud, à Reims', 'Les Barbier, à Annecy'],
+    bons: [['rouge', 'rouge', 'blanc'], ['rouge', 'blanc', 'cremant'], ['cremant', 'cremant', 'blanc'],
+      ['rouge', 'rouge', 'rouge'], ['blanc', 'blanc', 'cremant'], ['cremant', 'cremant', 'blanc'],
+      ['rouge', 'rouge', 'cremant'], ['blanc', 'blanc', 'cremant'], ['rouge', 'blanc', 'cremant'],
+      ['rouge', 'cremant', 'cremant'], ['rouge', 'rouge', 'blanc'], ['blanc', 'blanc', 'cremant']],
     mots: { rouge: ['rouge', 'rouges'], blanc: ['blanc', 'blancs'], cremant: ['crémant', 'crémants'] },
     bouteilles: { rouge: 'Un rouge', blanc: 'Un blanc', cremant: 'Un crémant' },
     bon: (qui, liste) => `${qui} : ${liste}`,
     erreur: 'Pas celle-là : relis le bon.',
     ferme: 'Colis fermé',
-    prets: [{ txt: 'Les trois colis sont prêts. Approche le van de la porte du chai pour les charger.' }],
-    vanLoin: [{ txt: 'Le van est trop loin : gare-le devant la porte du chai.' }],
+    prets: [{ qui: 'Marc', txt: 'Les trois colis sont prêts. Approche le van de la porte du chai pour les charger.' }],
+    vanLoin: [{ qui: 'Marc', txt: 'Le van est trop loin : gare-le devant la porte du chai.' }],
     charges: [{ txt: 'Les colis sont dans le van. Le point relais est au tabac-presse des Varennes.' }],
-    vanLoinRelais: [{ txt: 'Les colis sont dans le van : gare-le devant le tabac-presse.' }],
+    vanLoinRelais: [{ qui: 'Marc', txt: 'Les colis sont dans le van : gare-le devant le tabac-presse.' }],
     ferme2: [{ txt: 'Le tabac-presse est fermé. Les colis attendront dans le van.' }],
     depot: [{ qui: 'Le buraliste', txt: 'Trois colis pour le transporteur ? Posez-les là, il passe ce soir.' }, { qui: 'Vous', txt: 'Merci. Ils seront sous le sapin à temps.' }],
     fin: e => `Trois colis partis : ${e} hors taxe.`,
+    // (31/12/2026) Noël passé (à partir du 24 décembre) : les mêmes colis, sans Noël ni sapin
+    apres: { nom: 'Les colis à expédier', lieu: 'Le chai : les colis à expédier',
+      debut: [{ qui: 'Marc', txt: 'Trois clients ont commandé un colis. Chaque colis : trois bouteilles, celles du bon.' }, { qui: 'Marc', txt: 'Touche les bouteilles du bon, une par une.' }],
+      depot: [{ qui: 'Le buraliste', txt: 'Trois colis pour le transporteur ? Posez-les là, il passe ce soir.' }, { qui: 'Vous', txt: 'Merci. Bonne fin de journée.' }] },
   },
 };
 

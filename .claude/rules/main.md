@@ -123,3 +123,5 @@ Teddy : « que la page d'accueil ne rame pas et nous montre un chargement ». To
 `roder` cache le monde (`layers.mask = 0`) pour le dessiner par petits lots : `rendreCaches()` le rend d'un coup quand la partie part. Sans lui, 208 objets manquaient aux premières images (banc `post`).
 
 (31/12/2026) Après `charge.finir`, `preparerCaves()` prépare les programmes des Caves pendant que le joueur est à l'accueil (`mesures.caves` : l'heure de la fin) ; la boucle prend le relais en jeu (souterrain.md).
+
+(31/12/2026, audit des missions annexes) `stable` des travaux compte le jeu libre ; `sauverAcquis`, `reprendreAcquis` (la taille, la galerie : à part, remis à la fin de `lancer` pour toute partie ; `CL.acquis`) ; `ORDRE_MISSIONS`, `faite`, `portes` pour rencontres.js ; `jeuFiniEnregistre` : le jeu fini, « Rejoindre mon domaine » reprend la partie finie (le jeu libre à part reste pour qui n'a pas fini), `jeu.fini()` ; `objectifLibre` (aucune mission ne court : l'objectif dit ce qui attend, `OBJECTIFS.libres`, écrit par-dessus celui de la mission comme `objHors`) ; `hud.etoilesVues` (les étoiles de retard cachées quand cet objectif est affiché) ; `CL.verres`.

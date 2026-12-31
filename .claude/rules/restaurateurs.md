@@ -42,3 +42,5 @@ Le jeu fini, les douze prospects aussi (03/12/2026 ; `?fin=tout`, sauvegarde.js 
 - Sauvegarde : `nb`, `e`, `v`, `pas` par client, `e`, `v` par commande (soixante gardées par client) ; le délai du réassort compte depuis l'heure de la partie reprise (`resteRea`). Une partie d'avant : `nb` compté sur ses commandes ; un réassort déjà proposé prend le premier épisode ; une commande déjà en cours garde sa quantité et les mots de la première.
 - La première rencontre : la réponse du vigneron, « rappelez-moi », la signature du bon propres à chacun ; `TX.noter`, `prepare`, `attendLien`, `revoila`, `encoreOccupe`, `repasserDit` sont des listes.
 - Banc `reassort` (390x844) : les textes, sept commandes de suite chez les douze, les tâches, la page rechargée, une sauvegarde d'avant.
+
+(31/12/2026) `aRappeler` (à rappeler, commande à préparer) et `aVisiter` (à aller voir, à repasser voir) : ce que compte Ma journée (journees.js `taches`). Les tenanciers ferment à Noël et au jour de l'An (outils.js `JOURS.tenancier`). Le bon d'une commande hors tournée signé, le jeu dit que la facture reste à faire (`HORS.resteFacture`, mission.js).

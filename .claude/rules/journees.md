@@ -10,3 +10,5 @@ Le bureau au fil des jours (Teddy, 28/11/2026 : « les tâches de la mission 1 d
 (12/12/2026) `ORDRE` compte `vrac` (la mission 5) ; sa consigne du jour (`VRAC.consigne`) tant que le chenin n'est pas livré.
 
 (27/12/2026) `ORDRE` compte `mise` ; sa consigne : `MISE.consigne`.
+
+(31/12/2026) `taches` : ce qui attend aujourd'hui (rappels, visites, livraisons, travaux du domaine ajoutés), pour le sous-titre (`resume`), les tuiles et la consigne : « Rien de prévu au bureau » ne se dit que si rien n'attend (`consigneMission` : la consigne d'après la mission). La visite de l'Auberge du Moulin ne dit plus « À rappeler » (étiquette « Visite notée »).
