@@ -167,10 +167,42 @@ export class Traitement {
   get route() {
     const c = this.cible;
     if (!c) return null;
-    const j = this.j, p = this.etape === 'traiter' && this.prete ? this.dans(8) : null;
+    const j = this.j, e = this.etape, p = (e === 'traiter' || e === 'dodo') && this.prete ? this.dans(8) : null;
     if (p && !p.traitee) return this.serpentine(p).pts;
-    if (!this.itin || this.itin.c !== c || this.itin.p) this.itin = { c, pts: j.reseau.itineraire(j.auVolant ? j.tr.pos : j.joueur.pos, c) };
+    if (!this.itin || this.itin.c !== c || this.itin.p) {
+      // (31/12/2026) d'une parcelle finie, on sort par son entrée, dans l'axe des rangs, puis le réseau depuis l'entrée.
+      // Avant, l'itinéraire partait du point du réseau le plus proche de l'enjambeur : au bout des Perrières, la route de
+      // l'ouest (un détour par la départementale et l'allée, 83 s au lieu de 32) ; au bout du Clos, la départementale, de
+      // l'autre côté du faubourg de la Croix (il butait contre le dos des maisons).
+      const o = j.auVolant ? j.tr.pos : j.joueur.pos, s = p && this.enEnjambeur ? this.sortie(p, o, j.tr.h) : null;
+      this.itin = { c, pts: s ? s.concat(j.reseau.itineraire(ENTREES[p.id], c)).filter((q, i, l) => i === 0 || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.05) : j.reseau.itineraire(o, c) };
+    }
     return this.itin.pts;
+  }
+  // Sortir d'une parcelle finie, de o (cap h) jusqu'à son entrée (au nord des rangs) : tourné vers le nord, le rang jusqu'au
+  // bout ; tourné vers le sud, le rang jusqu'à la tournière du sud, un demi-tour (comme ceux des passages), un rang
+  // voisin en remontant. Rend null hors des rangs (la tournière : le réseau suffit).
+  sortie(p, o, h) {
+    const q = p.q, E = ENTREES[p.id], n = q.n;
+    if (o.x < q.x0 || o.x > q.x1 || o.z < q.z0 - 1 || o.z > q.z1 + 1) return null;
+    const k = Math.max(0, Math.min(n - 1, Math.round((o.x - q.xr) / q.ecart))), za = q.z0 - 1, zb = q.z1 + 1, pts = [[o.x, o.z]];
+    let x = q.xr + k * q.ecart;
+    if (Math.cos(h) > 0 && o.z > q.zr0) {
+      // (vers le sud : quatre rangs plus loin, du côté de l'entrée s'il y a la place : un demi-tour au rayon TOUR)
+      const d0 = E.x >= x ? 1 : -1, k2 = k + 4 * d0 >= 0 && k + 4 * d0 < n ? k + 4 * d0 : k - 4 * d0 >= 0 && k - 4 * d0 < n ? k - 4 * d0 : Math.max(0, Math.min(n - 1, k + 4 * d0));
+      const x2 = q.xr + k2 * q.ecart, d = x2 > x ? 1 : -1, r = Math.min(TOUR, Math.abs(x2 - x) / 2);
+      pts.push([x, zb]);
+      for (let i = 1; i <= 6; i++) { const a = Math.PI / 2 * i / 6; pts.push([x + d * r * (1 - Math.cos(a)), zb + r * Math.sin(a)]); }
+      for (let i = 0; i < 6; i++) { const a = Math.PI / 2 * i / 6; pts.push([x2 - d * r * (1 - Math.sin(a)), zb + r * Math.cos(a)]); }
+      for (let i = 0; i < 8; i++) pts.push([x2, zb + (za - zb) * i / 8]);
+      x = x2;
+    }
+    pts.push([x, za]);
+    // (la tournière du nord jusqu'à l'entrée : un pan coupé, pas un angle droit)
+    const dx = E.x - x, c = Math.min(Math.abs(dx), Math.abs(E.z - za));
+    if (c > 0.5) pts.push([x + Math.sign(dx) * c, E.z]);
+    pts.push([E.x, E.z]);
+    return pts;
   }
   // Les passages qui restent dans la parcelle p, depuis o : l'enjambeur passe au-dessus d'un rang sur trois (il traite
   // celui qu'il enjambe et ses deux voisins), seulement là où un rang n'est pas fini ; du côté le plus proche d'abord, en
