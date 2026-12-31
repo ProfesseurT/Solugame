@@ -23,3 +23,5 @@ Les missions annexes dans toutes les missions (Teddy, 17/12/2026 : « il va fall
 
 
 (26/12/2026) La mission 1 se gagne aussi dehors (`gagnee`) : la dernière visite faite (`arretFait`) alors que le règlement, les factures et la DRM le sont déjà (`toutFait`), on n'est plus renvoyé à Vitisoft ; une partie enregistrée à l'étape `retour`, tout fait, se gagne à la reprise. Banc `souple`.
+
+(31/12/2026) Les étoiles de retard : une toutes les 70 s (`RETARD_ETOILE` ; à 40, la conduite assistée sans une hésitation en avait deux, un joueur les cinq), la première se dit (`DIALOGUES.etoile`, `etoileDite`), affichées seulement pendant la tournée (hud.js `etoilesVues`, main.js). À régler avec l'heure de départ de la tournée (17 h 40, fermeture à 19 h 30 : à trancher par Teddy). Les alvéoles sous l'objectif : les arrêts de la journée (`ordre`), ceux qui sont faits pleins (main.js).

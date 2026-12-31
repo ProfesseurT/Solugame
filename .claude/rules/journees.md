@@ -10,3 +10,5 @@ Le bureau au fil des jours (Teddy, 28/11/2026 : « les tâches de la mission 1 d
 (12/12/2026) `ORDRE` compte `vrac` (la mission 5) ; sa consigne du jour (`VRAC.consigne`) tant que le chenin n'est pas livré.
 
 (27/12/2026) `ORDRE` compte `mise` ; sa consigne : `MISE.consigne`.
+
+(31/12/2026) En jeu libre, tant que la mission 1 n'est pas gagnée (`SAUVE.gagnees.tournee`), `faits` ne raconte pas la tournée (l'appli Missions la dit « à venir »).
