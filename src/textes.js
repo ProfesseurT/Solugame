@@ -450,6 +450,7 @@ export const VITISOFT = {
   drmTitre: 'DRM du mois dernier',
   drm: 'Vitisoft calcule votre DRM. Vous la validez dans CIEL, chaque mois avant le 10.',
   drmFaite: 'DRM calculée, prête à valider dans CIEL.',
+  drmValidee: 'Calculée par Vitisoft, validée par vous dans CIEL.', // (fin décembre, missions 5 et 6 : celle de novembre est derrière nous)
   // DRM du domaine fictif, en hectolitres : stock au début du mois, entrées, sorties, stock à la fin du mois
   drmLignes: [['Stock au début du mois', 412.4], ['Entrées', 0], ['Sorties', 21.15], ['Stock à la fin du mois', 391.25]],
   // les tâches n'apparaissent qu'une fois leur raison d'être arrivée : le chèque déposé au bureau, les commandes livrées
@@ -3383,7 +3384,9 @@ export const VRAC = {
     recuFil: n => [`Bien reçu, vos 30 hL de chenin : ils sont dans la cuve ${n}, l'assemblage est sauvé.`, 'Merci pour la réactivité, et à la prochaine ! Bertrand'],
   },
   // Le bureau (téléphone) : la carte du jour, l'appel, la commande
-  carte: { sur: 'La coopérative', titre: '30 hL de chenin 2025 en vrac', appeler: 'Appeler Bertrand', ferme: 'Fermée', tot: 'Dès 8 h', demain: 'Demain, 8 h', signee: 'Commande signée : à facturer dans Vitisoft' },
+  carte: { sur: 'La coopérative', titre: '30 hL de chenin 2025 en vrac', appeler: 'Appeler Bertrand', ferme: 'Fermée', tot: 'Dès 8 h', demain: quand => `${quand.charAt(0).toUpperCase() + quand.slice(1)}, 8 h`, signee: 'Commande signée : à facturer dans Vitisoft' },
+  // (Le bureau, « Fait » : la commande signée, puis livrée ; journees.js)
+  fait: { ini: 'BG', coul: '#6b4a8a', nom: 'Cave coopérative des Coteaux de la Garenne', lieu: 'Au nord des Varennes', tags: { signee: 'Signée en ligne', livree: 'Livrée' }, txt: livree => `Commande C-1214 signée en ligne : 30 hL de chenin 2025 en vrac${livree ? ', livrée à la coopérative' : ''}` },
   consigneCmd: 'Bertrand vous en demande 30 hL : réglez la quantité, puis envoyez-lui la commande à signer.',
   noteCmd: 'Vin en vrac, à l\'hectolitre. Livré à la réception de la coopérative, en citerne.',
   appel: [
@@ -3407,6 +3410,8 @@ export const VRAC = {
     atteleeVide: [{ qui: 'Marc', txt: 'C\'est attelé. Amène-la devant la grande porte du chai, je te guide pour reculer.' }],
     pasTracteur: [{ qui: 'Marc', txt: 'Pas avec ça ! La citerne pleine, il faut le tracteur.' }],
     marcRentre: [{ qui: '', txt: 'Marc est rentré chez lui : il revient demain à 7 h pour la citerne.' }],
+    // (au réveil, un week-end ou un jour férié passé d'un coup : main.js, dormir)
+    rouvre: [{ qui: '', txt: 'La coopérative était fermée ces jours-ci : elle rouvre ce matin, à 8 h.' }],
     // pas de DAE, pas de départ (jamais d'échappatoire)
     sansDae: [{ qui: 'Marc', txt: 'Hé ! Pas de DAE, pas de départ. Le vin voyage en suspension de droits : le DAE se génère dans Vitisoft, au bureau du chai.' }],
     sansFacture: [{ qui: 'Marc', txt: 'Attends ! La commande n\'est pas encore facturée, et sans facture, pas de DAE. Vitisoft, au bureau du chai.' }],
@@ -3644,12 +3649,12 @@ export const MISE = {
     cavesDedans: 'Aux Caves : avancez jusqu\'au dépôt, Sabine décharge les palox',
     depose: 'Sabine range les palox',
     reprendre: 'Remontez dans le tracteur : la remorque attend, attelée',
+    rechercher: 'Prenez le tracteur : la remorque chargée attend au bord de l\'allée, Marc vous aide à atteler',
     interv: 'Au bureau du chai, dans Vitisoft : notez la mise en bouteille',
     intervPC: 'Dans Vitisoft, Interventions : notez la mise en bouteille du Clos blanc',
     fin: 'Le Clos blanc est en bouteille, rangé et compté',
     dodo: 'La mise en bouteille est finie : rentrez dormir quand vous voulez',
     libre: 'Les six missions sont finies : le domaine est à vous',
-    rechercher: 'Prenez le tracteur : la remorque chargée attend au bord de l\'allée, Marc vous aide à atteler',
     nuit: {
       appel: 'L\'Embouteillade est fermée : vous appellerez Fabien demain matin. Rentrez dormir',
       demain: 'Le camion vient demain matin. Rentrez dormir',

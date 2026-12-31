@@ -646,13 +646,13 @@ export class PortesOuvertes {
       if (this.ferme) return { lieu: L.maison, nom: 'Maison' };
       if (this.V && this.V.soiree && !this.aDanse && P4.piste) return { lieu: P4.piste, nom: 'La piste de danse' };
     }
+    // bouclées : la suite commence au réveil (main.js : dormir, la mission 5), la balise sur la maison (31/12/2026)
+    if (e === 'libre' && j.vrac && j.vrac.etape === 'avant') return { lieu: L.maison, nom: 'Maison' };
     return null;
   }
   get cible() { const p = this.prochain; return p ? p.lieu : null; }
   get nomCible() { const p = this.prochain; return p ? p.nom : ''; }
   // l'itinéraire jusqu'à la balise, refait si l'on s'en écarte (ou si la balise a bougé)
-    // bouclées : la suite commence au réveil (main.js : dormir, la mission 5), la balise sur la maison (31/12/2026)
-    if (e === 'libre' && j.vrac && j.vrac.etape === 'avant') return { lieu: L.maison, nom: 'Maison' };
   get route() {
     if (this.etape === 'livraisons') return this.cible ? this.j.mission.route : null; // (mission.js : vers le chai, par la cour)
     const c = this.cible;

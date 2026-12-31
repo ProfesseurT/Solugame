@@ -94,6 +94,7 @@ export class Vrac {
   raz() {
     if (this.tuyaux) this.nettoyer(); // (une partie relancée au milieu d'une scène)
     this.lu = false; this.dit = false;
+    this.minSign = null; // (l'heure du jeu où la commande a été signée : Le bureau la range dans « Fait », journees.js)
     this.cmd = 'aucune'; this.qte = 0; this.tSign = 0; // la commande : aucune, commande (pendant l'appel), envoyee, signee
     this.k = 0; this.remplie = false; this.placee = false; this.arme = true; // le vin dans la citerne (de 0 à 1 : les 30 hL) ; reculée au chai, la pompe branchée ; prête à l'être
     this.facture = null;                               // son numéro, une fois faite
@@ -114,6 +115,14 @@ export class Vrac {
   get marcLa() { return ouvert(this.j.minutes, 'domaine'); }
   // avant 8 h, un jour où la coopérative ouvre
   get tot() { const m = this.j.minutes; return heureDe(m) < 8 * 60 && ouvertLe(Math.floor(m / 1440) * 1440 + 8 * 60 + 1, 'cooperative'); }
+  // (31/12/2026) Le calendrier de la coopérative (en semaine, hors jours fériés), quelle que soit la date où l'on arrive :
+  // main.js (dormir) fait passer le week-end ou le jour férié d'un coup, on se réveille le prochain matin où elle ouvre
+  // (reveil) tant qu'elle manque à la mission (attendCoop) ; fermée, la carte du bureau dit le jour où elle rouvre (rouvre :
+  // 'demain', ou 'lundi' un vendredi soir)
+  get attendCoop() { return (this.etape === 'debut' || this.etape === 'jour') && !this.livree; }
+  reveil(m) { let j = jourDe(m); while (!ouvertLe(j * 1440 + 8 * 60 + 1, 'cooperative')) j++; return j === jourDe(m) ? m : j * 1440 + 420; }
+  get rouvre() { const j = jourDe(this.j.minutes), r = jourDe(this.reveil((j + 1) * 1440 + 420)); return r === j + 1 ? 'demain' : dateJeu(r).split(' ')[0]; }
+  rouvert() { this.j.hud.dire(VX.dialogues.rouvre); }
   get ht() { return VX.vin.hl * VX.vin.pu; }
   auDomaine(p) { const Z = DOMAINE; return p.x > Z.x0 && p.x < Z.x1 && p.z > Z.z0 && p.z < Z.z1; }
   // Marc, au domaine (gens3 : clients.js) : ce qu'il fait pour la mission (main.js : son horaire, s'il ressort le matin)
@@ -141,7 +150,7 @@ export class Vrac {
   instantane() {
     return {
       etape: this.etape === 'debut' ? 'jour' : this.etape === 'fin' ? 'dodo' : this.etape, lu: this.lu || this.etape !== 'debut',
-      cmd: this.cmd === 'commande' ? 'aucune' : this.cmd, qte: this.qte, remplie: this.remplie, facture: this.facture, dae: this.dae === 'fait' ? 'fait' : 'aucun',
+      cmd: this.cmd === 'commande' ? 'aucune' : this.cmd, qte: this.qte, sign: this.minSign, remplie: this.remplie, facture: this.facture, dae: this.dae === 'fait' ? 'fait' : 'aucun',
       livree: this.livree, confirmee: this.confirmee, confirmeLu: this.confirmeLu, posee: this.posee || this.livree, transmise: this.transmise, drm: this.drm,
       // (la partie des portes ouvertes, bouclée, que la mission 5 suit : main.js la remet avant elle)
       portes: this.j.portes ? this.j.portes.instantane() : null,
@@ -149,7 +158,7 @@ export class Vrac {
   }
   reprendre(o) {
     this.raz();
-    this.lu = !!o.lu; this.dit = true; this.cmd = o.cmd || 'aucune'; this.qte = o.qte || 0; this.tSign = 5;
+    this.lu = !!o.lu; this.dit = true; this.cmd = o.cmd || 'aucune'; this.qte = o.qte || 0; this.tSign = 5; this.minSign = Number.isFinite(o.sign) ? o.sign : null;
     this.remplie = !!o.remplie; this.k = this.remplie && !o.livree ? 1 : 0;
     this.facture = o.facture || null; this.dae = o.dae === 'fait' ? 'fait' : 'aucun';
     this.livree = !!o.livree; this.confirmee = !!o.confirmee || this.livree; this.confirmeLu = !!o.confirmeLu;
@@ -277,6 +286,7 @@ export class Vrac {
     }
     if (this.tEnvoi > 0 && (this.tEnvoi -= dt) <= 0) {
       this.tEnvoi = 0; this.transmise = true; son.jouer('envoye');
+      j.ventes += this.ht; hud.argent(j.ventes); // (les ventes du jour, HT : comme une facture de la tournée, à son envoi ; mission.js, transmettre)
       hud.banniere(...VX.bannieres.transmise, 3); this.rafraichirPC(); this.verifierFin();
     }
     // la confirmation de la coopérative, un peu après la sortie (ou en arrivant au domaine)
@@ -566,7 +576,7 @@ export class Vrac {
     if (this.cmd === 'envoyee') return `<div class="carte-a-faire bureau"><p class="ap-sur">${esc(K.sur)}</p><b>${esc(K.titre)}</b><span class="tag jour">En attente de signature</span></div>`;
     if (this.cmd === 'signee') return this.livree ? '' : `<div class="carte-a-faire bureau"><p class="ap-sur">${esc(K.sur)}</p><b>${esc(K.titre)}</b><span class="tag ok">${esc(K.signee)}</span></div>`;
     const ouv = this.coopOuverte, bt = ouv ? `<button class="ap-bt plein" data-a="v5-appel"${this.j.mission.appelEnCours ? ' disabled' : ''}>${esc(K.appeler)}</button>`
-      : `<button class="ap-bt" disabled>${esc(this.tot ? K.tot : K.demain)}</button>`;
+      : `<button class="ap-bt" disabled>${esc(this.tot ? K.tot : K.demain(this.rouvre))}</button>`;
     return `<div class="carte-a-faire bureau"><p class="ap-sur">${esc(K.sur)} · ${esc(B.nom)}</p><b>${esc(K.titre)}</b><span class="ap-note">${esc(VX.message.fil[1])}</span>${bt}</div>`;
   }
   // l'appel : l'écran d'appel du téléphone (telephone.js : appelResto), la conversation, puis la commande à préparer
@@ -596,7 +606,7 @@ export class Vrac {
   }
   signer() {
     const j = this.j;
-    this.cmd = 'signee'; this.itin = null;
+    this.cmd = 'signee'; this.itin = null; this.minSign = j.minutes;
     this.notifier('bureau', `${VX.bertrand.nom} a signé la commande ${VX.commande}.`);
     son.jouer('succes');
     j.hud.banniere(...VX.bannieres.signee, 3); j.hud.dire(VX.dialogues.signee);
