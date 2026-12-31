@@ -60,7 +60,8 @@ const depart = `(()=>{let p=0;const f=()=>{if(p)return;p=1;${js}};requestAnimati
 const URL_JEU = 'https://tournee-generale-solumatic.pages.dev/';
 const OG = {
   titre: 'Tournée générale : le monde ouvert du vigneron et de la vigneronne',
-  texte: 'Un village de Loire, des vignes, un tracteur, six missions. Un jeu original de l\'équipe Solumatic, à jouer tout de suite dans le navigateur, sur téléphone ou sur ordinateur.',
+  // (31/12/2026 : ce qu'on y fait, dit au vigneron ; toujours rien sur nos logiciels, le banc partage le refuse)
+  texte: 'Livrer en tracteur, traiter en enjambeur, tenir la caisse des portes ouvertes : six journées de vigneron dans un village de Loire. Un jeu original de l\'équipe Solumatic, à jouer tout de suite dans le navigateur, sur téléphone ou sur ordinateur.',
   alt: 'Tournée générale : la maquette d\'un village viticole de Loire, son bourg peint, ses caves, un tracteur',
 };
 const MANIFESTE = 'if(location.protocol!="file:")document.head.insertAdjacentHTML("beforeend",\'<link rel="manifest" href="manifest.webmanifest">\')';

@@ -3185,6 +3185,7 @@ if (scenario === 'partage') {
   let man = null; try { man = JSON.parse(readFileSync(join(root, 'manifest.webmanifest'), 'utf8')); } catch (_) { /* absent ou illisible */ }
   ok(!!man && man.display === 'fullscreen' && man.start_url === './' && man.icons.some(i => i.sizes === '192x192') && man.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable') && man.icons.every(i => png(i.src) === i.sizes),
     `le manifeste : plein écran, ${man ? man.icons.map(i => `${i.src} ${png(i.src)}`).join(', ') : 'illisible'}`);
+  ok(!!man && /six missions/.test(man.description) && man.theme_color === meta('theme-color') && man.background_color === meta('theme-color'), `le manifeste dit « six missions » et porte la couleur de la page (${man && man.theme_color})`);
   ok(png('apple-touch-icon.png') === '180x180', `apple-touch-icon.png : ${png('apple-touch-icon.png')}`);
   let poids = 0; try { poids = statSync(join(root, 'partage.jpg')).size; } catch (_) { /* absent */ }
   const dimP = await ev(u => new Promise(r => { const i = new Image(); i.onload = () => r(`${i.naturalWidth}x${i.naturalHeight}`); i.onerror = () => r('illisible'); i.src = u; }), 'file://' + join(root, 'partage.jpg'));
