@@ -1400,6 +1400,17 @@ export const SOLUMATIC = {
   // la porte fermée : personne (les horaires : solumatic.js) ; quand l'équipe arrive (« à 7 h 45 », « demain à 7 h 45 »)
   ferme: quand => `Solumatic est fermé à cette heure-ci : l'équipe arrive ${quand}.`,
   etiquetteFerme: quand => `Fermé · l'équipe arrive ${quand}`,
+  // (31/12/2026, l'audit des bureaux) Le lieu dit qui est Solumatic : la plaque de la porte, les quatre grandes affiches de
+  // l'entrée. Règle de vérité : chaque ligne vient de CLAUDE.md (Vitisoft : la DRM calculée, les DAE sur GAMMA 2, les
+  // factures en Factur-X ; Le bureau : qui rappeler, quoi proposer, ni prix, ni date, ni « IA ») ou des blocs VITICODE et
+  // PHYTO (qui bascule seul avec EN_PREVENTE) ; les deux chiffres sur deux affiches distinctes, jamais additionnés.
+  plaque: ['Accueil', 'Entrez'],
+  affiches: {
+    vitisoft: { titre: 'Vitisoft', lignes: ['La DRM calculée, les DAE sur GAMMA 2, les factures en Factur-X.'], pied: '2 000 domaines chez Vitisoft' },
+    lebureau: { titre: 'Le bureau', lignes: ['Chaque jour : qui rappeler, quoi proposer.'], pied: '' },
+    viticode: { titre: 'Viticode', lignes: [VITICODE.titre + '.'], pied: VITICODE.chiffre },
+    soluphyto: { titre: 'Soluphyto', lignes: [PHYTO.titre, PHYTO.texte], pied: '' },
+  },
 };
 
 // Le parvis de la tonnellerie (tonnellerie.js) : le tonnelier qui cercle, le chauffeur, le rouleur

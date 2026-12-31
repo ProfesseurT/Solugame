@@ -147,11 +147,14 @@ const TAILLES = {
   code: L_E, code2: L_E, build: L_E, crm: L_E, priseEnMain: L_E, tickets: L_E, visio: L_E, logiciel: L_E, donnees: L_E, site: L_E,
   partenaires: L_E, bureau: L_E, bienvenue: L_E, teleMercure: L_E, mail: L_E, factures: L_E,
   'tb:support': L_TB, 'tb:jupiter': L_TB, 'tb:saturne': L_TB, 'tb:mercure': L_TB, 'tb:formation': L_TB, 'tb:venus': L_TB,
-  vitisoft: L_AF, viticode: L_AF, lebureau: L_AF, vignes: L_AF, chateau: L_AF, equipe: L_AF, calendrier: L_AF,
+  vitisoft: L_AF, viticode: L_AF, lebureau: L_AF, soluphyto: L_AF, vignes: L_AF, chateau: L_AF, equipe: L_AF, calendrier: L_AF,
   liege: [160, 112], horloge: [96, 96], spot: [24, 24], chat: L_AF, defib: [64, 80], extinct: [48, 48], baes: [64, 28], enFormation: [128, 36], led: [16, 16],
 };
 for (const e of EQUIPE) TAILLES['nom:' + e.id] = [192, 40];
 for (const k in PLAQUES) TAILLES['p:' + k] = [176, 44];
+// (31/12/2026) les quatre grandes affiches de l'entrée, une par outil (textes.js : SOLUMATIC.affiches)
+const L_GA = [256, 368];
+for (const k in TXT.affiches) TAILLES['aff:' + k] = L_GA;
 const TEX_L = 1024, CASES = {};
 let TEX_H = 0;
 {
@@ -170,11 +173,14 @@ let TEX_H = 0;
   TEX_H = Math.ceil(TEX_H / 4) * 4;
 }
 const EQ = Object.fromEntries(EQUIPE.map(e => [e.id, e]));
+// (essais) ce qui est écrit dans chaque case de la texture, une fois peinte
+const PEINT = {};
+let CASE = '';
 
 function peindre(c) {
   const r = hasard(5);
   const R = (x, y, w, h, f) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
-  const T = (t, x, y, taille, f, gras = true, al = 'center', ital = false) => { c.fillStyle = f; c.font = `${ital ? 'italic ' : ''}${gras ? 'bold ' : ''}${taille}px Arial, sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(t, x, y); };
+  const T = (t, x, y, taille, f, gras = true, al = 'center', ital = false) => { (PEINT[CASE] = PEINT[CASE] || []).push(String(t)); c.fillStyle = f; c.font = `${ital ? 'italic ' : ''}${gras ? 'bold ' : ''}${taille}px Arial, sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(t, x, y); };
   const rond = (x, y, ra, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, ra, 0, 7); c.fill(); };
   const arr = (x, y, w, h, ra, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(x + ra, y); c.arcTo(x + w, y, x + w, y + h, ra); c.arcTo(x + w, y + h, x, y + h, ra); c.arcTo(x, y + h, x, y, ra); c.arcTo(x, y, x + w, y, ra); c.closePath(); c.fill(); };
   const trait = (pts, f, l = 2) => { c.strokeStyle = f; c.lineWidth = l; c.lineCap = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
@@ -189,7 +195,42 @@ function peindre(c) {
   };
   // une fenêtre de logiciel : le fond, la barre de titre
   const appli = (x, y, w, h, fond, barre) => { R(x, y, w, h, fond); R(x, y, w, 12, barre); for (let i = 0; i < 3; i++) rond(x + 7 + i * 8, y + 6, 2.5, ['#ff5f57', '#febc2e', '#28c840'][i]); };
+  // un texte coupé à la largeur l, ligne par ligne ; rend le y de la ligne suivante
+  const para = (t, x, y, l, taille, f, gras = false, pas = taille * 1.3) => {
+    c.font = `${gras ? 'bold ' : ''}${taille}px Arial, sans-serif`;
+    let ligne = ''; const L = [];
+    for (const m of String(t).split(' ')) { const e = ligne ? ligne + ' ' + m : m; if (ligne && c.measureText(e).width > l) { L.push(ligne); ligne = m; } else ligne = e; }
+    if (ligne) L.push(ligne);
+    L.forEach((s_, i) => T(s_, x, y + i * pas, taille, f, gras));
+    return y + L.length * pas;
+  };
+  // une feuille de vigne stylisée et sa coche (Soluphyto) ; une grappe (Vitisoft) ; un QR code (Viticode) ; un téléphone (Le bureau)
+  const feuille = (cx, cy, k) => {
+    c.fillStyle = '#8fd0a8'; c.beginPath();
+    for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + (i / 10 - 0.5) * 4.6, ra = k * (i % 2 ? 0.72 : 1.0); c.lineTo(cx + Math.cos(a) * ra, cy + Math.sin(a) * ra * 0.95); }
+    c.lineTo(cx, cy + k * 0.95); c.closePath(); c.fill();
+    trait([[cx - k * 0.42, cy + k * 0.02], [cx - k * 0.1, cy + k * 0.36], [cx + k * 0.48, cy - k * 0.36]], '#ffffff', Math.max(3, k * 0.17));
+  };
+  const grappe = (cx, cy, k) => { R(cx - k * 0.06, cy - k * 1.5, k * 0.12, k * 0.7, '#5a7a3a'); for (const [dx, dy] of [[-1, 0], [0, 0], [1, 0], [-0.5, 0.85], [0.5, 0.85], [-1.5, -0.85], [-0.5, -0.85], [0.5, -0.85], [1.5, -0.85], [0, 1.7]]) rond(cx + dx * k * 0.52, cy + dy * k * 0.52, k * 0.3, '#a5375a'); };
+  const qr = (cx, cy, k, f) => { const n = 11, q = k * 2 / n, rq = hasard(77); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const coin = (i < 3 && j < 3) || (i > n - 4 && j < 3) || (i < 3 && j > n - 4); if (coin || rq() < 0.48) R(cx - k + i * q, cy - k + j * q, q + 0.5, q + 0.5, f); } for (const [i, j] of [[1, 1], [n - 2, 1], [1, n - 2]]) { R(cx - k + (i - 0.5) * q, cy - k + (j - 0.5) * q, q * 2, q * 2, '#ffffff'); R(cx - k + i * q - q * 0.1, cy - k + j * q - q * 0.1, q * 1.2, q * 1.2, f); } };
+  const mobile = (cx, cy, k, accent) => { arr(cx - k * 0.52, cy - k, k * 1.04, k * 2, k * 0.16, '#ffffff'); R(cx - k * 0.42, cy - k * 0.8, k * 0.84, k * 1.5, '#33363d'); for (let i = 0; i < 4; i++) { rond(cx - k * 0.28, cy - k * 0.58 + i * k * 0.36, k * 0.08, i === 1 ? accent : '#8a8f96'); R(cx - k * 0.14, cy - k * 0.64 + i * k * 0.36, k * 0.46, k * 0.12, i === 1 ? accent : '#8a8f96'); } };
+  const VERT_P = '#1f5a45';
   const P = {
+    // (31/12/2026) une grande affiche de l'entrée : le pictogramme, le nom de l'outil, ce qu'il fait (textes.js : rien
+    // d'autre que ce que dit CLAUDE.md, VITICODE ou PHYTO), son chiffre en pied quand il en a un
+    aff(x, y, w, h, k) {
+      const A = TXT.affiches[k], [fond, encre, bande] = { vitisoft: ['#2b2d31', '#ffffff', '#8e2c48'], lebureau: [ORANGE, '#ffffff', '#c85a1f'], viticode: ['#ffffff', '#2b2d31', '#2b2d31'], soluphyto: [VERT_P, '#ffffff', '#174536'] }[k];
+      R(x, y, w, h, fond); if (k === 'viticode') cadre(x, y, w, h, '#2b2d31', 6);
+      const cx = x + w / 2;
+      if (k === 'vitisoft') grappe(cx, y + 92, 46); else if (k === 'lebureau') mobile(cx, y + 86, 56, ORANGE); else if (k === 'viticode') qr(cx, y + 86, 54, '#2b2d31'); else feuille(cx, y + 88, 58);
+      T(A.titre, cx, y + 178, 34, encre);
+      R(cx - 22, y + 202, 44, 4, k === 'viticode' ? ORANGE : 'rgba(255,255,255,0.7)');
+      let yy = y + 228;
+      A.lignes.forEach((l, i) => { yy = para(l, cx, yy, w - 32, 15, encre, !i && A.lignes.length > 1, 19) + 7; });
+      if (A.pied) { R(x, y + h - 46, w, 46, bande); T(A.pied, cx, y + h - 23, 16, '#ffffff'); }
+      else if (k === 'soluphyto') { R(x, y + h - 14, w, 14, bande); }
+      { const yl = y + (A.pied ? h - 46 - 30 : h - 44); if (yy < yl) arr(x + w - 86, yl - 4, 78, 25, 4, '#ffffff'); if (yy < yl) logoSolumatic(c, x + w - 82, yl, 70); } // (le logo, s'il reste de la place sous le texte)
+    },
     // le plan d'évacuation : les pièces du plan, les sorties en vert, « Vous êtes ici » en rouge
     plan(x0, y0, w, h) {
       const k = 11, ox = x0 + (w - LU * k) / 2, oy = y0 + 56;
@@ -394,9 +435,10 @@ function peindre(c) {
       if (nom === 'vitisoft') { R(x, y, w, h, '#2b2d31'); for (const [dx, dy] of [[0, 0], [-11, 13], [11, 13], [-5, 26], [6, 26], [0, 39]]) rond(x + w / 2 + dx, y + 34 + dy, 8, '#8e2c48'); R(x + w / 2 - 1, y + 16, 2, 12, '#5a7a3a'); titre('Vitisoft', '#ffffff'); }
       else if (nom === 'viticode') { R(x, y, w, h, '#ffffff'); cadre(x, y, w, h, '#2b2d31', 4); const q = 6; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) if ((i < 3 && j < 3) || (i > 5 && j < 3) || (i < 3 && j > 5) || r() < 0.45) R(x + w / 2 - 27 + i * q, y + 20 + j * q, q, q, '#2b2d31'); titre('Viticode', '#2b2d31'); }
       else if (nom === 'lebureau') { R(x, y, w, h, ORANGE); arr(x + w / 2 - 18, y + 16, 36, 62, 6, '#ffffff'); R(x + w / 2 - 14, y + 24, 28, 44, '#33363d'); for (let i = 0; i < 4; i++) R(x + w / 2 - 10, y + 29 + i * 9, 20, 5, i === 1 ? ORANGE : '#8a8f96'); titre('Le bureau', '#ffffff'); }
+      else if (nom === 'soluphyto') { R(x, y, w, h, VERT_P); feuille(x + w / 2, y + 50, 30); titre('Soluphyto', '#ffffff'); }
       else if (nom === 'vignes') { degrade(x, y, w, h * 0.5, '#9cc3e6', '#f3e4c4'); c.fillStyle = '#6f8f4a'; c.beginPath(); c.moveTo(x, y + h * 0.48); c.quadraticCurveTo(x + w * 0.5, y + h * 0.36, x + w, y + h * 0.5); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill(); for (let i = 0; i < 8; i++) trait([[x + w / 2, y + h * 0.46], [x - 30 + i * 22, y + h]], '#3f5a2a', 3); cadre(x, y, w, h, '#ffffff', 5); }
       else if (nom === 'chateau') { degrade(x, y, w, h * 0.62, '#f29e5c', '#f9d9a0'); R(x, y + h * 0.62, w, h * 0.38, '#5a7fa3'); c.fillStyle = '#3a3340'; R(x + 22, y + 52, 52, 30, '#3a3340'); for (const [tx, tw] of [[16, 14], [66, 14], [40, 12]]) { R(x + tx, y + 44, tw, 38, '#3a3340'); c.beginPath(); c.moveTo(x + tx - 3, y + 44); c.lineTo(x + tx + tw / 2, y + 22); c.lineTo(x + tx + tw + 3, y + 44); c.fill(); } cadre(x, y, w, h, '#ffffff', 5); }
-      else if (nom === 'equipe') { R(x, y, w, h, '#3b3f46'); R(x + 5, y + 5, w - 10, h - 10, '#c9d6df'); R(x + 5, y + h * 0.62, w - 10, h * 0.38 - 5, '#8aa070'); for (let i = 0; i < 7; i++) { const px = x + 14 + i * 11.5, py = y + 62 + (i % 2) * 8; R(px - 5, py, 10, 22, ['#ef6c26', '#2e86de', '#3f7d4a', '#8e44ad', '#2b2d31', '#e0b13a', '#c0392b'][i]); rond(px, py - 5, 5, ['#e0ac69', '#8d5524', '#f1c27d', '#c68642', '#ffdbac', '#a0673c', '#e8b98a'][i]); } }
+      else if (nom === 'equipe') { R(x, y, w, h, '#3b3f46'); R(x + 5, y + 5, w - 10, h - 10, '#c9d6df'); R(x + 5, y + h * 0.62, w - 10, h * 0.38 - 5, '#8aa070'); for (let i = 0; i < 7; i++) { const px = x + 14 + i * 11.5, py = y + 62 + (i % 2) * 8; R(px - 5, py, 10, 22, ['#ef6c26', '#2e86de', '#3f7d4a', '#8e44ad', '#2b2d31', '#e0b13a', '#c0392b'][i]); rond(px, py - 5, 5, ['#f1c9a5', '#ffdbac', '#f3d0b0', '#e8b98a', '#ffdbac', '#f1c27d', '#eec4a0'][i]); } }
       else if (nom === 'chat') {
         // la photo d'un chaton roux assis, de face, sur un fond clair (au plateau du support ; photo de Teddy)
         R(x, y, w, h, '#f4f2ee'); degrade(x + 8, y + 8, w - 16, h - 16, '#ece6dc', '#cfc3b2');
@@ -432,7 +474,7 @@ function peindre(c) {
       R(x, y, w, h, '#ffffff'); logoSolumatic(c, x + 8, y + 22, w - 16);
       c.fillStyle = ORANGE; c.beginPath(); c.moveTo(x, y + h * 0.58); c.lineTo(x + w, y + h * 0.48); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill();
       c.fillStyle = '#33363d'; c.beginPath(); c.moveTo(x, y + h * 0.7); c.lineTo(x + w, y + h * 0.62); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill();
-      ['Vitisoft', 'Viticode', 'Le bureau'].forEach((t, i) => T(t, x + w / 2, y + h * 0.76 + i * 18, 13, '#ffffff'));
+      ['Vitisoft', 'Le bureau', 'Viticode', 'Soluphyto'].forEach((t, i) => T(t, x + w / 2, y + h * 0.75 + i * 18, 13, '#ffffff')); // (31/12/2026 : Soluphyto aussi)
     },
     // un chevalet : le prénom, le nom
     nom(x, y, w, h, id) { const e = EQ[id]; R(x, y, w, h, '#fbfbf8'); R(x, y, 6, h, ORANGE); T(e.prenom, x + 14, y + (e.nom ? 14 : h / 2 + 1), 18, '#2b2d31', true, 'left'); if (e.nom) T(e.nom, x + 14, y + 31, 12, '#6b6f78', false, 'left'); },
@@ -446,10 +488,19 @@ function peindre(c) {
   for (const [nom, [x, y, w, h]] of Object.entries(CASES)) {
     c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
     const [k, q] = nom.split(':');
-    if (k === 'nom') P.nom(x, y, w, h, q); else if (k === 'p') P.plaque(x, y, w, h, q); else if (k === 'tb') P.tb(x, y, w, h, q);
+    CASE = nom; PEINT[nom] = [];
+    if (k === 'nom') P.nom(x, y, w, h, q); else if (k === 'p') P.plaque(x, y, w, h, q); else if (k === 'tb') P.tb(x, y, w, h, q); else if (k === 'aff') P.aff(x, y, w, h, q);
     else if (P[k]) P[k](x, y, w, h); else P.affiche(x, y, w, h, k);
     c.restore();
   }
+}
+// (31/12/2026) la plaque de la porte d'entrée, dehors (monde.js la pose dans son atlas des enseignes) : le logo, « Accueil »,
+// « Entrez » ; la porte était pleine et muette
+export function plaqueEntree(c, W, H) {
+  c.fillStyle = '#f4f3ef'; c.fillRect(0, 0, W, H); c.strokeStyle = '#9aa0a6'; c.lineWidth = 3; c.strokeRect(3, 3, W - 6, H - 6);
+  logoSolumatic(c, 22, 20, W - 44, '#f4f3ef');
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2b2d31'; c.font = 'bold 30px Arial, sans-serif'; c.fillText(TXT.plaque[0], W / 2, H * 0.56);
+  c.fillStyle = ORANGE; c.fillRect(0, H - 50, W, 50); c.fillStyle = '#ffffff'; c.font = 'bold 26px Arial, sans-serif'; c.fillText(TXT.plaque[1], W / 2, H - 25);
 }
 // Les panneaux texturés : affiches (éclairées comme la pièce) et écrans (lumineux : écrans, dalles lumineuses, voyants).
 // [{ zone, x, y, z, rot, w, h, bas }] : un rectangle tourné de rot autour de la verticale (bas : posé à plat, tourné vers
@@ -480,7 +531,7 @@ export function panneauxSolumatic(affiches, ecrans) {
    babyfoot }. Tout en coordonnées du monde, déduites des pièces (P), du plan (X, Z) et de SOLU : rien n'est écrit en dur,
    le bâtiment peut encore bouger. Ce qui sert à ceux qui y vivent (les lieux du café, de l'imprimante, du baby-foot, de
    la réunion ; les horloges) est rangé dans VIE. */
-const VIE = { postes: {}, cafe: [], repas: [], imprimante: [], reunion: [], horloges: [], cibles: {}, plantes: [], hauts: [] };
+const VIE = { postes: {}, cafe: [], repas: [], imprimante: [], reunion: [], horloges: [], cibles: {}, plantes: [], hauts: [], affiches: {} };
 export function interieurSolumatic() {
   const G = [], V = [], boites = [], tournees = [], murs = [], portes = [], affiches = [], ecrans = [], gens = [];
   const e = 0.1, HP = SOLU.HP, HPO = 2.1, { x0, x1, z0, z1 } = SOLU;
@@ -945,6 +996,11 @@ export function interieurSolumatic() {
     extincteur(q.x1, ENTREE.z + ENTREE.l / 2 + 0.3, OUEST);
     interrupteur(q.x1, ENTREE.z - ENTREE.l / 2 - 0.16, OUEST); baes(q.x1, ENTREE.z, OUEST, ENTREE.h + 0.22); thermostat(X(4.77) + e / 2, Z(9.0), EST);
     detecteur((q.x0 + q.x1) / 2, cz);
+    // (31/12/2026, l'audit : « l'entrée ne dit rien ») on ajoute, sans rien retirer de ce que montre la photo : au mur du
+    // sud, à gauche en entrant, les quatre grandes affiches des outils (0,8 x 1,15 m, encadrées) ; au fond du
+    // renfoncement, face à la porte, le logo
+    Object.keys(TXT.affiches).forEach((k, i) => auMur(q, 's', q.x0 + 0.47 + i * 0.88, 0.84, (x, z, h) => { cadre(x, z, h, 0.8, 1.15, 'aff:' + k, 1.5, '#2b2d31'); VIE.affiches[k] = [x, 1.5, z]; }, 0.02));
+    { const xw = X(4.77) + e / 2, zl = (q.z0 + Z(7.7)) / 2 + 0.1, r = R(xw, zl, EST); bx(r, EST, 1.56, 0.42, 0.02, '#ffffff', 0, 2.3, 0.01); quad(r, EST, 'logo', 0, 2.3, 0.0215, 1.5, 0.354); VIE.affiches.logo = [xw, 2.3, zl]; }
     VIE.entree = { x: q.x1 - 1.0, z: ENTREE.z, h: OUEST };
   }
 
@@ -1272,7 +1328,7 @@ export function interieurSolumatic() {
     extincteur(fB, Z(10.6), EST); extincteur(fBo, Z(11.0), OUEST); extincteur(cE + 0.95, hS, NORD); extincteur(X(9.8), bS, NORD);
     { const r = R(fB, Z(17.2), EST); bx(r, EST, 0.34, 0.42, 0.14, '#f4f4f2', 0, 1.45, 0.07); quad(r, EST, 'defib', 0, 1.45, 0.141, 0.3, 0.38); }
     { const r = R(X(7.4), hB, SUD); bx(r, SUD, 0.6, 0.8, 0.16, '#d9dcdf', 0, 1.55, 0.08); bx(r, SUD, 0.004, 0.76, 0.005, '#9aa0a6', 0, 1.55, 0.161); bx(r, SUD, 0.02, 0.1, 0.02, '#5a5d63', 0.22, 1.55, 0.17); bx(r, SUD, 0.08, 0.06, 0.004, '#f2b632', -0.18, 1.85, 0.161); bx(r, SUD, 0.08, 1.05, 0.06, '#e9e9e6', 0.2, 2.47, 0.04); }
-    cadre(X(9.0), hS, NORD, 0.36, 0.5, 'vitisoft'); cadre(X(10.5), hS, NORD, 0.36, 0.5, 'viticode'); cadre(X(12.2), hS, NORD, 0.36, 0.5, 'lebureau');
+    cadre(X(9.0), hS, NORD, 0.36, 0.5, 'vitisoft'); cadre(X(10.5), hS, NORD, 0.36, 0.5, 'viticode'); cadre(X(12.2), hS, NORD, 0.36, 0.5, 'lebureau'); cadre(X(7.6), hS, NORD, 0.36, 0.5, 'soluphyto'); // (31/12/2026 : Soluphyto aussi)
     cadre(fE, Z(17.4), OUEST, 0.42, 0.57, 'plan', 1.5, '#f4f4f2'); cadre(fBo, Z(18.4), OUEST, 0.42, 0.57, 'plan', 1.5, '#f4f4f2');
     cadre(fB, Z(11.8), EST, 0.36, 0.5, 'vignes'); cadre(fO, Z(11.2), EST, 0.36, 0.5, 'chateau'); cadre(fO, Z(16.6), EST, 0.36, 0.5, 'equipe');
     cadre(X(8.0), bS, NORD, 0.36, 0.5, 'vitisoft'); cadre(X(11.5), bS, NORD, 0.36, 0.5, 'vignes');
@@ -1577,6 +1633,7 @@ export class Solumatic {
   grilleDe(boites, tournees, marge, pas) { return new Grille(boites, tournees, marge, pas); }
   get bords() { return SOLU; }
   get visee() { return VISEE; } // (essais)
+  get peint() { return PEINT; } get txt() { return TXT; } get cases() { return CASES; } // (essais : ce qui est écrit sur la texture)
   // le chemin d'un point à un autre (essais : marge, la largeur de qui marche ; pas, la finesse de la grille)
   chemin(ax, az, bx, bz, marge, pas) { if (marge == null) return this.grille.chemin(ax, az, bx, bz); const k = marge + ':' + pas; this._gs = this._gs || {}; return (this._gs[k] = this._gs[k] || new Grille(VIE.boites, VIE.tournees, marge, pas)).chemin(ax, az, bx, bz); }
 

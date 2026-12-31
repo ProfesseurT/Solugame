@@ -13272,6 +13272,27 @@ if (scenario === 'solumatic') {
   ok(r.hauts >= 10 && r.meubles >= 10 && r.dans.length === 0, `dos à un meuble haut (${r.hauts} meubles, ${r.meubles} essais), la caméra n'entre jamais dedans (${r.dans.length} : ${r.dans.join(', ')})`);
   if (r.debout) ok(r.tete < 0.47, `tenu debout, à Neptune, la tête du personnage à ${(r.tete * 100).toFixed(0)} % de la hauteur de l'écran (le regard plus bas : moins de 47 % ; avant, 52 %)`);
   else console.log(`     (en large, la tête du personnage à ${(r.tete * 100).toFixed(0)} % de la hauteur)`);
+  // 7 c. (31/12/2026, le lieu dit qui est Solumatic) les quatre grandes affiches de l'entrée, posées dans le hall, et le logo ;
+  // ce qu'elles disent, lu sur la texture peinte : Soluphyto dit PHYTO (textes.js), jamais les deux chiffres sur la même
+  // case, ni « IA », ni « en règle » ; Soluphyto sur l'oriflamme ; la plaque de la porte, dehors. DEFAUT=affiche
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, H = S.P.hall, A = S.V.affiches, T = S.txt.affiches, P = S.peint;
+    const m = CL.scene.getObjectByName('affiches Solumatic'), U = m.geometry.attributes.uv, Pp = m.geometry.attributes.position, tex = CL.scene.getObjectByName('écrans Solumatic').userData.tex;
+    void tex.source.data; // (la texture peinte, si elle ne l'était pas encore)
+    // les panneaux dessinés dont la case est une grande affiche : relus dans le maillage (coordonnées de texture, place)
+    const C = S.cases, L = 1024, Ht = Math.max(...Object.values(C).map(c => c[1] + c[3])), poses = {};
+    for (let i = 0; i < U.count; i += 4) { const u = (U.getX(i) + U.getX(i + 3)) / 2 * L, v = (1 - (U.getY(i) + U.getY(i + 3)) / 2) * (Math.ceil(Ht / 4) * 4); for (const k in C) { if (!k.startsWith('aff:')) continue; const [x, y, w, h] = C[k]; if (u > x && u < x + w && v > y && v < y + h) poses[k] = [(Pp.getX(i) + Pp.getX(i + 3)) / 2, (Pp.getZ(i) + Pp.getZ(i + 3)) / 2]; } }
+    if (DEFAUT === 'affiche') delete poses['aff:soluphyto'];
+    const dansHall = Object.values(poses).filter(([x, z]) => x > H.x0 - 0.1 && x < H.x1 + 0.1 && z > H.z0 - 0.1 && z < H.z1 + 0.1).length;
+    const tout = k => (P[k] || []).join(' '), sp = tout('aff:soluphyto'), deux = Object.keys(P).filter(k => /2 000 domaines/.test(tout(k)) && /3 500 comptes/.test(tout(k)));
+    const interdits = Object.keys(P).filter(k => /\bIA\b|en règle|Pennylane/.test(tout(k)));
+    const atlas = CL.scene.getObjectByName('enseignes') || null; void atlas;
+    return { poses: Object.keys(poses), dansHall, logo: !!A.logo, sp, attendu: T.soluphyto.lignes.join(' '), vs: tout('aff:vitisoft'), vc: tout('aff:viticode'), lb: tout('aff:lebureau'), deux, interdits, ori: tout('kakemono'), petite: tout('soluphyto') };
+  }, process.env.DEFAUT || '');
+  ok(r.poses.length === 4 && r.dansHall === 4 && r.logo, `les quatre grandes affiches des outils dans l'entrée (${r.poses.join(', ')} ; ${r.dansHall} dans le hall), le logo face à la porte (${r.logo})`);
+  ok(r.sp.replace(/\s+/g, ' ').includes(r.attendu.replace(/\s+/g, ' ')) && /Soluphyto/.test(r.sp), `l'affiche Soluphyto dit PHYTO, mot pour mot (« ${r.attendu} »)`);
+  ok(/2 000 domaines chez Vitisoft/.test(r.vs) && /3 500 comptes Viticode/.test(r.vc) && r.deux.length === 0 && r.interdits.length === 0 && !/\d/.test(r.lb), `les deux chiffres sur deux affiches distinctes (jamais ensemble : ${r.deux.length}) ; Le bureau sans chiffre ni date (« ${r.lb} ») ; rien d'interdit (${r.interdits.join(', ') || 'aucun'})`);
+  ok(/Soluphyto/.test(r.ori) && /Soluphyto/.test(r.petite), `Soluphyto sur l'oriflamme de Soleil (« ${r.ori} ») et sur la petite affiche du couloir`);
   // 8. les captures de chaque pièce, à hauteur d'homme ; ce que ça coûte
   const pieces = {
     entree: ['hall', 0.5, 0.5, -1.9], support: ['atelier', 0.18, 0.15, 2.4], soleil: ['soleil', 0.75, 0.82, -2.2], atlas: ['atlas', 0.15, 0.85, 1.6],

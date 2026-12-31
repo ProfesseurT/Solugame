@@ -10,7 +10,7 @@ import { B, C, S, souche, toit, teinter, fusion, poser, deplacer, tournerY, inde
 import { hasard, lisse, assombrir, bruit, hache, angle, nomDomaine, domaine } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
-import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, BAIE, VOLETS as VOLETS_SOLU, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic } from './solumatic.js';
+import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, BAIE, VOLETS as VOLETS_SOLU, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic, plaqueEntree } from './solumatic.js';
 import { logoSolumatic } from './logo.js';
 import { construireJardin } from './jardin.js';
 import { rangeVelos, veloSeul, GARES } from './velos.js';
@@ -4384,6 +4384,8 @@ export function* construireMonde(scene, col, opts) {
         cadre.position.set(x1 + ep / 2, 0, e1 - 0.01); cadre.rotation.y = Math.PI / 2; cadre.add(g); scene.add(cadre);
         porteSolu = g;
       }
+      // (31/12/2026) la plaque à droite de la porte (solumatic.js : plaqueEntree) : le logo, « Accueil », « Entrez »
+      { const zp = e0 - 0.45; E(0.64, 0.46, 0.03, '#b9bdc2', 1.62, 0.075, zp - 0.06, D); atlas.poser(256, 180, plaqueEntree, 0.6, 0.422, X1 + 0.092, 1.62, zp - 0.06, Math.PI / 2); } // (devant le nu des lés d'enduit, à 6 cm du mur)
       // le toit (à part) : la dalle ; au-dessus du rang de la devanture (Atlas, Soleil, le plateau : 8,15 m du plan), le bac
       // acier nervuré ; ailleurs, la membrane et ses lés ; le relevé d'étanchéité contre l'acrotère ; six lanterneaux, deux
       // groupes de clim, des ventilations, la trappe d'accès
