@@ -20,6 +20,46 @@ export const LP_URL = EN_PREVENTE ? 'https://doc.solumatic.fr/registre-phyto-num
 // L'adresse publique du jeu (GitHub Pages) : le lien des partages (partage.js) ; la même dans scripts/build.mjs (les
 // balises de l'aperçu du lien), le banc `partage` vérifie qu'elles disent pareil
 export const URL_JEU = 'https://tournee-generale-solumatic.pages.dev/';
+// Le lien que les joueurs partagent (partage.js) : le même, avec une marque qu'on peut compter ; le jeu ne lit pas ce paramètre
+export const URL_PARTAGE = URL_JEU + '?source=partage';
+
+// Les quatre outils de Solumatic et leur lien (31/12/2026 : la dernière carte du jeu, main.js montrerFin ; l'écran « À
+// propos », main.js aPropos). Chaque adresse porte la source du jeu et répond 200 (vérifié au curl le 31/12/2026).
+// `quoi` : ce qu'est l'outil, avec les seuls faits de CLAUDE.md (Le bureau : ni prix, ni date, ni « IA » ; Viticode :
+// gratuit, fiches illimitées ; Vitisoft calcule la DRM, validée dans CIEL, et génère les DAE sur Gamma 2 ; Soluphyto :
+// pas dit ouvert avant le 1er janvier 2027). `vecu` : ce qu'on en a fait dans les six missions, rien de plus.
+const SOURCE_JEU = '?source=jeu-tournee-generale';
+export const URL_BUREAU = 'https://vitisoft.fr/fonctionnalites/le-bureau-application-commerciale/' + SOURCE_JEU;
+export const URL_VITICODE = 'https://viticode.fr/' + SOURCE_JEU;
+export const OUTILS = [
+  { id: 'bureau', nom: 'Le bureau', url: URL_BUREAU,
+    quoi: 'L\'extension web de Vitisoft pour vendre : qui rappeler, quoi proposer ; la commande se prépare pendant l\'appel, le client la signe sur son téléphone.',
+    vecu: 'Les rappels, les commandes signées sur le téléphone des clients, la tournée, la commande de la coopérative.' },
+  { id: 'phyto', nom: 'Soluphyto', url: LP_URL,
+    quoi: EN_PREVENTE ? 'Le registre phyto sur le téléphone : un traitement se note dans la vigne, même sans réseau. Ouverture le 1er janvier 2027.'
+      : 'Le registre phyto sur le téléphone : un traitement se note dans la vigne, même sans réseau.',
+    vecu: 'Le traitement de trois parcelles noté dans la vigne, même sans réseau.' },
+  { id: 'viticode', nom: 'Viticode', url: URL_VITICODE,
+    quoi: 'Les fiches produit et leurs QR codes nutritionnels : gratuit, nombre de fiches illimité.',
+    vecu: 'La fiche produit du Clos 2025 et son QR code, envoyé à l\'imprimeur.' },
+  { id: 'vitisoft', nom: 'Vitisoft', url: 'https://vitisoft.fr/' + SOURCE_JEU,
+    quoi: 'Au domaine : commandes, factures, caisse du caveau, stock ; il génère les DAE sur Gamma 2 et calcule la DRM, que vous validez dans CIEL.',
+    vecu: 'Les règlements et les factures, les invitations ciblées, la caisse, le DAE, la DRM, le stock.' },
+];
+// L'écran « À propos » (l'accueil, les Réglages du téléphone). `DEMO_URL` : l'adresse où demander une démonstration ;
+// vide tant que Teddy ne l'a pas donnée : le bouton n'est pas affiché (aucune adresse inventée, ni e-mail, ni téléphone).
+export const DEMO_URL = '';
+export const A_PROPOS = {
+  lien: 'Un jeu de l\'équipe Solumatic', // (le pied de l'accueil : il ouvre l'écran)
+  reglage: 'À propos',
+  titre: 'À propos',
+  qui: 'Tournée générale est un jeu de l\'équipe Solumatic, qui édite quatre outils pour les vignerons. Les missions s\'en servent, en version simplifiée.',
+  h: 'Nos outils',
+  visite: 'Dans le jeu, nos bureaux se visitent : aux Coteaux, à la sortie est du bourg.',
+  demo: 'Demander une démonstration',
+  version: v => `Tournée générale · ${v}`,
+  fermer: 'Fermer',
+};
 
 const s = n => (n > 1 ? 's' : ''); // pluriel
 const liste = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1] : a[0] || ''); // « a, b et c »
@@ -465,6 +505,7 @@ export const VITICODE = {
   titre: 'QR codes nutritionnels, gratuits',
   texte: 'Ce qui est obligatoire, c\'est l\'information : ingrédients et déclaration nutritionnelle, pour les vins produits depuis le 8 décembre 2023. Le QR code est une façon de la donner.',
   chiffre: '3 500 comptes Viticode',
+  cta: 'Créer mes QR codes sur viticode.fr', // (le lien de l'appli du téléphone, hors mission : URL_VITICODE)
 };
 
 export const PHYTO = EN_PREVENTE ? {
@@ -473,7 +514,11 @@ export const PHYTO = EN_PREVENTE ? {
   cta: 'Je me préinscris',
 } : {
   titre: 'Le registre phyto est numérique depuis le 1er janvier 2027.',
-  texte: 'Soluphyto : 9,99 € HT/mois.',
+  // (31/12/2026 : après la prévente, le texte ne disait plus que le prix. Ce que fait l'appli : seulement la liste de la
+  // page de prévente, en tête du bloc TRAITEMENT ; ouverte depuis le 1er janvier 2027 ; jamais « en règle ».
+  // `court` : sur la carte de fin de la mission 2, qui vient de dire tout cela)
+  texte: 'Soluphyto est ouvert. Un traitement se note dans la vigne, sur le téléphone ; sans réseau, il est noté, puis envoyé quand ça capte. En cas de contrôle : PDF, format officiel et fiche Stat\'Phyto. 9,99 € HT/mois.',
+  court: 'Soluphyto est ouvert : 9,99 € HT/mois.',
   cta: 'Découvrir Soluphyto',
 };
 
@@ -710,11 +755,13 @@ export const PORTES_ORDI = {
 export const FIN = {
   sur: 'Fin de la mission 1',
   titre: 'C\'est ça, Tournée générale.',
-  texte: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM. Il est tard : rentrez dormir, la journée de traitement vous attend au réveil.',
+  // (31/12/2026 : la carte dit de qui sont les outils, ce qu'ils ont apporté dans la mission (« sans ressaisie » : BUREAU,
+  // plus haut), et mène à la page du bureau, la source de ses textes)
+  texte: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM : deux outils de Solumatic, comme ce jeu. Les commandes signées par vos clients sont arrivées dans Vitisoft sans ressaisie. Il est tard : rentrez dormir, la journée de traitement vous attend au réveil.',
   // (la tournée finie en journée, le lendemain matin d'une nuit dormie : main.js finDemo)
   // (la tournée finie un matin, après une nuit : la journée de traitement commence tout de suite ; main.js finDemo)
-  texteMatin: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM. La tournée a pris la soirée et la matinée : la journée de traitement commence ce matin, Claire vous écrit.',
-  texteJour: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM. La journée de traitement, c\'est demain : rentrez dormir, elle vous attend au réveil.',
+  texteMatin: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM : deux outils de Solumatic, comme ce jeu. Les commandes signées par vos clients sont arrivées dans Vitisoft sans ressaisie. La tournée a pris la soirée et la matinée : la journée de traitement commence ce matin, Claire vous écrit.',
+  texteJour: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM : deux outils de Solumatic, comme ce jeu. Les commandes signées par vos clients sont arrivées dans Vitisoft sans ressaisie. La journée de traitement, c\'est demain : rentrez dormir, elle vous attend au réveil.',
   h: 'La suite',
   suite: [
     'Mission 2 : la journée de traitement, avec Soluphyto',
@@ -722,7 +769,9 @@ export const FIN = {
     'Mission 4 : les portes ouvertes, avec Vitisoft, Brevo et la caisse',
     // (règle de vérité : ce que fait Vitisoft, CLAUDE.md : il génère DAE et DAES sur Gamma 2 ; la mission 5 le montre)
     'Mission 5 : le vin en vrac, avec la facture et le DAE générés dans Vitisoft, sur Gamma 2',
+    'Mission 6 : la mise en bouteille, avec le stock suivi dans Vitisoft',
   ],
+  cta: 'Découvrir Le bureau sur vitisoft.fr', url: URL_BUREAU, fond: 'var(--vitisoft)',
   bouton: 'Continuer',
 };
 
@@ -823,7 +872,7 @@ export const TRAITEMENT = {
     registre: 'Cette campagne', registreNote: 'Chaque ligne dit qui a saisi, et quand.',
     exporter: 'Exporter pour un contrôle', exportNote: 'PDF, format officiel et fiche Stat\'Phyto.', exportOk: 'Export prêt.',
     apercu: 'Aperçu de l\'application, données fictives. Ouverture le 1er janvier 2027.',
-    apercuApres: 'Données fictives.',
+    apercuApres: 'Démonstration, données fictives.', // (31/12/2026 : l'histoire se passe en décembre 2026, l'appli ouverte depuis)
     // ce que le téléphone rappelle quand la saisie ne correspond pas à ce qui a été fait
     pasTraitee: (noms, n) => `${noms} : pas encore traitée${n > 1 ? 's' : ''} aujourd'hui.`,
     aucune: 'Cochez les parcelles traitées.',
@@ -863,7 +912,9 @@ export const TRAITEMENT = {
   finCarte: {
     sur: 'Fin de la mission 2',
     titre: 'C\'est ça, Soluphyto.',
-    texte: 'Un traitement se note sur place, dans la vigne, sur le téléphone. Sans réseau, il est noté et part quand ça capte. Rentrez dormir : demain, l\'habillage du Clos 2025.',
+    // (31/12/2026 : ce que l'appli a apporté, au passé, avec ce qu'on vient de vivre : les Grands Champs sont sans réseau ;
+    // « rien à recopier » : la page de prévente, « plus de bon papier à recopier »)
+    texte: 'Rien à recopier ce soir : le traitement s\'est noté sur place, dans la vigne, sur le téléphone. Aux Grands Champs, sans réseau, il a été noté, puis il est parti quand ça a capté. Rentrez dormir : demain, l\'habillage du Clos 2025.',
     h: 'Dans l\'application',
     suite: [
       'Vous cochez les parcelles traitées, le produit et la dose',
@@ -1312,7 +1363,7 @@ export const HABILLAGE = {
     sur: 'Fin de la mission 3',
     titre: 'C\'est ça, Viticode.',
     // (la dernière phrase : l'intervention d'habillage dans Vitisoft, d'après vitisoft.fr ; interv, plus haut)
-    texte: 'Une fiche produit et son QR code, gratuitement. On scanne la bouteille : les ingrédients et la déclaration nutritionnelle, dans sa langue. 3 500 comptes Viticode. Et l\'habillage noté dans Vitisoft : vous savez ce qui est prêt à vendre et ce qui reste à habiller.',
+    texte: 'Une fiche produit et son QR code, gratuitement. On scanne la bouteille : les ingrédients et la déclaration nutritionnelle, dans sa langue. Sur l\'étiquette, il reste la valeur énergétique et les allergènes. 3 500 comptes Viticode. Et l\'habillage noté dans Vitisoft : vous savez ce qui est prêt à vendre et ce qui reste à habiller.',
     h: 'Dans Viticode',
     suite: [
       'Gratuit, nombre de fiches produit illimité',
@@ -1321,7 +1372,7 @@ export const HABILLAGE = {
       'Le QR code en Svg, Pdf ou Png, pour l\'imprimeur',
       'La fiche en 24 langues européennes, sans données collectées sur les consommateurs',
     ],
-    cta: 'Créer mes QR codes sur viticode.fr', url: 'https://viticode.fr/',
+    cta: 'Créer mes QR codes sur viticode.fr', url: URL_VITICODE,
     bouton: 'Continuer',
   },
 };
@@ -2258,7 +2309,7 @@ export const MA_PARTIE = {
 // L'inscription et la question entre deux missions (inscription.js ; les questions elles-mêmes sont dans Tally)
 export const INSCRIPTION = {
   debut: {
-    sur: 'Avant de commencer', titre: 'À qui les clés ?', texte: 'Quatre réponses, et le tracteur est à vous. Ce navigateur s\'en souviendra.', // (pas de « tard » : on ne joue pas sans s'inscrire ; Teddy, 23/12/2026)
+    sur: 'Avant de commencer', titre: 'À qui les clés ?', texte: 'Quatre réponses pour l\'équipe Solumatic, qui a fait ce jeu, et le tracteur est à vous. Ce navigateur s\'en souviendra.', // (pas de « tard » : on ne joue pas sans s'inscrire ; Teddy, 23/12/2026)
     merci: p => (p ? `Bienvenue, ${p} !` : 'Bienvenue !'), suite: 'Le tracteur est au domaine, le téléphone dans votre poche.', bouton: 'C\'est parti',
     // déjà inscrit, mais pas dans ce navigateur (rien ne le reconnaît ailleurs : l'inscription est gardée ici, pas chez nous)
     deja: {
@@ -2295,10 +2346,6 @@ export const MISSIONS = {
   // l'accueil : le jour et le lieu de la mission choisie ; ce que dit le grand bouton devant une mission fermée
   quand: ['Mardi 8 décembre, le bourg', 'Mercredi 9 décembre, les vignes du domaine', 'Jeudi 10 décembre, le labo et l\'imprimerie', 'Samedi 19 décembre, le parvis du chai', 'Lundi 21 décembre, la coopérative', 'Mardi 22 décembre, la cour du domaine'],
   fermee: i => `Gagnez d'abord la mission\u00a0${i}`,
-  // la cinquième carte (mission 5, main.js l'ajoute après la quatrième) : le jour, l'appli, d'après quelle mission
-  carte5: { n: '21', jour: 'lun.', mois: 'déc.', app: 'Le bureau · Vitisoft', apres: 'Après la mission\u00a04', aria: 'Les six missions : chacune s\'ouvre quand la précédente est gagnée' },
-  // la quatrième carte de l'accueil (main.js l'ajoute aux trois de la page) : le jour J, l'appli, d'après quelle mission
-  carte4: { n: '19', jour: 'sam.', mois: 'déc.', app: 'Vitisoft · Brevo', apres: 'Après la mission\u00a03', aria: 'Les quatre missions : chacune s\'ouvre quand la précédente est gagnée' },
   note: 'La partie s\'enregistre toute seule sur cet appareil. À l\'accueil, « Continuer » la reprend, au domaine.',
   confirme: t => `Rejouer « ${t} » ? La partie en cours sera remplacée ; les missions gagnées le restent.`,
   // la caisse des portes ouvertes, rejouée seule (mission 4 gagnée) : le jour J à 10 h, tout installé, dix nouvelles
@@ -3696,9 +3743,19 @@ export const MISE = {
   },
   // la carte de fin (sources : en tête du bloc)
   finCarte: {
-    sur: 'Fin de la mission 6',
+    // (31/12/2026 : la dernière carte du jeu est aussi sa conclusion : `bilan`, les quatre outils et ce qu'on en a fait,
+    // chacun avec son lien (OUTILS, en tête) ; `apres`, ce qui reste à faire au domaine. Rien que du vécu, aucune promesse)
+    sur: 'Fin de la mission 6 : les six missions sont gagnées',
     titre: 'De la cuve à la bouteille, le stock suit.',
-    texte: 'Les palox au frais dans le tuffeau, et une intervention dans Vitisoft : le vin prélevé dans la cuve, les bouteilles ajoutées au stock. Le domaine est à vous.',
+    texte: 'Les palox au frais dans le tuffeau, et une seule saisie dans Vitisoft : l\'intervention prélève le vin de la cuve et ajoute les bouteilles au stock.',
+    bilan: { h: 'Six journées de vigneron, quatre outils', pied: 'Un jeu de l\'équipe Solumatic.' },
+    apres: { h: 'Le domaine est à vous', suite: [
+      'Les prospects du coin à découvrir, leurs commandes à livrer',
+      'Les travaux du domaine, au tableau du chai',
+      'La taille de la vigne, dans les rangs du domaine',
+      'Le carnet du téléphone et ses succès',
+      'Les bureaux de Solumatic à visiter, aux Coteaux',
+    ] },
     h: 'Dans Vitisoft',
     suite: [
       'La mise en bouteille notée comme une intervention : un produit prélevé, un produit final ajouté',

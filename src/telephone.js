@@ -4,13 +4,13 @@
 // l'ordinateur aussi, dans toutes les missions » ; vuePortable : mêmes écrans, mêmes actions, le même compte).
 // Tout texte vient de textes.js.
 import { CARNET as CX } from './textes.js'; // (le carnet : succes.js)
-import { VITICODE, PHYTO, LP_URL, MESSAGES, VERSION, BUREAU, CONSIGNE_QTE, CONSIGNE_RETOUR, CONSIGNE_NUIT, TRAITEMENT as TX, HABILLAGE as HX, EN_PREVENTE, MISSIONS } from './textes.js';
+import { VITICODE, URL_VITICODE, PHYTO, LP_URL, MESSAGES, VERSION, BUREAU, CONSIGNE_QTE, CONSIGNE_RETOUR, CONSIGNE_NUIT, TRAITEMENT as TX, HABILLAGE as HX, EN_PREVENTE, MISSIONS } from './textes.js';
 import { son } from './audio.js';
 import { MORCEAUX, LICENCES, STATIONS, ORIGINAUX } from './musique.js';
 import { SAUVE } from './sauvegarde.js';
 import { HEROS } from './perso.js';
 import { $, esc, eur, dateJeu, jourDe, appelPossible, heureDe, nomDomaine } from './outils.js';
-import { JOURNEES as JX, HORS, PARTAGE, MA_PARTIE as MP } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
+import { JOURNEES as JX, HORS, PARTAGE, MA_PARTIE as MP, A_PROPOS } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
 import { succes } from './succes.js'; // (le carnet)
 import { ICONE_GPS } from './gps.js'; // (le GPS : gps.js)
 
@@ -150,6 +150,7 @@ export class Telephone {
       case 'wtf': this.jeu.basculerWtf(); break;
       case 'plein': this.jeu.plein.basculer(); setTimeout(() => { if (this.ouvert && this.app === 'reglages') this.afficher(); }, 350); return; // (le navigateur répond un peu après)
       case 'partie': this.jeu.maPartie(arg); return; // (exporter, importer, recommencer : partie.js)
+      case 'apropos': this.jeu.aPropos(); return; // (qui a fait le jeu, nos outils et leurs liens : main.js)
       case 'heros': this.jeu.changerHeros(arg); break;
       case 'bientot': this.toast('Pas dans le jeu.'); return; // (pas de « jeu complet » promis : règle de vérité)
       // Missions : rejouer une mission gagnée, après confirmation (la page se recharge : sauvegarde.js) ; la caisse des portes
@@ -521,7 +522,9 @@ export class Telephone {
     if (!H || !H.actif) return this.entete('Viticode', 'viticode') + `<div class="ap-corps">
       <p class="ap-sur">${esc(VITICODE.titre)}</p><h3>Cuvée du Clos, rouge</h3>
       <div class="vc-qr">${qrSvg('#e84e1b')}</div>
-      <p class="ap-txt">${esc(VITICODE.texte)}</p><p class="ap-note">${esc(VITICODE.chiffre)} · mission 3 : l'habillage, le jour d'après le traitement</p></div>`;
+      <p class="ap-txt">${esc(VITICODE.texte)}</p>
+      <a class="vc-bt large" href="${esc(URL_VITICODE)}" target="_blank" rel="noopener">${esc(VITICODE.cta)}</a>
+      <p class="ap-note">${esc(VITICODE.chiffre)} · mission 3 : l'habillage, le jour d'après le traitement</p></div>`;
     const F = H.fiche, v = HX.vin, brouillon = F.nom || F.degre !== null || F.ingr.size;
     const etat = H.publiee ? '<span class="tag ok">Publiée</span>' : `<span class="tag decroche">${brouillon ? 'Brouillon' : 'À créer'}</span>`;
     return this.entete('Viticode', 'viticode') + `<div class="ap-corps">${this.consigneVc()}
@@ -860,6 +863,7 @@ export class Telephone {
       <p class="ap-h">Ma partie</p>
       <button class="reg" data-a="partie:domaine"><span>${esc(MP.domaine.reglage)}</span><b>${esc(nomDomaine())} ›</b></button>
       <button class="reg" data-a="partie"><span>Exporter, importer, recommencer</span><b>›</b></button>
+      <button class="reg" data-a="apropos"><span>${esc(A_PROPOS.reglage)}</span><b>›</b></button>
       <p class="ap-note">Tournée générale · ${esc(VERSION)} · un jeu original de l'équipe Solumatic</p></div>`;
   }
 }

@@ -355,6 +355,14 @@
 //             imposé (?meteo=, CL.meteo.forcer), la neige et le givre dans les matières, les flocons (un appel de dessin, aucun
 //             programme compilé en changeant de temps), la brume qui se rapproche, le ciel (bleu à midi, gris sous la neige,
 //             bleu profond la nuit, pas magenta), le succès « neige », rien dans le bureau ; captures
+//   prevente  la bascule de la prévente de Soluphyto (31/12/2026) : l'horloge de la page posée de chaque côté de minuit, heure
+//             de Paris ; après, plus un mot de la prévente (l'accueil, l'appli du téléphone avant et pendant la mission 2,
+//             la carte de fin de la mission 2), le lien vers soluphyto.fr avec sa source ; avant, l'inverse
+//             (DEFAUT=prevente|apres : une bascule qui ne se ferait pas)
+//   outils    le parcours vers nos outils (31/12/2026) : la signature de l'accueil, « À propos » (l'accueil, les Réglages), le
+//             lien de l'appli Viticode, les six cartes de fin (un lien sourcé chacune, la dernière : la conclusion), tous
+//             les liens sortants avec la source du jeu ; captures (390x844 et 1280x720 ; LIENS=1 : chaque adresse appelée ;
+//             DEFAUT=source|signature|demo)
 //   securite  l'audit de sécurité (24/12/2026) : la politique de sécurité du contenu de la page, les liens sortants, le cadre
 //             de Tally, aucun secret ; le nom du domaine piégé (à la saisie, dans le navigateur, dans chaque écran écrit en
 //             HTML) ; les fichiers d'import piégés (prototype, nombres infinis, tableaux géants, types, autres clés) ; le
@@ -419,6 +427,14 @@ const HORS_JEU = /Failed to load resource: net::ERR_|AudioContext encountered an
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !HORS_JEU.test(m.text())) erreurs.push(m.type() + ': ' + m.text()); });
 const LENT = Number(process.env.LENT || 1);
 if (LENT > 1) await page.emulateCPUThrottling(LENT);
+// (les bancs prevente et outils : l'horloge de la page posée par l'adresse, ?horloge=<millisecondes>, avant tout script du jeu ; le jeu,
+// lui, ne lit pas ce paramètre)
+if (scenario === 'prevente' || scenario === 'outils') await page.evaluateOnNewDocument(() => {
+  const m = /[?&]horloge=(\d+)/.exec(location.search); if (!m) return;
+  const R = Date, d = Number(m[1]) - R.now(), now = () => R.now() + d;
+  class Horloge extends R { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } }
+  window.Date = Horloge;
+});
 // (HTML : une autre page construite, pour comparer avant et après ; AA=0 ou 1 : l'anticrénelage imposé)
 await page.goto('file://' + (process.env.HTML || join(root, 'index.html')) + '?' + [process.env.QUALITE ? 'qualite=' + process.env.QUALITE : '', process.env.AA ? 'aa=' + process.env.AA : ''].filter(Boolean).join('&'), { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction(() => window.CL, { timeout: 180000 }); // (sous la charge des bancs en parallèle, le démarrage peut dépasser une minute)
@@ -2986,6 +3002,166 @@ if (scenario === 'contre') {
   await ev(() => { CL.photo(); CL.ctrl.clav.x = CL.ctrl.clav.y = 0; CL.ctrl.combiner(); delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; delete CL.tr.heurter; });
 }
 
+if (scenario === 'prevente') {
+  // La bascule de la prévente de Soluphyto (31/12/2026). `EN_PREVENTE` (textes.js) se décide au chargement de la page, d'après
+  // l'horloge du navigateur : le banc joue les deux côtés de minuit, heure de Paris, l'horloge posée par l'adresse
+  // (?horloge=, plus haut). Après (0 h 01, le 1er janvier 2027) : plus un mot de la prévente à l'écran (l'accueil, l'appli
+  // Soluphyto du téléphone avant et pendant la mission 2, son export, la carte de fin de la mission 2), le prix d'après, le
+  // lien vers soluphyto.fr avec sa source, aucun lien vers la page de prévente. Avant (23 h 40, le 31 décembre 2026) :
+  // l'inverse. Jamais « en règle ». DEFAUT=prevente : la page d'« après » chargée à l'heure d'avant (une bascule qui ne se
+  // ferait pas) ; DEFAUT=apres : l'inverse.
+  const DEFAUT = process.env.DEFAUT || '', base = page.url().split('?')[0];
+  const PREVENTE = /4,99|pr[ée]vente|pr[ée]inscri|Ouverture le|ouvr(?:e|ira) le 1er|passe au numérique/i, APRES_MOTS = /9,99 € HT\/mois/, SOURCE = /[?&]source=jeu-tournee-generale\b/;
+  const lire = sel => ev(s => { const e = document.querySelector(s); return { t: e ? e.innerText.replace(/\s+/g, ' ').trim() : '', liens: e ? [...e.querySelectorAll('a[href]')].filter(a => !a.hidden && a.offsetParent).map(a => [a.textContent.trim(), a.href, a.target, a.rel]) : [] }; }, sel);
+  const tel = async app => { await ev(a => { const t = CL.jeu.tel; if (t.ouvert) t.fermer(); t.ouvrir(a); }, app); await new Promise(r => setTimeout(r, 500)); return lire('#app'); };
+  const DERNIERE = 'la dernière carte du jeu'; // (son lien suit la bascule ; ses mots ne parlent que du vécu, avant comme après)
+  const phase = async (cote, quand) => {
+    const apres = cote === 'apres', nom = apres ? 'après (0 h 01, le 1er janvier 2027)' : 'avant (23 h 40, le 31 décembre 2026)';
+    // une page neuve à l'heure voulue : rien de gardé de l'autre côté de minuit
+    await page.goto('about:blank');
+    { const c = await page.createCDPSession(); await c.send('Storage.clearDataForOrigin', { origin: 'file://', storageTypes: 'local_storage' }); await c.detach(); }
+    await page.goto(`${base}?qualite=faible&meteo=beau&horloge=${quand}`, { waitUntil: 'load', timeout: 120000 });
+    await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+    await new Promise(r => setTimeout(r, 1200));
+    const h = await ev(() => [new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), !CL.SAUVE.partie, Object.keys(CL.SAUVE.gagnees).length]);
+    ok(h[1] && h[2] === 0, `${nom} : l'horloge de la page dit ${h[0]} (heure de Paris), la partie est neuve`);
+    const vus = {};
+    vus.accueil = await lire('#accueil'); await capture(`${cote}-1-accueil`);
+    await ev(() => document.getElementById('acc-apropos').click()); await new Promise(r => setTimeout(r, 300));
+    vus['« À propos »'] = await lire('#a-propos'); await capture(`${cote}-1-a-propos`);
+    await ev(() => document.getElementById('a-propos').close());
+    await ev(() => { CL.jouer(); CL.step(30); });
+    vus['Soluphyto avant la mission 2'] = await tel('phyto'); await capture(`${cote}-2-telephone-avant`);
+    await ev(() => CL.jeu.tel.fermer());
+    await ev(() => CL.jeu.finMission2()); await new Promise(r => setTimeout(r, 700));
+    vus['la carte de fin de la mission 2'] = await lire('.carte-fin'); await capture(`${cote}-3-fin-mission2`);
+    await ev(() => { document.getElementById('continuer').click(); });
+    await ev(() => CL.jeu.finMission6()); await new Promise(r => setTimeout(r, 700));
+    vus[DERNIERE] = await lire('.carte-fin'); await capture(`${cote}-3-fin-mission6`);
+    await ev(() => { document.getElementById('fin').hidden = true; CL.jeu.finVue = false; });
+    await ev(() => { CL.versMission2(); CL.step(60); });
+    const actif = await ev(() => CL.jeu.traitement.actif);
+    vus['Soluphyto pendant la mission 2'] = await tel('phyto'); await capture(`${cote}-4-telephone-mission2`);
+    await ev(() => { const b = document.querySelector('#app [data-a="rp-export"]'); if (b) b.click(); }); await new Promise(r => setTimeout(r, 400));
+    vus['l\'export de Soluphyto'] = await lire('#app'); await capture(`${cote}-5-telephone-export`);
+    await ev(() => CL.jeu.tel.fermer());
+    ok(actif && /Noter un traitement/.test(vus['Soluphyto pendant la mission 2'].t) && vus['Soluphyto pendant la mission 2'].t !== vus['Soluphyto avant la mission 2'].t, `${nom} : la mission 2 est en cours (${actif}), l'appli montre le registre (« ${vus['Soluphyto pendant la mission 2'].t.slice(0, 70)} »)`);
+    for (const [ou, v] of Object.entries(vus)) {
+      const lp = v.liens.filter(l => /soluphyto\.fr|doc\.solumatic\.fr/.test(l[1])), bons = lp.filter(l => (apres ? /^https:\/\/soluphyto\.fr\//.test(l[1]) : /^https:\/\/doc\.solumatic\.fr\/registre-phyto/.test(l[1])) && SOURCE.test(l[1]) && l[2] === '_blank' && /noopener/.test(l[3]));
+      const mots = (v.t.match(new RegExp(PREVENTE.source, 'gi')) || []).join(', ');
+      if (apres) ok(v.t.length > 20 && !mots && lp.length >= 1 && bons.length === lp.length && lp.every(l => !PREVENTE.test(l[0])), `${nom}, ${ou} : plus un mot de la prévente${mots ? ' (« ' + mots + ' »)' : ''} ; le lien « ${lp.map(l => l[0]).join(' », « ')} » mène à ${lp.map(l => l[1]).join(', ') || 'rien'}`);
+      else ok(v.t.length > 20 && (!!mots || ou === DERNIERE) && !/est numérique depuis|Découvrir Soluphyto/.test(v.t) && lp.length >= 1 && bons.length === lp.length, `${nom}, ${ou} : la prévente se dit (« ${mots} ») ; le lien « ${lp.map(l => l[0]).join(' », « ')} » mène à ${lp.map(l => l[1]).join(', ') || 'rien'}`);
+      ok(!/en règle/i.test(v.t), `${nom}, ${ou} : jamais « en règle »`);
+    }
+    // le prix : celui d'après seul, ou les deux avec la date ; l'appli n'est pas dite ouverte avant l'heure
+    const prix = vus['Soluphyto avant la mission 2'].t + ' ' + vus['la carte de fin de la mission 2'].t, m2 = vus['Soluphyto pendant la mission 2'].t;
+    if (apres) ok(APRES_MOTS.test(vus['Soluphyto avant la mission 2'].t) && APRES_MOTS.test(vus['la carte de fin de la mission 2'].t) && /est numérique depuis le 1er janvier 2027/.test(vus.accueil.t) && /Soluphyto est ouvert\. Un traitement se note dans la vigne/.test(vus['Soluphyto avant la mission 2'].t) && /Démonstration, données fictives\./.test(m2), `${nom} : « 9,99 € HT/mois » dans l'appli et sur la carte de fin, « numérique depuis le 1er janvier 2027 » à l'accueil, ce que fait l'appli dit dans le téléphone, « Démonstration, données fictives. » sous le registre`);
+    else ok(/4,99 € HT\/mois jusqu'au 31\/12\/2026, ensuite 9,99 € HT\/mois/.test(prix) && /Je me préinscris/.test(prix) && /Aperçu de l'application, données fictives\. Ouverture le 1er janvier 2027\./.test(m2), `${nom} : « 4,99 € HT/mois jusqu'au 31/12/2026, ensuite 9,99 € HT/mois », « Je me préinscris », et sous le registre « Aperçu de l'application, données fictives. Ouverture le 1er janvier 2027. »`);
+  };
+  const MINUIT = Date.parse('2027-01-01T00:00:00+01:00'), AVANT = MINUIT - 20 * 60000, APRES = MINUIT + 60000;
+  await phase('apres', DEFAUT === 'prevente' ? AVANT : APRES);
+  await phase('avant', DEFAUT === 'apres' ? APRES : AVANT);
+}
+
+if (scenario === 'outils') {
+  // Le parcours vers nos outils (31/12/2026) : la signature de l'accueil (« Un jeu de l'équipe Solumatic », au téléphone
+  // aussi) qui ouvre « À propos » ; « À propos » (qui a fait le jeu, les quatre outils et leur lien, la version, pas de
+  // démonstration tant que son adresse n'est pas donnée ; ouvert aussi des Réglages du téléphone) ; le lien de l'appli
+  // Viticode ; les six cartes de fin (ce que l'appli a apporté, un lien sourcé chacune, « La suite » jusqu'à la mission 6,
+  // la dernière carte : les quatre outils, « Un jeu de l'équipe Solumatic », ce qui reste à faire) ; tout lien sortant vers
+  // nos sites porte la source du jeu ; la règle de vérité au crible des mots. La page est jouée après la prévente (l'horloge
+  // posée par l'adresse, comme le banc prevente). LIENS=1 : chaque adresse appelée (il faut le réseau), 200 attendu.
+  // DEFAUT=source (un lien sans sa source), signature (cachée au téléphone), demo (le bouton montré sans adresse).
+  const DEFAUT = process.env.DEFAUT || '', base = page.url().split('?')[0], pause = ms => new Promise(r => setTimeout(r, ms));
+  const SOURCE = /[?&]source=jeu-tournee-generale\b/, NOUS = /^https:\/\/(?:[a-z.]*vitisoft\.fr|viticode\.fr|soluphyto\.fr|doc\.solumatic\.fr)\//;
+  // la règle de vérité, au crible des mots (CLAUDE.md) : ni conformité promise, ni « IA », ni la plateforme nommée, ni les
+  // deux chiffres additionnés, ni la norme GS1 dite disponible
+  const INTERDITS = /en règle|\bIA\b|intelligence artificielle|pennylane|5 500|GS1/i;
+  await page.goto(`${base}?qualite=faible&meteo=beau&horloge=${Date.parse('2027-01-02T10:00:00+01:00')}`, { waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+  await pause(1200);
+  if (DEFAUT === 'source') await ev(() => { window.__defaut = () => { for (const a of document.querySelectorAll('a.outil.viticode')) a.href = 'https://viticode.fr/'; }; });
+  if (DEFAUT === 'signature') await ev(() => { const s = document.createElement('style'); s.textContent = '#acc-apropos{display:none}'; document.head.append(s); });
+  const lire = sel => ev(s => { window.__defaut?.(); const e = document.querySelector(s); return { t: e ? e.innerText.replace(/\s+/g, ' ').trim() : '', liens: e ? [...e.querySelectorAll('a')].filter(a => !a.hidden && a.offsetParent).map(a => [a.textContent.trim(), a.href, a.target, a.rel]) : [] }; }, sel);
+  const tous = []; // (tous les liens relevés, pour le contrôle d'ensemble et LIENS=1)
+  const liensBons = (v, ou) => { tous.push(...v.liens.map(l => l[1])); const mal = v.liens.filter(l => !NOUS.test(l[1]) || !SOURCE.test(l[1]) || l[2] !== '_blank' || !/noopener/.test(l[3])); ok(v.liens.length >= 1 && !mal.length, `${ou} : ${v.liens.length} lien${v.liens.length > 1 ? 's' : ''} vers nos sites, avec la source du jeu, dans un nouvel onglet${mal.length ? ' ; pas ' + mal.map(l => l[1] || l[0]).join(', ') : ''}`); };
+  const vrai = (v, ou) => { const m = v.t.match(INTERDITS); ok(v.t.length > 20 && !m, `${ou} : rien que la règle de vérité interdit${m ? ' (« ' + m[0] + ' »)' : ''}`); };
+
+  // 1. l'accueil : la signature, visible et sous le doigt ; elle ouvre « À propos »
+  const s1 = await ev(() => { const b = document.getElementById('acc-apropos'), r = b.getBoundingClientRect(), A = document.getElementById('accueil'), J = document.getElementById('jouer').getBoundingClientRect(), P = document.getElementById('acc-prevente').getBoundingClientRect();
+    return { t: b.textContent, vu: !!b.offsetParent && r.width > 0, l: r.left, r: r.right, h: r.height, w: r.width, b: r.bottom, H: innerHeight, W: innerWidth, defile: A.scrollHeight - A.clientHeight, sousJouer: r.top >= J.bottom - 1 || r.left >= J.right || r.right <= J.left, dessus: document.elementFromPoint((r.left + r.right) / 2, r.top + Math.min(r.height - 2, 16)) === b, prevente: document.elementFromPoint((P.left + P.right) / 2, (P.top + P.bottom) / 2)?.id }; });
+  ok(s1.t === 'Un jeu de l\'équipe Solumatic' && s1.vu && s1.l >= 0 && s1.r <= s1.W && s1.b <= s1.H + 1 && s1.h >= 44 && s1.w >= 44 && s1.defile <= 1 && s1.sousJouer && s1.dessus && s1.prevente === 'acc-prevente',
+    `l'accueil (${s1.W} x ${s1.H}) : « ${s1.t} » se lit et se touche (${Math.round(s1.w)} x ${Math.round(s1.h)} px, dans l'écran, sans défiler, hors du grand bouton), le lien du registre reste sous le doigt`);
+  await capture('accueil');
+  await ev(() => document.getElementById('acc-apropos').click()); await pause(400);
+  if (DEFAUT === 'demo') await ev(() => { document.getElementById('apr-demo').hidden = false; });
+  const ap = await lire('#a-propos'), apE = await ev(() => { const D = document.getElementById('a-propos'), d = document.getElementById('apr-demo'), r = D.getBoundingClientRect(); return { ouvert: D.open, haut: D.scrollTop, defile: D.scrollHeight - D.clientHeight, dedans: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, demo: !d.hidden && !!d.offsetParent, demoAdr: d.getAttribute('href') || '', cibles: [...D.querySelectorAll('a.outil,button')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)), dehors: [...D.querySelectorAll('*')].filter(e => e.offsetParent && (e.getBoundingClientRect().right > r.right + 1 || e.getBoundingClientRect().left < r.left - 1)).length }; });
+  await capture('a-propos');
+  ok(apE.ouvert && apE.haut === 0 && apE.dedans && !apE.dehors && /jeu de l'équipe Solumatic/.test(ap.t) && ['Le bureau', 'Soluphyto', 'Viticode', 'Vitisoft'].every(n => ap.liens.some(l => l[0].startsWith(n))) && ap.liens.length === 4 && /Tournée générale · Démo/.test(ap.t) && /nos bureaux se visitent/.test(ap.t) && apE.cibles.every(h => h >= 44),
+    `« À propos » : ouvert en haut, dans l'écran${apE.defile > 1 ? ` (il défile de ${apE.defile} px)` : ', sans défiler'}, qui a fait le jeu, les quatre outils (${ap.liens.map(l => (l[0].match(/^(Le bureau|Soluphyto|Viticode|Vitisoft)/) || [''])[0]).join(', ')}), la version, des cibles de ${Math.min(...apE.cibles)} px au moins`);
+  ok(!apE.demo && !apE.demoAdr && !/démonstration/i.test(ap.t), '« À propos » : pas de bouton « Demander une démonstration » tant que son adresse n\'est pas donnée (DEMO_URL vide)');
+  ok(!/@|\b0[1-9](?:[ .]?\d\d){4}\b|mailto:|tel:/.test(ap.t + ap.liens.map(l => l[1]).join(' ')), '« À propos » : ni adresse e-mail, ni téléphone');
+  liensBons(ap, '« À propos »'); vrai(ap, '« À propos »');
+  if (apE.defile > 1) { await ev(() => { document.getElementById('a-propos').scrollTop = 9999; }); await capture('a-propos-bas'); }
+  // (Échap, Entrée : rien n'atteint le jeu derrière ; « Fermer » ferme)
+  await page.keyboard.press('Enter'); await pause(300);
+  const f1 = await ev(() => [CL.etat, document.getElementById('a-propos').open]);
+  await ev(() => { const D = document.getElementById('a-propos'); if (!D.open) D.showModal(); document.getElementById('apr-fermer').click(); }); await pause(200);
+  const f2 = await ev(() => [CL.etat, document.getElementById('a-propos').open]);
+  ok(f1[0] === 'accueil' && f2[0] === 'accueil' && !f2[1], `« À propos » ouvert, Entrée ne lance pas la partie (${f1[0]}) ; « Fermer » le ferme`);
+
+  // 2. en jeu : les Réglages du téléphone ouvrent « À propos » ; l'appli Viticode a son lien
+  await ev(() => { CL.jouer(); CL.step(30); });
+  const tel = async app => { await ev(a => { const t = CL.jeu.tel; if (t.ouvert) t.fermer(); t.ouvrir(a); }, app); await pause(500); };
+  await tel('reglages'); await ev(() => { document.querySelector('#app').scrollTop = 9999; }); await pause(200); await capture('reglages');
+  const rg = await ev(() => { const b = document.querySelector('#app [data-a="apropos"]'); const t = b && b.textContent; if (b) b.click(); return [t, document.getElementById('a-propos').open, CL.jeu.tel.ouvert]; });
+  await pause(300); await capture('a-propos-en-jeu');
+  const pos0 = await ev(() => { const p = CL.jeu.joueur.pos; return [p.x, p.z]; });
+  await page.keyboard.down('ArrowUp'); await pause(500); await page.keyboard.up('ArrowUp');
+  const rg2 = await ev(p0 => { const p = CL.jeu.joueur.pos, D = document.getElementById('a-propos'), d = Math.hypot(p.x - p0[0], p.z - p0[1]); document.getElementById('apr-fermer').click(); return [d, D.open]; }, pos0);
+  ok(/À propos/.test(rg[0] || '') && rg[1] && rg2[0] < 0.05 && !rg2[1], `les Réglages du téléphone : la ligne « ${(rg[0] || '').replace('›', '').trim()} » ouvre la fenêtre ; derrière elle, le personnage ne bouge pas (${rg2[0].toFixed(2)} m)`);
+  await tel('viticode'); const vc = await lire('#app'); await capture('telephone-viticode');
+  ok(vc.liens.length === 1 && /^https:\/\/viticode\.fr\/\?source=jeu-tournee-generale$/.test(vc.liens[0][1]) && /viticode\.fr/.test(vc.liens[0][0]), `l'appli Viticode du téléphone, hors mission : « ${vc.liens[0]?.[0]} » (${vc.liens[0]?.[1]})`);
+  liensBons(vc, 'l\'appli Viticode'); vrai(vc, 'l\'appli Viticode');
+  await tel('phyto'); const ph = await lire('#app'); liensBons(ph, 'l\'appli Soluphyto'); vrai(ph, 'l\'appli Soluphyto');
+  await ev(() => CL.jeu.tel.fermer());
+
+  // 3. les six cartes de fin
+  const CARTES = [['finDemo', 'Le bureau', /le-bureau-application-commerciale/, /deux outils de Solumatic, comme ce jeu/, /sans ressaisie/],
+    ['finMission2', 'Soluphyto', /soluphyto\.fr|doc\.solumatic\.fr/, /Soluphyto/, /noté sur place, dans la vigne/],
+    ['finMission3', 'Viticode', /viticode\.fr/, /Viticode/, /Sur l'étiquette, il reste la valeur énergétique et les allergènes/],
+    ['finMission4', 'la caisse', /caisse-caveau/, /Vitisoft/, /chaque vente sort du stock et met à jour la fiche client/],
+    ['finMission5', 'la DRM et les DAE', /drm-declarations-douanieres/, /Vitisoft/, /Rien n'a été saisi deux fois/],
+    ['finMission6', 'la gestion des stocks', /gestion-stocks-vin/, /Vitisoft/, /une seule saisie dans Vitisoft/]];
+  let n = 0;
+  for (const [f, quoi, adr, nomme, apport] of CARTES) {
+    n++;
+    await ev(f => CL.jeu[f](), f); await pause(900);
+    const c = await lire('.carte-fin'), g = await ev(() => { const C = document.querySelector('.carte-fin'), r = C.getBoundingClientRect(), q = i => document.getElementById(i), vis = e => !e.hidden && !!e.offsetParent;
+      return { defile: C.scrollHeight - C.clientHeight, dehors: [...C.querySelectorAll('*')].filter(e => e.offsetParent && (e.getBoundingClientRect().right > r.right + 1 || e.getBoundingClientRect().left < r.left - 1)).map(e => e.id || e.className),
+        cta: vis(q('fin-cta')) ? [q('fin-cta').textContent, q('fin-cta').href, q('fin-cta').getBoundingClientRect().height] : null, ctaVu: vis(q('fin-cta')) && q('fin-cta').getBoundingClientRect().bottom <= q('continuer').getBoundingClientRect().top + 1,
+        suite: [...q('fin-suite').children].map(l => l.textContent), bilan: vis(q('fin-bilan')) ? { h: q('fin-bilan-h').textContent, outils: [...q('fin-outils').children].map(a => [a.querySelector('b').textContent, a.href, Math.round(a.getBoundingClientRect().height)]), pied: q('fin-bilan-pied').textContent } : null,
+        apres: vis(q('fin-apres')) ? [q('fin-apres-h').textContent, ...[...q('fin-apres-l').children].map(l => l.textContent)] : null, sur: q('fin-sur').textContent, continuer: vis(q('continuer')) }; });
+    await capture(`fin-${n}`);
+    ok(!!g.cta && adr.test(g.cta[1]) && SOURCE.test(g.cta[1]) && g.cta[2] >= 44 && g.ctaVu && nomme.test(c.t) && apport.test(c.t) && !g.dehors.length && g.continuer,
+      `la carte de fin de la mission ${n} : ce que l'appli a apporté (« ${(c.t.match(apport) || [''])[0]} »), le bouton « ${g.cta?.[0]} » visible sans défiler (${g.cta?.[1]}), rien ne déborde${g.dehors.length ? ' : ' + g.dehors.join(', ') : ''}`);
+    liensBons(c, `la carte de fin de la mission ${n}`); vrai(c, `la carte de fin de la mission ${n}`);
+    if (n === 1) ok(g.suite.length === 5 && [2, 3, 4, 5, 6].every((m, i) => g.suite[i].startsWith(`Mission ${m} :`)) && /mise en bouteille/.test(g.suite[4]) && !g.bilan && !g.apres, `la carte de la mission 1 annonce les cinq suivantes (« ${g.suite[4]} »)`);
+    if (n < 6) ok(!g.bilan && !g.apres, `la carte de la mission ${n} : pas de conclusion avant la dernière`);
+    else {
+      ok(/les six missions sont gagnées/.test(g.sur) && !!g.bilan && g.bilan.outils.map(o => o[0]).join() === 'Le bureau,Soluphyto,Viticode,Vitisoft' && g.bilan.outils.every(o => NOUS.test(o[1]) && SOURCE.test(o[1]) && o[2] >= 44) && g.bilan.pied === 'Un jeu de l\'équipe Solumatic.',
+        `la dernière carte du jeu : « ${g.sur} », « ${g.bilan?.h} » (${g.bilan?.outils.map(o => o[0]).join(', ')}, chacun son lien sourcé, ${Math.min(...(g.bilan?.outils.map(o => o[2]) || [0]))} px au moins sous le doigt), « ${g.bilan?.pied} »`);
+      ok(!!g.apres && g.apres.length === 6 && /prospects/.test(g.apres[1]) && /travaux du domaine/.test(g.apres[2]) && /taille/.test(g.apres[3]) && /carnet/.test(g.apres[4]) && /Solumatic/.test(g.apres[5]), `la dernière carte : « ${g.apres?.[0]} » (${g.apres?.slice(1).join(' ; ')})`);
+      for (let k = 1; k <= 4 && g.defile > 4; k++) { const fini = await ev(() => { const C = document.querySelector('.carte-fin'); C.scrollTop += Math.round(C.clientHeight * 0.62); return C.scrollTop + C.clientHeight >= C.scrollHeight - 2; }); await capture(`fin-6-suite${k}`); if (fini) break; }
+    }
+    await ev(() => { document.getElementById('fin').hidden = true; CL.jeu.finVue = false; });
+  }
+  // 4. d'ensemble : chaque lien sortant relevé porte la source ; les chiffres jamais additionnés ; LIENS=1 : ils répondent
+  const uniques = [...new Set(tous)];
+  ok(uniques.length >= 7 && uniques.every(u => NOUS.test(u) && SOURCE.test(u)), `${uniques.length} adresses différentes relevées, toutes à nous et toutes avec ?source=jeu-tournee-generale`);
+  if (process.env.LIENS) for (const u of uniques) { let c = 0; try { c = (await fetch(u, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0' } })).status; } catch (_) { /* pas de réseau */ } ok(c === 200, `${u} répond ${c || 'rien'}`); }
+}
+
 if (scenario === 'partage') {
   // Le partage et la diffusion (24/12/2026) : l'aperçu du lien (balises, image), l'installation (manifeste, icônes),
   // l'appareil photo (appli du téléphone, touche P : l'interface cachée puis revenue, le monde figé, cadrer, la carte
@@ -2995,6 +3171,7 @@ if (scenario === 'partage') {
   const html = readFileSync(process.env.HTML || join(root, 'index.html'), 'utf8'), tete = html.slice(0, html.indexOf('<style>'));
   const meta = n => (new RegExp(`<meta (?:name|property)="${n}" content="([^"]*)"`).exec(tete) || [])[1];
   const URL_JEU = 'https://tournee-generale-solumatic.pages.dev/';
+  const URL_PARTAGE = URL_JEU + '?source=partage'; // (le lien que les joueurs partagent : textes.js URL_PARTAGE)
   ok(meta('og:title') && meta('og:description') && meta('og:url') === URL_JEU && meta('og:image') === URL_JEU + 'partage.jpg' && meta('og:image:width') === '1200' && meta('og:image:height') === '630' && meta('og:type') === 'website',
     `Open Graph : « ${meta('og:title')} », l'image en adresse absolue (${meta('og:image')})`);
   ok(meta('twitter:card') === 'summary_large_image' && meta('twitter:image') === URL_JEU + 'partage.jpg' && !!meta('twitter:title') && !!meta('theme-color'), 'Twitter : la grande image, le titre ; la couleur du thème');
@@ -3008,6 +3185,7 @@ if (scenario === 'partage') {
   let man = null; try { man = JSON.parse(readFileSync(join(root, 'manifest.webmanifest'), 'utf8')); } catch (_) { /* absent ou illisible */ }
   ok(!!man && man.display === 'fullscreen' && man.start_url === './' && man.icons.some(i => i.sizes === '192x192') && man.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable') && man.icons.every(i => png(i.src) === i.sizes),
     `le manifeste : plein écran, ${man ? man.icons.map(i => `${i.src} ${png(i.src)}`).join(', ') : 'illisible'}`);
+  ok(!!man && /six missions/.test(man.description) && man.theme_color === meta('theme-color') && man.background_color === meta('theme-color'), `le manifeste dit « six missions » et porte la couleur de la page (${man && man.theme_color})`);
   ok(png('apple-touch-icon.png') === '180x180', `apple-touch-icon.png : ${png('apple-touch-icon.png')}`);
   let poids = 0; try { poids = statSync(join(root, 'partage.jpg')).size; } catch (_) { /* absent */ }
   const dimP = await ev(u => new Promise(r => { const i = new Image(); i.onload = () => r(`${i.naturalWidth}x${i.naturalHeight}`); i.onerror = () => r('illisible'); i.src = u; }), 'file://' + join(root, 'partage.jpg'));
@@ -3053,7 +3231,7 @@ if (scenario === 'partage') {
   const pg = () => ev(() => ({ h: document.getElementById('pg-h').textContent, t: document.getElementById('pg-texte').textContent, dit: document.getElementById('pg-dit').textContent, img: document.getElementById('pg-img').naturalWidth, bt: !document.getElementById('pg-partager').disabled, blob: CL.partage.cours && CL.partage.cours.blob ? CL.partage.cours.blob.size : 0, type: CL.partage.cours && CL.partage.cours.blob && CL.partage.cours.blob.type }));
   await page.waitForFunction(() => document.getElementById('pg-img').naturalWidth > 0, { timeout: 5000 }); let v = await pg();
   ok(e.dlg && v.h === 'Carte postale' && v.bt && v.blob > 60000 && v.type === 'image/jpeg' && v.img === p.w, `la carte est montrée, son fichier prêt (${Math.round(v.blob / 1024)} Ko, JPEG)`);
-  ok(v.t.endsWith(URL_JEU) && /Clos Libre/.test(v.t) && !promesses.test(v.t), `son texte : « ${v.t} »`);
+  ok(v.t.endsWith(URL_PARTAGE) && /Clos Libre/.test(v.t) && !promesses.test(v.t), `son texte : « ${v.t} »`);
   const dateP = await ev(() => CL.appareil.c.contexte().date);
   ok(/^[a-zé]+ \d+ décembre, \d+ h \d\d$/.test(dateP), `la date du jeu sur la carte : « ${dateP} »`);
   ok(String(await ev(() => window.__succes)) === 'photo', 'le carnet de succès est prévenu à la première photo');
@@ -3062,13 +3240,13 @@ if (scenario === 'partage') {
   const part = await ev(async () => { let r = null; navigator.canShare = d => !!(d && d.files && d.files.length); navigator.share = async d => { r = { n: d.files.length, nom: d.files[0].name, type: d.files[0].type, taille: d.files[0].size, text: d.text }; };
     document.getElementById('pg-partager').click(); await new Promise(f => setTimeout(f, 100)); return r; });
   v = await pg();
-  ok(!!part && part.n === 1 && part.nom === 'tournee-generale-carte-postale.jpg' && part.type === 'image/jpeg' && part.taille > 60000 && part.text.endsWith(URL_JEU) && !!v.dit, `« Partager » : la feuille de partage reçoit ${part && part.nom} et le texte avec le lien`);
+  ok(!!part && part.n === 1 && part.nom === 'tournee-generale-carte-postale.jpg' && part.type === 'image/jpeg' && part.taille > 60000 && part.text.endsWith(URL_PARTAGE) && !!v.dit, `« Partager » : la feuille de partage reçoit ${part && part.nom} et le texte avec le lien`);
   ok(String(await ev(() => window.__succes)) === 'photo,partage', 'le carnet de succès est prévenu au premier partage');
   // sans feuille de partage : l'image téléchargée, le texte copié
   const tel = await ev(async () => { let nom = null, copie = null; delete navigator.share; navigator.share = undefined; navigator.canShare = undefined; const c0 = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { nom = this.download; };
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { copie = t; } } });
     document.getElementById('pg-partager').click(); await new Promise(f => setTimeout(f, 100)); const a = [nom, copie]; nom = null; document.getElementById('pg-enregistrer').click(); HTMLAnchorElement.prototype.click = c0; return [...a, nom]; });
-  ok(tel[0] === 'tournee-generale-carte-postale.jpg' && tel[1] && tel[1].endsWith(URL_JEU) && tel[2] === tel[0], 'sans feuille de partage : l\'image téléchargée et le texte copié ; « Enregistrer » télécharge');
+  ok(tel[0] === 'tournee-generale-carte-postale.jpg' && tel[1] && tel[1].endsWith(URL_PARTAGE) && tel[2] === tel[0], 'sans feuille de partage : l\'image téléchargée et le texte copié ; « Enregistrer » télécharge');
   // fermer : l'interface revient, le jeu reprend
   await ev(() => { document.getElementById('pg-fermer').click(); document.getElementById('vis-fermer').click(); }); await attendre(2600); e = await etat();
   ok(!e.actif && !e.classe && !e.viseur && e.hud === 'visible' && e.etq === 'visible' && !e.dlg, 'l\'appareil rangé : l\'interface revient');
@@ -3130,7 +3308,7 @@ if (scenario === 'partage') {
     await ev(() => document.getElementById('fin-partage').click());
     await page.waitForFunction(() => document.getElementById('pg-img').naturalWidth > 0, { timeout: 8000 });
     const c = await ev(() => { const cv = CL.partage.cours.image; return { ...__lire(cv, 0, 340, 1080, 260), bas: __lire(cv, 40, 800, 1000, 500), nom: CL.partage.cours.nom, t: document.getElementById('pg-texte').textContent, titre: document.getElementById('pg-h').textContent }; });
-    if (bt === 'Défier un collègue' && !refus && c.w === 1080 && c.h === 1350 && c.m > 25 && c.e > 14 && c.bas.e > 20 && c.nom === `tournee-generale-${id}.jpg` && c.t.endsWith(URL_JEU) && c.t.length > 60 && !promesses.test(c.t) && c.titre === 'Mission gagnée') faites.push(id);
+    if (bt === 'Défier un collègue' && !refus && c.w === 1080 && c.h === 1350 && c.m > 25 && c.e > 14 && c.bas.e > 20 && c.nom === `tournee-generale-${id}.jpg` && c.t.endsWith(URL_PARTAGE) && c.t.length > 60 && !promesses.test(c.t) && c.titre === 'Mission gagnée') faites.push(id);
     else console.log('   ', id, JSON.stringify({ bt, refus, c }));
     if (id === 'tournee' || id === 'vrac') { await capture('fin-' + id); await sauver(() => CL.partage.cours.image.toDataURL('image/jpeg', 0.9), 'carte-mission-' + id); }
     await ev(() => { document.getElementById('pg-fermer').click(); });
@@ -6313,7 +6491,7 @@ if (scenario === 'fermeture') {
       clic('[data-a="fermerF:vitisoft"]'); CL.step(560);
       // (audit de cohérence, 28/11/2026 : la tournée qui a pris la nuit finit un matin ; la journée de traitement commence
       // tout de suite, plus de « rentrez dormir » à 8 h du matin ; les dates suivent les cartes de l'accueil, 9 et 10 décembre)
-      log.push([`la tournée finie le lendemain matin : la carte de fin (« ${q('#fin-texte').textContent.split('DRM. ')[1]} »), la mission 1 gagnée`, !q('#fin').hidden && q('#fin-texte').textContent.includes('commence ce matin') && CL.SAUVE.gagnees.tournee === true]);
+      log.push([`la tournée finie le lendemain matin : la carte de fin (« ${q('#fin-texte').textContent.split('sans ressaisie. ')[1]} »), la mission 1 gagnée`, !q('#fin').hidden && q('#fin-texte').textContent.includes('commence ce matin') && CL.SAUVE.gagnees.tournee === true]);
       q('#continuer').click(); CL.step(100);
       const R = CL.traitement;
       log.push([`la mission 2 tout de suite, le mercredi matin : « ${q('#ban-t').textContent} », « ${dit()} » ; l'objectif : « ${obj()} »`, R.actif && Math.floor(J.minutes / 1440) === 1 && q('#ban-t').textContent === 'Mercredi 9 décembre' && obj().includes('Claire')]);

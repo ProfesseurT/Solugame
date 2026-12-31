@@ -96,6 +96,7 @@ import { SECOURS } from './textes.js'; // (le dernier recours : secourir)
 import { MISE as MX } from './textes.js';
 import { Mise, CHARIOT6 } from './mission6.js'; // (la mission 6, la mise en bouteille)
 import { TRAVAUX_DOMAINE } from './textes.js'; // (la ligne des travaux du domaine, à l'accueil : missionsAccueil)
+import { OUTILS, A_PROPOS, DEMO_URL, VERSION } from './textes.js'; // (les quatre outils : la dernière carte du jeu, montrerFin ; « À propos », aPropos)
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
 import { Envois } from './envois.js';
@@ -840,6 +841,13 @@ hud.minutesJeu = () => jeu.minutes; // (« Bonsoir » le soir dans les réplique
 // la carte de fin d'une mission : son lien (la prévente du registre après la 2, viticode.fr après la 3)
 let finQuand = 0; // (l'heure du jeu où la carte de fin s'est montrée : la carte à partager, partagerFin)
 let finDe = null; // la mission de la carte de fin (la question d'après : inscription.js)
+// un outil de Solumatic, en ligne à toucher : son nom, une phrase, son lien sourcé (la dernière carte, « À propos »)
+function lienOutil(o, texte) {
+  const a = document.createElement('a'), b = document.createElement('b'), t = document.createElement('span');
+  a.className = 'outil ' + o.id; a.href = o.url; a.target = '_blank'; a.rel = 'noopener';
+  b.textContent = o.nom; t.textContent = texte; a.append(b, t);
+  return a;
+}
 function montrerFin(F, phyto, id) {
   finDe = id;
   $('fin-sur').textContent = F.sur; $('fin-titre').textContent = F.titre; $('fin-texte').textContent = F.texte; $('fin-h').textContent = F.h;
@@ -847,8 +855,13 @@ function montrerFin(F, phyto, id) {
   const cta = $('fin-cta'), lien = phyto ? { t: PHYTO.cta, u: LP_URL, c: 'bt cyan' } : F.cta ? { t: F.cta, u: F.url, c: 'bt viticode' } : null;
   cta.hidden = !lien;
   if (lien) { cta.textContent = lien.t; cta.href = lien.u; cta.className = lien.c; cta.style.setProperty('--f', F.fond || ''); cta.style.color = F.fond ? 'var(--encre)' : ''; } // (fond : la couleur de l'appli, Vitisoft pour la mission 4)
-  if (phyto) $('fin-phyto').textContent = PHYTO.titre + ' ' + PHYTO.texte;
+  if (phyto) $('fin-phyto').textContent = PHYTO.titre + ' ' + (PHYTO.court || PHYTO.texte);
   $('fin-phyto').hidden = !phyto;
+  // la dernière carte du jeu (F.bilan, F.apres : textes.js MISE.finCarte) : les quatre outils, ce qu'on en a fait, leur
+  // lien ; puis ce qui reste à faire au domaine
+  $('fin-bilan').hidden = !F.bilan; $('fin-apres').hidden = !F.apres;
+  if (F.bilan) { $('fin-bilan-h').textContent = F.bilan.h; $('fin-bilan-pied').textContent = F.bilan.pied; $('fin-outils').replaceChildren(...OUTILS.map(o => lienOutil(o, o.vecu))); }
+  if (F.apres) { $('fin-apres-h').textContent = F.apres.h; $('fin-apres-l').replaceChildren(...F.apres.suite.map(s => { const li = document.createElement('li'); li.textContent = s; return li; })); }
   $('continuer').textContent = F.bouton;
   $('fin-partage').textContent = PARTAGE.mission.bouton; $('fin-partage').hidden = !PARTAGE.mission.textes[id];
   finQuand = jeu.minutes;
@@ -2579,7 +2592,7 @@ jeu.travaux = travaux; ETQ_ACTION.push(travaux.etq);
 
 // les actions (touche E, téléphone, son, radio, échap) et les touchers courts sur l'écran
 function lireEntrees() {
-  if ($('ma-partie').open) { ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la manette n'agit pas derrière « Ma partie »)
+  if ($('ma-partie').open || $('a-propos').open) { ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la manette n'agit pas derrière « Ma partie » ni « À propos »)
   if (travaux.tableauOuvert) { travaux.manetteTableau(ctrl.actions, ctrl); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (le tableau des travaux, devant soi)
   for (const a of ctrl.actions) {
     if (a === 'agir' && !$('fin').hidden) $('continuer').click(); // (le bouton A de la manette sur la carte de fin ; E et Entrée : controles.js)
@@ -3763,7 +3776,7 @@ function vitrine(dt) {
   if (!pose) { pose = true; joueur.placer(...PLAN.heros); }
   // au clavier et à la manette : Entrée, E ou A lancent ce que propose le grand bouton (controles.js : 'agir' ; rien
   // n'arrive ici quand une fenêtre est ouverte, ses touches ne remontent pas)
-  if (ctrl.actions.length) { const agir = ctrl.actions.includes('agir'); ctrl.actions.length = 0; if (agir && !$('ma-partie').open && !$('partage').open) $('jouer').click(); }
+  if (ctrl.actions.length) { const agir = ctrl.actions.includes('agir'); ctrl.actions.length = 0; if (agir && !$('ma-partie').open && !$('partage').open && !$('a-propos').open) $('jouer').click(); }
   if (!dt) return;
   cam.plan(PLAN, 0, largeur > hauteurE * 1.15);
   VISE.set(PLAN.vise[0], PLAN.vise[1] - 1.2, PLAN.vise[2]); // (l'ombre suit ce qu'on regarde)
@@ -3920,7 +3933,7 @@ const photo = new Photo({
   sujet: () => { const p = jeu.auVolant ? tr.pos : joueur.pos; SUJET.x = p.x; SUJET.y = p.y; SUJET.z = p.z; SUJET.vehicule = jeu.auVolant; SUJET.fixe = !!jeu.dedans; return SUJET; },
   contexte: () => ({ domaine: nomDomaine(), date: dateHeure(jeu.minutes) }),
   // (ni à l'accueil, ni derrière l'ordinateur, la carte de fin, « Ma partie » ou l'inscription, ni pendant un fondu)
-  peut: () => etat === 'jeu' && !pc.ouvert && $('fin').hidden && !$('ma-partie').open && !inscription.ouverte && !$('fondu').classList.contains('noir'),
+  peut: () => etat === 'jeu' && !pc.ouvert && $('fin').hidden && !$('ma-partie').open && !$('a-propos').open && !inscription.ouverte && !$('fondu').classList.contains('noir'),
   entrer() { if (tel.ouvert) tel.fermer(); ctrl.relacher(); son.jouer('tap'); taille.sansReperes(); },
   sortir() { ctrl.relacher(); ctrl.actions.length = 0; ctrl.touchers.length = 0; dernier = performance.now(); },
 });
@@ -4253,6 +4266,21 @@ const ouverte = (G, i) => i === 0 || !!G[IDS[i - 1]] || !!G[IDS[i]];
 let aJouer = IDS[0], choisie = 0, proposee = 0; // (la mission dont la part est devant ; celle que propose le grand bouton)
 maPartie.brancher({ sauver, libelle: P => MISSIONS.enCours[libelle(P)] }); // (« Ma partie » : l'accueil et les Réglages du téléphone)
 jeu.maPartie = quoi => maPartie.ouvrir(quoi); // (quoi : 'domaine', le nom du domaine sous le doigt)
+// « À propos » (31/12/2026) : qui a fait le jeu, les quatre outils et leur lien sourcé, la version ; ouvert du pied de
+// l'accueil (« Un jeu de l'équipe Solumatic ») et des Réglages du téléphone. Une fenêtre comme « Ma partie » : rien de ce
+// qu'on y fait n'atteint le jeu derrière. « Demander une démonstration » : seulement si son adresse est donnée (DEMO_URL).
+{
+  const D = $('a-propos');
+  for (const e of ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'wheel', 'contextmenu']) D.addEventListener(e, x => x.stopPropagation());
+  $('apr-h').textContent = A_PROPOS.titre; $('apr-qui').textContent = A_PROPOS.qui; $('apr-outils-h').textContent = A_PROPOS.h; $('apr-visite').textContent = A_PROPOS.visite;
+  $('apr-outils').replaceChildren(...OUTILS.map(o => lienOutil(o, o.quoi)));
+  if (DEMO_URL) { const a = $('apr-demo'); a.textContent = A_PROPOS.demo; a.href = DEMO_URL; a.hidden = false; }
+  $('apr-version').textContent = A_PROPOS.version(VERSION); $('apr-fermer').textContent = A_PROPOS.fermer;
+  $('apr-fermer').addEventListener('click', () => D.close());
+  $('acc-apropos').textContent = A_PROPOS.lien;
+  jeu.aPropos = () => { if (!D.open) D.showModal(); $('apr-fermer').focus({ preventScroll: true }); D.scrollTop = 0; };
+  $('acc-apropos').addEventListener('click', jeu.aPropos);
+}
 // Le nom du domaine change (outils.js : nommerDomaine ; les textes suivent tout seuls, lierDomaine) : ce qui le porte dans le
 // monde est repeint à chaud. L'arche et le panneau de direction : leurs deux cases de l'atlas des enseignes, renvoyées à la
 // carte graphique (monde.js : Atlas.repeindre) ; le van (engins.js) et l'affiche du château : leur texture repeinte au
