@@ -13225,6 +13225,53 @@ if (scenario === 'solumatic') {
   ok(r.rejetees === 0, `aucune boîte de l'intérieur hors des murs (monde.js ne les pose pas) : ${r.rejetees}`);
   ok(r.etrangeres.length === 0, `rien du dehors n'arrête dans le bâtiment (${r.etrangeres.length} : ${r.etrangeres.join(' | ')})`);
   ok(Object.values(r.res).every(v => v === 'ok') && Object.keys(r.res).length >= 15, 'chaque pièce atteignable à pied depuis l\'entrée : ' + Object.entries(r.res).map(([k, v]) => k + ' ' + v).join(', '));
+  // 7 b. (31/12/2026, l'audit : on circule sans accroc) le joueur ne traverse plus ceux qui sont debout ; la caméra ne passe
+  // ni dans un battant ouvert, ni dans un meuble haut ; tenu debout, le personnage dans la moitié haute de l'écran.
+  // DEFAUT=pousse (la poussée ôtée), DEFAUT=battant (les battants et les meubles ôtés des murs de la caméra), DEFAUT=visee
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, J = CL.jeu, j = CL.joueur, cam = CL.camera;
+    if (DEFAUT === 'pousse') S.pousser = () => {};
+    if (DEFAUT === 'battant') S._mc = S.L.murs;
+    if (DEFAUT === 'visee') S.visee.debout = 0;
+    // Nathan au café : on marche droit sur lui, deux secondes
+    S.tAct = 1e9; S.envoyer('nathan', 'cafe'); const g = S.gens.find(o => o.id === 'nathan');
+    for (let i = 0; i < 60 * 60 && !(g.tache && g.tache.arrive && g.mode === 'debout'); i++) CL.step(1);
+    const arrive = !!(g.tache && g.tache.arrive && g.mode === 'debout'), q = g.p.pos;
+    g.tache.t = 1e9; CL.teleporter(q.x - 0.2, q.z - 1.3, 0); CL.step(3);
+    let dMin = 9, bouge = 0; const gx = q.x, gz = q.z;
+    for (let i = 0; i < 150; i++) { const dx = q.x - j.pos.x, dz = q.z - j.pos.z, d = Math.hypot(dx, dz) || 1; j.update(1 / 60, dx / d, dz / d, 0.6, false, CL.col, i / 60); dMin = Math.min(dMin, Math.hypot(q.x - j.pos.x, q.z - j.pos.z)); }
+    bouge = Math.hypot(q.x - gx, q.z - gz); g.tache.t = 0; S.tAct = 10;
+    // les battants ouverts : le joueur d'un côté, dos au battant ; la caméra ne passe pas de l'autre côté
+    const coupe = (ax, az, bx, bz, cx, cz, dx, dz) => { const o = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px); return o(ax, az, bx, bz, cx, cz) * o(ax, az, bx, bz, dx, dz) < 0 && o(cx, cz, dx, dz, ax, az) * o(cx, cz, dx, dz, bx, bz) < 0; };
+    let essais = 0; const travers = [];
+    for (const [cx, cz, w, , rot] of S.V.tournees) for (const s of [-1, 1]) {
+      const nx = Math.sin(rot), nz = Math.cos(rot), px = cx + s * nx * 0.75, pz = cz + s * nz * 0.75;
+      if (!S.grille.libre(px, pz)) continue;
+      CL.teleporter(px, pz, Math.atan2(s * nx, s * nz)); CL.cam.pret = false; CL.cam.yaw = Math.atan2(s * nx, s * nz); CL.step(25);
+      if (Math.hypot(j.pos.x - px, j.pos.z - pz) > 0.3) continue;
+      essais++;
+      const tx = Math.cos(rot) * w / 2, tz = -Math.sin(rot) * w / 2, c = cam.position;
+      if (coupe(j.pos.x, j.pos.z, c.x, c.z, cx - tx, cz - tz, cx + tx, cz + tz)) travers.push(cx.toFixed(1) + ' ' + cz.toFixed(1));
+    }
+    // les meubles hauts : dos au meuble, à 60 cm ; la caméra n'est pas dedans
+    let meubles = 0; const dans = [];
+    for (const [a, b, c2, d] of S.V.hauts) for (const [px, pz, h] of [[(a + c2) / 2, b - 0.75, Math.PI], [(a + c2) / 2, d + 0.75, 0], [a - 0.75, (b + d) / 2, -Math.PI / 2], [c2 + 0.75, (b + d) / 2, Math.PI / 2]]) {
+      if (!S.grille.libre(px, pz) || !S.piece(px, pz) && !(px > S.bords.x0 && px < S.bords.x1 && pz > S.bords.z0 && pz < S.bords.z1)) continue;
+      CL.teleporter(px, pz, h); CL.cam.pret = false; CL.cam.yaw = h; CL.step(25);
+      if (Math.hypot(j.pos.x - px, j.pos.z - pz) > 0.3) continue;
+      meubles++; const c = cam.position;
+      if (c.x > a - 0.05 && c.x < c2 + 0.05 && c.z > b - 0.05 && c.z < d + 0.05) dans.push(px.toFixed(1) + ' ' + pz.toFixed(1));
+    }
+    // tenu debout : au milieu de Neptune, la tête du personnage à l'écran (0 : en haut, 1 : en bas)
+    const N = S.P.neptune; CL.teleporter((N.x0 + N.x1) / 2, N.z0 + 0.75 * (N.z1 - N.z0), Math.PI); CL.cam.pret = false; CL.cam.yaw = Math.PI; CL.step(60);
+    const v = new CL.Vecteur(j.pos.x, 1.72, j.pos.z).project(cam);
+    return { arrive, dMin, bouge, essais, travers, meubles, dans, hauts: S.V.hauts.length, tete: (1 - v.y) / 2, debout: cam.aspect < 1, r: j.r };
+  }, process.env.DEFAUT || '');
+  ok(r.arrive && r.dMin > 0.5 && r.bouge < 0.02, `on marche sur Nathan debout au café : arrêté à ${r.dMin.toFixed(2)} m de lui (avant : traversé, 0,00 m), il ne bouge pas (${(r.bouge * 100).toFixed(1)} cm)`);
+  ok(r.essais >= 12 && r.travers.length === 0, `dos à un battant ouvert (${r.essais} essais), la caméra ne passe jamais de l'autre côté (${r.travers.length} : ${r.travers.join(', ')})`);
+  ok(r.hauts >= 10 && r.meubles >= 10 && r.dans.length === 0, `dos à un meuble haut (${r.hauts} meubles, ${r.meubles} essais), la caméra n'entre jamais dedans (${r.dans.length} : ${r.dans.join(', ')})`);
+  if (r.debout) ok(r.tete < 0.47, `tenu debout, à Neptune, la tête du personnage à ${(r.tete * 100).toFixed(0)} % de la hauteur de l'écran (le regard plus bas : moins de 47 % ; avant, 52 %)`);
+  else console.log(`     (en large, la tête du personnage à ${(r.tete * 100).toFixed(0)} % de la hauteur)`);
   // 8. les captures de chaque pièce, à hauteur d'homme ; ce que ça coûte
   const pieces = {
     entree: ['hall', 0.5, 0.5, -1.9], support: ['atelier', 0.18, 0.15, 2.4], soleil: ['soleil', 0.75, 0.82, -2.2], atlas: ['atlas', 0.15, 0.85, 1.6],

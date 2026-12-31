@@ -2521,6 +2521,7 @@ function pousserJoueur(p, dt) {
   if (att.attelee) att.pousser(p.pos, p.r);
   horsDesVoitures();
   velos.pousser(p.pos, p.r); // (on ne traverse pas un vélo)
+  if (jeu.dedans === 'solumatic') solu.pousser(p.pos, p.r); // (ni ceux des bureaux de Solumatic, debout ou en marche : solumatic.js)
   // (le car de la ligne 12, arrêté sur la départementale : quartier.js le refait après avoir fait rouler ses cars, pour un
   // car qui avance sur le personnage ; seul, il le repoussait après coup, et l'on courait sur place, dessiné dans le car)
   for (const car of quartier.cars) if (car.etat !== 'absent') quartier.repousser(car, p.pos);

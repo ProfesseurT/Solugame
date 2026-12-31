@@ -480,11 +480,15 @@ export function panneauxSolumatic(affiches, ecrans) {
    babyfoot }. Tout en coordonnées du monde, déduites des pièces (P), du plan (X, Z) et de SOLU : rien n'est écrit en dur,
    le bâtiment peut encore bouger. Ce qui sert à ceux qui y vivent (les lieux du café, de l'imprimante, du baby-foot, de
    la réunion ; les horloges) est rangé dans VIE. */
-const VIE = { postes: {}, cafe: [], repas: [], imprimante: [], reunion: [], horloges: [], cibles: {}, plantes: [] };
+const VIE = { postes: {}, cafe: [], repas: [], imprimante: [], reunion: [], horloges: [], cibles: {}, plantes: [], hauts: [] };
 export function interieurSolumatic() {
   const G = [], V = [], boites = [], tournees = [], murs = [], portes = [], affiches = [], ecrans = [], gens = [];
   const e = 0.1, HP = SOLU.HP, HPO = 2.1, { x0, x1, z0, z1 } = SOLU;
-  const col = (a, b, c, d) => boites.push([Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]);
+  const col = (a, b, c, d) => { const q = [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]; boites.push(q); return q; };
+  // (31/12/2026) les meubles plus hauts que la caméra (armoires, casiers, placards, réfrigérateur, baies) : elle s'arrête
+  // devant, comme devant une cloison (Solumatic.camera : mursCam) ; avant, elle entrait dedans
+  const hauts = VIE.hauts; hauts.length = 0;
+  const haut = q => { hauts.push(q); return q; };
   const affiche = (zone, x, y, z, rot, w, h, lumineux = false, bas = false) => (lumineux ? ecrans : affiches).push({ zone, x, y, z, rot, w, h, bas });
   const ouvert = (a, b, trous) => { // les morceaux de [a, b] hors des trous [centre, largeur]
     const r = []; let p = a;
@@ -497,7 +501,7 @@ export function interieurSolumatic() {
   const bx = (r, h, w, hh, d, c, lx, y, lz) => { const [X_, Z_] = r(lx, lz); G.push(B(w, hh, d, c, X_, y, Z_, h)); };
   const cy = (r, ra, hh, c, lx, y, lz, seg = 8) => { const [X_, Z_] = r(lx, lz); G.push(C(ra, ra, hh, seg, c, X_, y, Z_)); };
   // l'emprise d'un meuble (cap multiple d'un quart de tour) : w de large, d de profond, autour de (lx, lz)
-  const emprise = (r, h, w, d, lx = 0, lz = 0) => { const [X_, Z_] = r(lx, lz), q = Math.abs(Math.sin(h)) > 0.5; col(X_ - (q ? d : w) / 2, Z_ - (q ? w : d) / 2, X_ + (q ? d : w) / 2, Z_ + (q ? w : d) / 2); };
+  const emprise = (r, h, w, d, lx = 0, lz = 0) => { const [X_, Z_] = r(lx, lz), q = Math.abs(Math.sin(h)) > 0.5; return col(X_ - (q ? d : w) / 2, Z_ - (q ? w : d) / 2, X_ + (q ? d : w) / 2, Z_ + (q ? w : d) / 2); };
   const quad = (r, h, zone, lx, y, lz, w, hh, lumineux) => { const [X_, Z_] = r(lx, lz); affiche(zone, X_, y, Z_, h, w, hh, lumineux); };
 
   /* -- les trous des murs (portes, fenêtres) : pour poser au mur sans les couvrir. { o : l'axe que suit le mur, c : sa
@@ -821,7 +825,7 @@ export function interieurSolumatic() {
   const armoire = (x, z, h, w = 1.0, haut = 1.95, c = '#e9e7e1') => {
     const r = auPied(x, z, h, 0.45); bx(r, h, w, haut, 0.45, c, 0, haut / 2, 0); bx(r, h, 0.004, haut - 0.06, 0.005, '#c9c6bf', 0, haut / 2, 0.226);
     for (const s of [-1, 1]) bx(r, h, 0.015, 0.16, 0.025, '#9aa0a6', s * 0.04, haut * 0.52, 0.235);
-    bx(r, h, w - 0.004, 0.06, 0.4, '#3a3d43', 0, 0.03, 0.01); emprise(r, h, w, 0.45);
+    bx(r, h, w - 0.004, 0.06, 0.4, '#3a3d43', 0, 0.03, 0.01); const q = emprise(r, h, w, 0.45); if (haut > 1.5) hauts.push(q);
   };
   const etagere = (x, z, h, w = 1.0, haut = 1.8, n = 4, c = '#e9e7e1', livres = false) => {
     const r = auPied(x, z, h, 0.38), rp = hasard(Math.floor(x * 11 + z * 17) >>> 0);
@@ -834,13 +838,13 @@ export function interieurSolumatic() {
       bx(r, h, ep, hh, livres ? 0.2 + rp() * 0.06 : 0.28, livres ? ['#7a2233', '#1f3b4d', '#c9a55a', '#3f7d4a', '#e9e1cf', '#2b2d31', '#8e44ad'][Math.floor(rp() * 7)] : ['#c0392b', '#2e86de', '#e0b13a', '#3f7d4a', '#2b2d31', '#f4f4f2'][Math.floor(rp() * 6)], px + ep / 2, 0.06 + k * (haut - 0.06) / n + hh / 2, 0.02);
       px += ep + 0.005;
     }
-    emprise(r, h, w, 0.38);
+    { const q = emprise(r, h, w, 0.38); if (haut > 1.5) hauts.push(q); }
   };
   // les casiers du personnel (deux colonnes de portes, leurs serrures, leurs numéros)
   const casiers = (x, z, h, nx = 4, ny = 3) => {
     const r = auPied(x, z, h, 0.45), w = nx * 0.3, haut = ny * 0.6; bx(r, h, w, haut, 0.45, '#cfd3d6', 0, haut / 2, 0);
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { bx(r, h, 0.28, 0.58, 0.01, j % 2 ? '#3f6a8c' : '#4a789c', -w / 2 + 0.15 + i * 0.3, 0.3 + j * 0.6, 0.228); bx(r, h, 0.02, 0.05, 0.01, '#d9dcdf', -w / 2 + 0.26 + i * 0.3, 0.32 + j * 0.6, 0.236); for (let k = 0; k < 3; k++) bx(r, h, 0.16, 0.01, 0.004, '#2d4f6b', -w / 2 + 0.15 + i * 0.3, 0.48 + j * 0.6 + k * 0.025, 0.234); }
-    emprise(r, h, w, 0.45);
+    { const q = emprise(r, h, w, 0.45); if (haut > 1.5) hauts.push(q); }
   };
   // un canapé, un fauteuil (cap h : vers où l'on regarde assis), une table basse, un pouf
   const canape = (x, z, h, w = 2.0, c = TISSU[0]) => {
@@ -1021,7 +1025,7 @@ export function interieurSolumatic() {
       G.push(B(w, hh, d, '#d4d5cf', bxr, hh / 2 + 0.05, bzr), B(w - 0.14, hh - 0.2, 0.012, '#2a3036', bxr, hh / 2 + 0.05, bzr + d / 2 + 0.004), B(0.03, 0.15, 0.02, '#9aa0a6', bxr + w / 2 - 0.12, 1.1, bzr + d / 2 + 0.012), B(w - 0.1, 0.015, 0.005, '#4a90d9', bxr, hh - 0.08, bzr + d / 2 + 0.01));
       for (const s_ of [-1, 1]) for (const t of [-1, 1]) G.push(C(0.025, 0.025, 0.05, 6, '#3b3f46', bxr + s_ * (w / 2 - 0.06), 0.025, bzr + t * (d / 2 - 0.06)));
       G.push(B(0.78, 0.42, 0.6, '#b08a5a', bxr - 0.04, hh + 0.05 + 0.21, bzr + 0.05), B(0.36, 0.18, 0.3, '#a47e50', bxr + 0.2, hh + 0.05 + 0.51, bzr - 0.12));
-      col(bxr - w / 2, bzr - d / 2, bxr + w / 2, bzr + d / 2); VIE.serveurs = [bxr - w / 2, bzr - d / 2, bxr + w / 2, bzr + d / 2]; }
+      haut(col(bxr - w / 2, bzr - d / 2, bxr + w / 2, bzr + d / 2)); VIE.serveurs = [bxr - w / 2, bzr - d / 2, bxr + w / 2, bzr + d / 2]; }
     auMur(q, 'n', q.x1 - 1.6, 0.4, (x, z, h) => coffret(x, z, h, 0.3, 0.42, 1.7));
     ceinture(q, 0.045, 0.09, 0.022, '#34363a', [['e', Z(3.62), 1.9]]); ceinture(q, HP - 0.17, 0.06, 0.05, '#f4f4f2');
     auMur(q, 'e', q.z1 - 1.5, 1.2, (x, z, h) => etagere(x, z, h, 1.1, 1.7, 4, '#e9e7e1', true));
@@ -1086,7 +1090,7 @@ export function interieurSolumatic() {
     G.push(B(L_, 0.58, 0.012, CARRO2, xd + L_ / 2, 1.23, q.z1 - 0.006));
     G.push(B(L_, 0.7, 0.35, BLANC, xd + L_ / 2, 1.9, q.z1 - 0.175), B(L_, 0.02, 0.33, '#e2e1dc', xd + L_ / 2, 1.54, q.z1 - 0.17));
     for (let i = 0; i < Math.floor(L_ / 0.6); i++) G.push(B(0.004, 0.66, 0.01, '#d9d7d0', xd + 0.6 * (i + 1), 1.9, q.z1 - 0.352), B(0.015, 0.15, 0.02, '#9aa0a6', xd + 0.55 + 0.6 * i, 1.66, q.z1 - 0.36));
-    col(xd, q.z1 - 0.65, xd + L_, q.z1);
+    col(xd, q.z1 - 0.65, xd + L_, q.z1); haut([xd, q.z1 - 0.36, xd + L_, q.z1]); // (les placards hauts : la caméra)
     // l'évier, le robinet ; le lave-vaisselle
     const xe = xd + 1.5; G.push(B(0.55, 0.015, 0.42, '#c9ccd1', xe, 0.945, zc), B(0.48, 0.01, 0.36, '#8d9196', xe, 0.94, zc), C(0.014, 0.014, 0.3, 6, '#c9ccd1', xe, 1.08, q.z1 - 0.1), B(0.025, 0.025, 0.2, '#c9ccd1', xe, 1.22, q.z1 - 0.19), C(0.03, 0.03, 0.12, 8, '#2e86de', xe + 0.35, 1.0, zc));
     G.push(B(0.6, 0.76, 0.01, '#e8eaec', xd + 0.9, 0.48, zc - 0.305), B(0.45, 0.02, 0.025, '#9aa0a6', xd + 0.9, 0.8, zc - 0.315));
@@ -1097,7 +1101,7 @@ export function interieurSolumatic() {
     G.push(B(0.5, 0.3, 0.38, '#d6d9dc', xd + L_ - 0.35, 1.09, zc), B(0.32, 0.2, 0.012, '#1d1d1d', xd + L_ - 0.4, 1.09, zc - 0.196), B(0.06, 0.2, 0.012, '#9aa0a6', xd + L_ - 0.17, 1.09, zc - 0.196));
     for (let i = 0; i < 6; i++) mug(xd + 0.3 + (i % 3) * 0.1, zc + (i < 3 ? 0.05 : -0.08), 0.94, ['#ef6c26', '#f4f4f2', '#2e86de', '#3f7d4a', '#2b2d31', '#c0392b'][i]);
     // le réfrigérateur et ses magnets ; le tri des déchets
-    { const xf = q.x1 - 0.37, zf = q.z1 - 0.36; G.push(B(0.7, 1.86, 0.66, '#e8eaec', xf, 0.93, zf), B(0.68, 0.006, 0.01, '#c9ccd0', xf, 1.2, zf - 0.33), B(0.03, 0.5, 0.03, '#9aa0a6', xf - 0.28, 1.5, zf - 0.345), B(0.03, 0.3, 0.03, '#9aa0a6', xf - 0.28, 0.9, zf - 0.345)); for (let i = 0; i < 9; i++) G.push(B(0.05, 0.04 + (i % 3) * 0.015, 0.008, ['#c0392b', '#e0b13a', '#2e86de', '#3f7d4a', '#f4f4f2', ORANGE][i % 6], xf - 0.2 + (i % 4) * 0.12, 1.4 + Math.floor(i / 4) * 0.12, zf - 0.334)); G.push(B(0.12, 0.17, 0.004, '#ffffff', xf + 0.1, 1.55, zf - 0.334)); col(xf - 0.35, zf - 0.33, xf + 0.35, q.z1); }
+    { const xf = q.x1 - 0.37, zf = q.z1 - 0.36; G.push(B(0.7, 1.86, 0.66, '#e8eaec', xf, 0.93, zf), B(0.68, 0.006, 0.01, '#c9ccd0', xf, 1.2, zf - 0.33), B(0.03, 0.5, 0.03, '#9aa0a6', xf - 0.28, 1.5, zf - 0.345), B(0.03, 0.3, 0.03, '#9aa0a6', xf - 0.28, 0.9, zf - 0.345)); for (let i = 0; i < 9; i++) G.push(B(0.05, 0.04 + (i % 3) * 0.015, 0.008, ['#c0392b', '#e0b13a', '#2e86de', '#3f7d4a', '#f4f4f2', ORANGE][i % 6], xf - 0.2 + (i % 4) * 0.12, 1.4 + Math.floor(i / 4) * 0.12, zf - 0.334)); G.push(B(0.12, 0.17, 0.004, '#ffffff', xf + 0.1, 1.55, zf - 0.334)); haut(col(xf - 0.35, zf - 0.33, xf + 0.35, q.z1)); }
     { const xw = X(4.77) + e / 2 + 0.21; for (let i = 0; i < 3; i++) { const z = Z(11.3) - i * 0.34; G.push(B(0.4, 0.6, 0.31, ['#e0b13a', '#3f7d4a', '#5a5d63'][i], xw, 0.3, z), B(0.4, 0.03, 0.31, ['#c99a20', '#2f6a3a', '#3b3f46'][i], xw, 0.615, z)); } col(xw - 0.2, Z(11.3) - 0.85, xw + 0.2, Z(11.3) + 0.17); }
     VIE.cafe.push({ x: xc, z: zc - 0.72, h: SUD, regard: { x: xc, y: 1.2, z: zc } }, { x: xc + 0.6, z: zc - 0.75, h: SUD - 0.4, regard: { x: xc, y: 1.4, z: zc - 0.7 } }, { x: xc - 0.7, z: zc - 0.85, h: SUD + 0.6, regard: { x: xc, y: 1.4, z: zc - 0.7 } });
     // la grande table et ses chaises (on y déjeune), la corbeille de fruits
@@ -1214,7 +1218,7 @@ export function interieurSolumatic() {
     G.push(S(0.03, '#f2c94c', xi - 0.25, 0.77, zi + 0.35, 1, 0.8, 1.2), S(0.018, '#f2c94c', xi - 0.25, 0.81, zi + 0.37, 1, 1, 1)); // (le canard en plastique)
     poste(q.x0 + 2.0, q.z0 + 4.7, EST, { qui: 'jeremie', nom: 'jeremie', w: 1.6, zones: ['partenaires', 'crm'], tel: true, mug: '#c0392b', papiers: true, lampe: '#2b2d31', photo: true });
     // les placards du plan, le tableau des tâches, l'écran de l'intégration continue, le tableau de l'architecture
-    auMur(q, 'e', q.z1 - 1.65, 3.0, (x, z, h) => { const r = R(x, z, h); bx(r, h, 3.0, 2.4, 0.6, '#e6e3dc', 0, 1.2, 0.3); for (const lx of [-0.75, 0.75]) { bx(r, h, 0.004, 2.3, 0.006, '#c9c6bf', lx, 1.17, 0.601); bx(r, h, 0.02, 0.2, 0.03, '#9aa0a6', lx + 0.06, 1.1, 0.615); bx(r, h, 0.02, 0.2, 0.03, '#9aa0a6', lx - 0.06, 1.1, 0.615); } bx(r, h, 0.004, 2.3, 0.006, '#c9c6bf', 0, 1.17, 0.601); emprise(r, h, 3.0, 0.6, 0, 0.3); });
+    auMur(q, 'e', q.z1 - 1.65, 3.0, (x, z, h) => { const r = R(x, z, h); bx(r, h, 3.0, 2.4, 0.6, '#e6e3dc', 0, 1.2, 0.3); for (const lx of [-0.75, 0.75]) { bx(r, h, 0.004, 2.3, 0.006, '#c9c6bf', lx, 1.17, 0.601); bx(r, h, 0.02, 0.2, 0.03, '#9aa0a6', lx + 0.06, 1.1, 0.615); bx(r, h, 0.02, 0.2, 0.03, '#9aa0a6', lx - 0.06, 1.1, 0.615); } bx(r, h, 0.004, 2.3, 0.006, '#c9c6bf', 0, 1.17, 0.601); haut(emprise(r, h, 3.0, 0.6, 0, 0.3)); });
     auMur(q, 'e', q.z1 - 5.2, 1.8, (x, z, h) => tableau(x, z, h, 1.6, 0.95, 'kanban'));
     auMur(q, 'e', q.z0 + 5.2, 1.3, (x, z, h) => tele(x, z, h, 1.2, 0.675, 'build', 1.65));
     auMur(q, 'e', q.z0 + 3.0, 1.5, (x, z, h) => tableau(x, z, h, 1.35, 0.84, 'tb:jupiter'));
@@ -1249,7 +1253,7 @@ export function interieurSolumatic() {
     for (const dx of [-2.1, -0.3]) G.push(B(0.03, 1.8, 0.45, GRIS, q.x1 + dx, 0.9, q.z1 - 0.25));
     col(q.x1 - 2.15, q.z1 - 0.5, q.x1 - 0.25, q.z1);
     for (let i = 0; i < 2; i++) { const x = q.x1 - 0.4 - i * 0.65, z = q.z0 + 0.55; G.push(B(0.62, 2.0, 1.0, '#1c1e22', x, 1.0, z), B(0.54, 1.84, 0.01, '#2a3442', x, 1.0, z + 0.505)); for (let k = 0; k < 9; k++) G.push(B(0.03, 0.018, 0.012, ['#3ddc84', '#3ddc84', '#4aa3ff', '#ffb02e'][(k + i) % 4], x - 0.18 + ((k * 7 + i) % 5) * 0.08, 0.35 + k * 0.17, z + 0.512)); }
-    col(q.x1 - 1.38, q.z0, q.x1, q.z0 + 1.1); // (les deux baies : la seconde, de q.x1 - 1,36 à - 0,74, en sortait de 31 cm ; 09/12/2026)
+    haut(col(q.x1 - 1.38, q.z0, q.x1, q.z0 + 1.1)); // (les deux baies : la seconde, de q.x1 - 1,36 à - 0,74, en sortait de 31 cm ; 09/12/2026)
     G.push(B(0.4, 0.65, 0.32, '#2b2d31', q.x0 + 0.3, 0.33, q.z0 + 0.3)); col(q.x0, q.z0, q.x0 + 0.5, q.z0 + 0.5);
     table(q.x0 + 2.4, q.z0 + 0.6, 1.6, 0.7, '#e7e2d8');
     for (let i = 0; i < 6; i++) G.push(B(0.24, 0.1 + (i % 3) * 0.05, 0.31, ['#f6f4ee', '#e0b13a', '#c49a6c'][i % 3], q.x0 + 1.85 + (i % 3) * 0.3, 0.8 + Math.floor(i / 3) * 0.12, q.z0 + 0.6));
@@ -1484,6 +1488,9 @@ const CLAVIER = { dev: 1, donnees: 1, devweb: 1, support: 0.6, manager: 0.5, com
 // devant l'entrée, là où Romane fume, à côté du cendrier sur pied (monde.js : lieux.solumatic.fumeur, cendrier), tournée
 // vers l'est et le parvis
 const FUME = { x: SOLU.x1 + 1.9, z: ENTREE.z - 2.0, h: 1.0 };
+// (31/12/2026) le rayon du corps de qui est debout (le joueur ne le traverse plus) ; le regard de la caméra, plus bas sur un
+// téléphone tenu debout (camera.js : interieur, visee)
+const CORPS = 0.24, VISEE = { debout: 0.5, couche: 0 };
 
 export class Solumatic {
   // c : { jeu, monde, scene, camera, gestes, hud, ctrl, cam, tel, son, emettre (particules.js : la fumée), regarder(dedans,
@@ -1569,6 +1576,7 @@ export class Solumatic {
   // (essais) une grille de marche faite d'autres boîtes (tout ce qui arrête dans le bâtiment : collisions.js), les bords
   grilleDe(boites, tournees, marge, pas) { return new Grille(boites, tournees, marge, pas); }
   get bords() { return SOLU; }
+  get visee() { return VISEE; } // (essais)
   // le chemin d'un point à un autre (essais : marge, la largeur de qui marche ; pas, la finesse de la grille)
   chemin(ax, az, bx, bz, marge, pas) { if (marge == null) return this.grille.chemin(ax, az, bx, bz); const k = marge + ':' + pas; this._gs = this._gs || {}; return (this._gs[k] = this._gs[k] || new Grille(VIE.boites, VIE.tournees, marge, pas)).chemin(ax, az, bx, bz); }
 
@@ -2095,11 +2103,32 @@ export class Solumatic {
   }
   // un point à regarder, gardé par personne (sans objet neuf à chaque image)
   vers(g, x, y, z) { const r = g.rg || (g.rg = { x: 0, y: 0, z: 0 }); r.x = x; r.y = y; r.z = z; return r; }
+  // (31/12/2026) ce que la caméra ne traverse pas : les cloisons, les meubles plus hauts qu'elle (VIE.hauts) et les battants
+  // ouverts (leur emprise droite ; elle s'en tient à 12 cm, pas à 25 : dans une embrasure, le battant est à un demi-mètre
+  // de l'axe du passage). Avant : le battant ouvert remplissait l'écran, la caméra entrait dans les placards.
+  get mursCam() {
+    if (this._mc) return this._mc;
+    const M = [...this.L.murs, ...VIE.hauts], r = 0.25 - 0.12;
+    for (const [cx, cz, w, ep, rot] of VIE.tournees) { const co = Math.abs(Math.cos(rot)), si = Math.abs(Math.sin(rot)), hx = co * w / 2 + si * ep / 2, hz = si * w / 2 + co * ep / 2; M.push([cx - hx + r, cz - hz + r, cx + hx - r, cz + hz - r]); }
+    return (this._mc = M);
+  }
+  // (31/12/2026) on ne traverse plus ceux qui sont debout ou qui marchent : le joueur est repoussé hors d'eux (main.js :
+  // pousserJoueur, dans son update, avant le dessin) ; assis, leur chaise arrête déjà
+  pousser(pos, r) {
+    for (const g of this.gens) {
+      if (g.mode === 'cache' || g.dehors || g.p.assis || g.tr) continue;
+      const q = g.p.pos, dx = pos.x - q.x, dz = pos.z - q.z, R = r + CORPS, d2 = dx * dx + dz * dz;
+      if (d2 >= R * R) continue;
+      const d = Math.sqrt(d2);
+      if (d < 1e-4) pos.x += R; else { pos.x = q.x + dx / d * R; pos.z = q.z + dz / d * R; }
+    }
+  }
   // les taches de contact de ceux qui sont debout (main.js : majTaches)
   taches(T) { for (const g of this.gens) if (g.vu && !g.p.assis && g.mode !== 'cache' && !g.dehors) T.poser(g.p.pos.x, g.p.pos.z, 0.4, 0.4, 0); }
   // la caméra à hauteur d'homme ; de tout près (dos au mur), on ne se voit plus
   camera(dt) {
-    const c = this.c, j = c.jeu.joueur, d = c.cam.interieur(dt, j.pos.x, j.pos.z, j.h, j.v, this.L.murs, SOLU.HP, this.L.portes, VIE.plantes);
+    // (31/12/2026) tenu debout, le regard plus bas (VISEE) : l'écran est haut, le plafond en prenait le tiers
+    const c = this.c, j = c.jeu.joueur, d = c.cam.interieur(dt, j.pos.x, j.pos.z, j.h, j.v, this.mursCam, SOLU.HP, this.L.portes, VIE.plantes, 0, c.camera.aspect < 1 ? VISEE.debout : VISEE.couche);
     const voir = d > 0.45 || c.gestes.actif;
     if (j.m.groupe.visible !== voir) j.m.groupe.visible = voir;
   }
