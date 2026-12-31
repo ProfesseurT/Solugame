@@ -110,7 +110,8 @@ const partageTete = [
      (le téléphone, le portable) resterait du texte, il ne ferait rien tourner. Ni eval ni new Function ;
    - les styles : la feuille de la page et les attributs style que les écrans écrivent (unsafe-inline), Google Fonts ;
    - les polices : Google Fonts ; les images : la page, data: (les icônes du CSS, l'icône de Vitisoft), blob: (la carte à
-     partager) ; la musique : la page, le site public (le jeu ouvert ailleurs), un serveur local (les bancs) ;
+     partager) ; la musique : la page, le site public (le jeu ouvert ailleurs) ; plus de serveur local depuis le 31/12/2026 :
+     `npm run serve` passe par 'self', les bancs qui servent la musique eux-mêmes lèvent la politique (essai.mjs, SANS_CSP) ;
    - un seul cadre : Tally (l'inscription) ; aucun envoi de formulaire, aucune balise base, aucun greffon ;
    - aucune requête du script (le jeu n'en fait pas : connect-src 'none' ; un script injecté n'aurait nulle part où envoyer).
    frame-ancestors ne se pose pas dans une balise meta (il faudrait un en-tête, que GitHub Pages ne permet pas) : la page peut
@@ -124,7 +125,7 @@ const CSP = [
   'style-src \'unsafe-inline\' https://fonts.googleapis.com',
   'font-src https://fonts.gstatic.com',
   'img-src \'self\' data: blob:',
-  'media-src \'self\' blob: https://tournee-generale-solumatic.pages.dev http://127.0.0.1:* http://localhost:*',
+  'media-src \'self\' blob: https://tournee-generale-solumatic.pages.dev',
   'frame-src https://tally.so',
   'connect-src \'none\'',
   'manifest-src \'self\'',

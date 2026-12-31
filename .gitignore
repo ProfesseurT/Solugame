@@ -2,3 +2,5 @@
 node_modules/
 dist/
 essais/
+.claude/worktrees/
+.wrangler/

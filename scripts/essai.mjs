@@ -419,6 +419,10 @@ const HORS_JEU = /Failed to load resource: net::ERR_|AudioContext encountered an
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !HORS_JEU.test(m.text())) erreurs.push(m.type() + ': ' + m.text()); });
 const LENT = Number(process.env.LENT || 1);
 if (LENT > 1) await page.emulateCPUThrottling(LENT);
+// (31/12/2026) La politique de sécurité de la page n'autorise plus la musique d'un serveur local (build.mjs) : les bancs qui la
+// servent eux-mêmes à une page ouverte en fichier (serveurMusique) lèvent la politique, eux seuls.
+const SANS_CSP = ['musique', 'lissage-rendu'].includes(scenario) || !!process.env.MUSIQUE;
+if (SANS_CSP) await page.setBypassCSP(true);
 // (HTML : une autre page construite, pour comparer avant et après ; AA=0 ou 1 : l'anticrénelage imposé)
 await page.goto('file://' + (process.env.HTML || join(root, 'index.html')) + '?' + [process.env.QUALITE ? 'qualite=' + process.env.QUALITE : '', process.env.AA ? 'aa=' + process.env.AA : ''].filter(Boolean).join('&'), { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction(() => window.CL, { timeout: 180000 }); // (sous la charge des bancs en parallèle, le démarrage peut dépasser une minute)
