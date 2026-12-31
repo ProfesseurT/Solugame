@@ -35,8 +35,27 @@ const ENVOI = 1.5;          // secondes de réseau retrouvé avant l'envoi de ce
 export const sansReseau = p => p.x > -72 && p.x < 4 && p.z > 22;
 // l'entrée de chaque parcelle du jour, au bout nord des rangs, sur le chemin ou la tournière ; là où l'on retrouve le
 // réseau (des objets fixes : l'itinéraire jusqu'à eux n'est calculé qu'une fois, la conduite assistée garde son fil)
-const ENTREES = { perrieres: { x: -147, z: -114 }, clos: { x: -36, z: -114 }, grandschamps: { x: -29, z: 26 } };
+// (31/12/2026) Les Grands Champs : au bord ouest, contre le chemin (x = -55). En (-29 ; 26), le point du réseau le plus
+// proche était la départementale, à 16 m, pas le chemin, à 26 : l'itinéraire finissait sur la route, la conduite assistée
+// s'y arrêtait à 14 m de la balise, derrière le faubourg de la Croix, et n'entrait jamais dans la parcelle.
+const ENTREES = { perrieres: { x: -147, z: -114 }, clos: { x: -36, z: -114 }, grandschamps: { x: -50, z: 26 } };
 const RESEAU = { x: -55, z: 14 };
+// (31/12/2026) L'enjambeur, large, bien à droite sur la départementale. La conduite assistée (pilote.js : decaler) ne met
+// qu'à moitié sur la file de droite un bout de route pris entre deux carrefours (de l'allée du domaine au chemin des
+// Grands Champs, 25 m) : l'enjambeur y mordait sur l'axe, le car de la ligne 12 d'en face s'arrêtait devant lui et chacun
+// attendait l'autre, 48 s, jusqu'au dernier recours (banc traitement). Un point à 3 m de chaque bout d'un tronçon de la
+// départementale : entre eux, toute la file de droite.
+const serrer = pts => {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    out.push(pts[i]);
+    const A = pts[i], B = pts[i + 1];
+    if (!B || Math.abs(A[1] - 10) > 0.3 || Math.abs(B[1] - 10) > 0.3 || A[0] < -262 || B[0] < -262 || A[0] > 395 || B[0] > 395) continue; // (la départementale droite : CLAUDE.md)
+    const l = Math.abs(B[0] - A[0]), d = Math.sign(B[0] - A[0]);
+    if (l > 10) out.push([A[0] + d * 3, 10], [B[0] - d * 3, 10]);
+  }
+  return out;
+};
 const STABLES = new Set(['debut', 'message', 'preparer', 'traiter', 'fin', 'dodo', 'libre']);
 
 export class Traitement {
@@ -64,6 +83,8 @@ export class Traitement {
     this.tEnvoi = 0; this.tSon = 0; this.guideDit = false; this.dit = false; this.tObj = 0;
     this.tArret = 0;             // une parcelle finie : l'enjambeur freine tout seul (main.js)
     this.aDire = null;           // ce qui se dit une fois le téléphone fermé (il couvre les sous-titres)
+    this.ceMatin = false;        // lancée le matin même où la tournée finit (pas « le lendemain »)
+    this.tenu = false;           // une parcelle finie, le doigt encore posé : l'enjambeur reste arrêté tant qu'on ne l'a pas levé (main.js : conduire)
   }
   get actif() { return this.etape !== 'avant'; }
   // (des listes neuves : pour l'objectif, dix fois par seconde, et le téléphone ; à chaque image, voir premiereATraiter,
@@ -90,7 +111,9 @@ export class Traitement {
 
   /* ------------------------------------------------------------ déroulé */
   // au réveil (main.js : dormir) : la bannière, le message de Claire
-  demarrer() {
+  // (ceMatin : la tournée, reprise après une nuit, vient de finir ce matin même : main.js traitementCeMatin)
+  demarrer(ceMatin = false) {
+    this.ceMatin = ceMatin;
     this.etape = 'debut'; this.t = 0; this.jour0 = jourDe(this.j.minutes); // (le jour du message de Claire : son « il fait sec jusqu'à » n'en bouge plus)
     this.j.hud.banniere(...TX.bannieres.titre(this.date), 4.5);
   }
@@ -164,10 +187,43 @@ export class Traitement {
   get route() {
     const c = this.cible;
     if (!c) return null;
-    const j = this.j, p = this.etape === 'traiter' && this.prete ? this.dans(8) : null;
+    const j = this.j, e = this.etape, p = (e === 'traiter' || e === 'dodo') && this.prete ? this.dans(8) : null;
     if (p && !p.traitee) return this.serpentine(p).pts;
-    if (!this.itin || this.itin.c !== c || this.itin.p) this.itin = { c, pts: j.reseau.itineraire(j.auVolant ? j.tr.pos : j.joueur.pos, c) };
+    if (!this.itin || this.itin.c !== c || this.itin.p) {
+      // (31/12/2026) d'une parcelle finie, on sort par son entrée, dans l'axe des rangs, puis le réseau depuis l'entrée.
+      // Avant, l'itinéraire partait du point du réseau le plus proche de l'enjambeur : au bout des Perrières, la route de
+      // l'ouest (un détour par la départementale et l'allée, 83 s au lieu de 32) ; au bout du Clos, la départementale, de
+      // l'autre côté du faubourg de la Croix (il butait contre le dos des maisons).
+      const o = j.auVolant ? j.tr.pos : j.joueur.pos, s = p && this.enEnjambeur ? this.sortie(p, o, j.tr.h) : null;
+      this.itin = { c, pts: s ? s.concat(j.reseau.itineraire(ENTREES[p.id], c)).filter((q, i, l) => i === 0 || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.05) : j.reseau.itineraire(o, c) };
+      if (this.enEnjambeur) this.itin.pts = serrer(this.itin.pts);
+    }
     return this.itin.pts;
+  }
+  // Sortir d'une parcelle finie, de o (cap h) jusqu'à son entrée (au nord des rangs) : tourné vers le nord, le rang jusqu'au
+  // bout ; tourné vers le sud, le rang jusqu'à la tournière du sud, un demi-tour (comme ceux des passages), un rang
+  // voisin en remontant. Rend null hors des rangs (la tournière : le réseau suffit).
+  sortie(p, o, h) {
+    const q = p.q, E = ENTREES[p.id], n = q.n;
+    if (o.x < q.x0 || o.x > q.x1 || o.z < q.z0 - 1 || o.z > q.z1 + 1) return null;
+    const k = Math.max(0, Math.min(n - 1, Math.round((o.x - q.xr) / q.ecart))), za = q.z0 - 1, zb = q.z1 + 1, pts = [[o.x, o.z]];
+    let x = q.xr + k * q.ecart;
+    if (Math.cos(h) > 0 && o.z > q.zr0) {
+      // (vers le sud : quatre rangs plus loin, du côté de l'entrée s'il y a la place : un demi-tour au rayon TOUR)
+      const d0 = E.x >= x ? 1 : -1, k2 = k + 4 * d0 >= 0 && k + 4 * d0 < n ? k + 4 * d0 : k - 4 * d0 >= 0 && k - 4 * d0 < n ? k - 4 * d0 : Math.max(0, Math.min(n - 1, k + 4 * d0));
+      const x2 = q.xr + k2 * q.ecart, d = x2 > x ? 1 : -1, r = Math.min(TOUR, Math.abs(x2 - x) / 2);
+      pts.push([x, zb]);
+      for (let i = 1; i <= 6; i++) { const a = Math.PI / 2 * i / 6; pts.push([x + d * r * (1 - Math.cos(a)), zb + r * Math.sin(a)]); }
+      for (let i = 0; i < 6; i++) { const a = Math.PI / 2 * i / 6; pts.push([x2 - d * r * (1 - Math.sin(a)), zb + r * Math.cos(a)]); }
+      for (let i = 0; i < 8; i++) pts.push([x2, zb + (za - zb) * i / 8]);
+      x = x2;
+    }
+    pts.push([x, za]);
+    // (la tournière du nord jusqu'à l'entrée : un pan coupé, pas un angle droit)
+    const dx = E.x - x, c = Math.min(Math.abs(dx), Math.abs(E.z - za));
+    if (c > 0.5) pts.push([x + Math.sign(dx) * c, E.z]);
+    pts.push([E.x, E.z]);
+    return pts;
   }
   // Les passages qui restent dans la parcelle p, depuis o : l'enjambeur passe au-dessus d'un rang sur trois (il traite
   // celui qu'il enjambe et ses deux voisins), seulement là où un rang n'est pas fini ; du côté le plus proche d'abord, en
@@ -259,7 +315,7 @@ export class Traitement {
     }
     switch (this.etape) {
       case 'debut':
-        if (this.t > 1.2 && !this.dit) { this.dit = true; hud.dire(TX.dialogues.reveil(this.date)); this.notifier('messages', TX.message.apercu); }
+        if (this.t > 1.2 && !this.dit) { this.dit = true; hud.dire((this.ceMatin ? TX.dialogues.reveilMatin : TX.dialogues.reveil)(this.date)); this.notifier('messages', TX.message.apercu); }
         if (this.t > 4) this.aller(this.lu ? 'preparer' : 'message');
         break;
       case 'message':
@@ -307,7 +363,7 @@ export class Traitement {
     const j = this.j, hud = j.hud;
     for (const p of this.jour) if (!p.traitee && p.faites >= p.total * FAITE) {
       // finie : l'enjambeur s'arrête, le téléphone vibre (Soluphyto) ; on la note avant la suivante
-      p.traitee = true; this.itin = null; this.tArret = ARRET;
+      p.traitee = true; this.itin = null; this.tArret = ARRET; this.tenu = true;
       son.jouer('succes');
       hud.banniere(...TX.bannieres.traitee(p.nom), 3);
       hud.vider();

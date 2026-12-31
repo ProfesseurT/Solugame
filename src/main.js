@@ -756,6 +756,21 @@ const ctrl = new Controles(canvas, $('stick'));
 cam.lier(ctrl);
 
 let dejaConduit = false;
+// (31/12/2026) Marcher n'était appris qu'à l'accueil, dans « Comment jouer », replié. Une fois par séance, à pied, dehors,
+// quand la mission envoie quelque part et que le joueur n'a pas bougé depuis 6 s : un sous-titre (les mots de « Comment
+// jouer »), rien à toucher. Qui a déjà marché ne le voit jamais.
+let dejaMarche = false, tImmobile = 0;
+const MARCHE0 = { x: 1e9, z: 0 };
+function apprendreAMarcher(dt) {
+  if (dejaMarche || etat !== 'jeu' || jeu.libre) return;
+  if (jeu.auVolant) { dejaMarche = true; return; } // (il a su aller jusqu'à un véhicule)
+  const p = joueur.pos;
+  if (MARCHE0.x > 1e8) { MARCHE0.x = p.x; MARCHE0.z = p.z; }
+  if (Math.hypot(p.x - MARCHE0.x, p.z - MARCHE0.z) > 1.5 && !gestes.actif) { dejaMarche = true; return; }
+  const M = mission.horsActif ? mission : enCours();
+  if (jeu.dedans || gestes.actif || tel.ouvert || pc.ouvert || jeu.finVue || !(jeu.guide || M.cible)) { tImmobile = 0; return; }
+  if ((tImmobile += dt) > 6 && !hud.parle) { dejaMarche = true; hud.dire(DIALOGUES.marcher(tactile)); } // (entre deux répliques, pas par-dessus)
+}
 const reseau = new Reseau(L.reseau); // routes et chemins : l'itinéraire d'un point à un autre (mission.js, pilote.js)
 // Le même pour le tracteur attelé (missions 3 et 6, jusqu'aux Caves du domaine) : les rues étroites du centre (le goulet de la rue des
 // Vendangeurs, 4,5 m entre deux maisons d'équerre sur la départementale, la Serpette, les Sarments, le Clos du Bourg) et la rampe des Mariniers
@@ -1056,6 +1071,7 @@ const moteurChariot = (x, z, roule, leve) => { const c = camera.position, k = Ma
 jeu.chariot = {
   get fini() { return !!dech && dech.fini; },
   get avancement() { return dech ? dech.avancement : 0; },
+  finir() { if (dech && !dech.fini) { dech.finir(); finDechargement(); } }, // (parti dormir avant le dernier palox : mission3.js habille)
   lancer() {
     const f = gens3.liste[1], G = f.gestes, C = L.entrepot.chariot, P = { x: C.x + 1.1, z: C.z };
     rendreEngin('eJ'); // (pris, il lui revient)
@@ -2638,6 +2654,45 @@ function lireEntrees() {
 // plus proche de ceux qui conviennent (son nom, l'itinéraire jusqu'à lui), l'objectif dit lequel, où et pourquoi, une
 // phrase le rappelle une fois par étape (loin de lui à pied, ou en montant dans un autre)
 let guideIt = null, guideDit = '', tGuide = 0;
+jeu.garerACote = (pts, P) => garerACote(pts, P); // (mission3.js : au bureau du chai en van)
+// (31/12/2026) Au volant d'un autre véhicule, on ne se gare pas devant celui qu'il faut : la conduite assistée s'arrêtait à
+// 4,2 m de lui, dans l'axe par où il sort (le van dans l'ouverture du hangar, devant l'enjambeur : monté dans l'enjambeur,
+// le doigt posé, rien ne bougeait jusqu'au dernier recours). On quitte l'itinéraire une douzaine de mètres avant lui et
+// l'on se range sur le côté : une place libre (ni mur, ni véhicule), hors de l'itinéraire (c'est par là qu'il sortira),
+// pas devant un autre véhicule du domaine. Rend { route, arret } (l'arrêt un peu plus loin que la place : la conduite
+// assistée s'arrête à 4,2 m de lui), ou null (pas de place : comme avant).
+const COTE = 4.6;
+function garerACote(pts, P) {
+  const n = pts.length; if (n < 2) return null;
+  // (le long de l'itinéraire, depuis la fin : le point à d mètres et son sens)
+  const cum = [0]; for (let i = n - 1; i > 0; i--) cum.push(cum[cum.length - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = cum[cum.length - 1];
+  const a = d => { let k = 1; while (k < cum.length - 1 && cum[k] < d) k++; const i = n - 1 - k, A = pts[i], B = pts[i + 1], l = cum[k] - cum[k - 1] || 1, t = Math.min(1, Math.max(0, (cum[k] - d) / l)); return { i, x: A[0] + (B[0] - A[0]) * t, z: A[1] + (B[1] - A[1]) * t, ux: (B[0] - A[0]) / l, uz: (B[1] - A[1]) / l }; };
+  const libre = (x, z, h) => {
+    const s = Math.sin(h), c = Math.cos(h), y = relief.sol(x, z);
+    if (relief.autreEtage(x, z, y, tr.pos.y)) return false;
+    for (const o of tr.d.off) if (col.resoudre(V_ESQ.set(x + s * o, 0, z + c * o), tr.d.r + 0.25, false, y)) return false;
+    for (const o of VEHICULES) {
+      if (o === veh) continue;
+      const q = o.p.pos, dx = x - q.x, dz = z - q.z, so = Math.sin(o.p.h), co = Math.cos(o.p.h), lo = dx * so + dz * co, la = dx * co - dz * so;
+      if (Math.hypot(dx, dz) < 6 || (lo > 0 && lo < 16 && Math.abs(la) < 3.2)) return false; // (ni contre lui, ni devant lui)
+    }
+    if (att.pos && !att.attelee && Math.hypot(x - att.pos.x, z - att.pos.z) < 7) return false;
+    return true;
+  };
+  for (const D of [12, 16, 21, 27]) {
+    if (total < D + 8) break;
+    const R = a(D), R0 = a(D + 7), h = Math.atan2(R.ux, R.uz);
+    for (const c of [-1, 1]) { // (à droite d'abord)
+      const x = R.x - c * R.uz * COTE, z = R.z + c * R.ux * COTE;
+      if (Math.hypot(x - P.x, z - P.z) < 8 || ecart(pts, { x, z }) < COTE - 0.6) continue;
+      if (!libre(x, z, h) || !libre((x + R0.x) / 2, (z + R0.z) / 2, h)) continue;
+      const route = pts.slice(0, R0.i + 1); route.push([R0.x, R0.z], [x, z], [x + R.ux * 4.4, z + R.uz * 4.4]);
+      return { route, arret: { x: x + R.ux * 4.4, z: z + R.uz * 4.4 } };
+    }
+  }
+  return null;
+}
 function ouEst(v) {
   const p = v.p.pos, H = L.toits[0];
   if (p.x > H.x0 && p.x < H.x1 && p.z > H.z0 && p.z < H.z1) return GV.ou.hangar;
@@ -2663,7 +2718,9 @@ function guider(dt) {
   // la ligne sous l'objectif : où il est (« L'enjambeur : sous le hangar, derrière le chai ») ; une liste : chacun et où
   const raison = GV.raisons[w.raison] || PM.raisons[w.raison] || '', liste = Array.isArray(w.v) ? w.v : [best.genre];
   const ligne = liste.map(g => { const v = g === best.genre ? best : VEHICULES.find(x => x.genre === g); return v ? GV.ligne(GV.noms[g], ouEst(v)) : ''; }).filter(Boolean).join(' · ');
-  jeu.guide = { v: best, lieu: P, nom: GV.balise[best.genre] || 'Véhicule', route: guideIt.pts, ligne };
+  if (jeu.auVolant && guideIt.cote === undefined) guideIt.cote = garerACote(guideIt.pts, P); // (au volant d'un autre : se ranger à côté, pas devant lui)
+  const cote = jeu.auVolant ? guideIt.cote : null;
+  jeu.guide = { v: best, lieu: P, nom: GV.balise[best.genre] || 'Véhicule', route: cote ? cote.route : guideIt.pts, arret: cote ? cote.arret : undefined, ligne };
   hud.guide(ligne);
   // une phrase, une fois par étape et par véhicule voulu : dans un autre véhicule, ou à pied loin de lui
   const cle = (M === mission ? 'm1' : M === traitement ? 'm2' : M === habillage ? 'm3' : M === mise ? 'm6' : M === vrac ? (vrac.livree ? 'm5r' : 'm5') : 'm4') + ':' + M.etape + ':' + liste.join('+');
@@ -2759,7 +2816,7 @@ function conduire(dt, dtm, dernier = true) {
     else {
       gps.halte = false;
       // (en glisse, pilote.js ne prend pas la main : le doigt au milieu, les roues droites ; 09/12/2026)
-      const auto = tourne ? null : pilote.commande(tr, veh.genre, G ? G.arret || G.lieu : (mission.horsActif ? mission : M).cible, AUTOS, col);
+      const auto = tourne ? null : pilote.commande(tr, veh.genre, G ? G.arret || G.lieu : (mission.horsActif ? mission : M).garage || (mission.horsActif ? mission : M).cible, AUTOS, col); // (garage : rangé à côté du passage, mission3.js)
       if (auto) { gaz = auto.gaz; braq = auto.braq; jeu.pilote = true; }
       else {
         braq = volant;
@@ -2786,14 +2843,17 @@ function conduire(dt, dtm, dernier = true) {
   const m2 = M === traitement && (traitement.engage || traitement.guidage || traitement.pulverise || traitement.tArret > 0);
   const sport = libre && !m2 && !tr.remorque && (ctrl.sport || (ctrl.id !== null && ctrl.jy < -SPORT_DOIGT));
   // mission 2 : une parcelle finie, l'enjambeur s'arrête tout seul au bout (on la note avant la suivante : mission2.js)
-  if (M === traitement && traitement.tArret > 0) { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; }
+  // (31/12/2026 : et il reste arrêté tant que le doigt, ou la flèche, n'a pas été levé : l'arrêt ne durait que 2,5 s, et
+  // le doigt resté posé emmenait l'enjambeur tout droit hors de la vigne, sans balise, 50 m en 15 s)
+  if (traitement.tenu && ctrl.id === null && !ctrl.ky && traitement.tArret <= 0) traitement.tenu = false;
+  if (M === traitement && (traitement.tArret > 0 || traitement.tenu)) { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; }
   mobilier.heurter(tr, veh.genre, dtm); // (un poteau, un panneau sur le chemin : renversé avant que le mur ne réponde, mobilier.js)
   tr.colle = att.attelee || !!tr.remorque || M === traitement || !!tr.sansSaut; // (le saut, vehicules.js : jamais avec une remorque ni pendant le traitement)
   tr.update(dtm, gaz, braq, col, AUTOS, temps, fm, sport ? 1 : 0);
   // le dernier recours (pilote.js : Secours) : coincé pour de bon, on le remet sur sa route ; pas dans les rangs (mission 2)
   if (dernier) {
     if (jeu.retenu) { jeu.retenu = false; secours.raz(); } // (sans DAE, l'attelage ne quitte pas le domaine : ce n'est pas un blocage)
-    const C = G ? G.arret || G.lieu : (mission.horsActif ? mission : M).cible, pose = ctrl.id !== null && ctrl.jy <= 0.45;
+    const C = G ? G.arret || G.lieu : (mission.horsActif ? mission : M).garage || (mission.horsActif ? mission : M).cible, pose = ctrl.id !== null && ctrl.jy <= 0.45;
     const veut = !libre || m2 || veh.genre === 'velo' ? 0 : jeu.pilote && pose ? (!C || Math.hypot(C.x - tr.pos.x, C.z - tr.pos.z) > 7 ? 1 : 0) : Math.abs(gaz) > 0.3 ? 2 : 0;
     if (secours.maj(dt, tr.pos, tr.v, veut, pilote.cede && !pilote.lasse, !!tr.remorque, !!pilote.demi)) secourir(C);
   }
@@ -3092,7 +3152,7 @@ function traitementCeMatin() {
   mission.matin = false; mission.aller('libre');
   mission.valider(); clients.reprendre();
   parvis.lendemain();
-  hud.vider(); traitement.demarrer();
+  hud.vider(); traitement.demarrer(true); // (le matin même où la tournée finit : on ne dit pas « le lendemain »)
 }
 // Après la journée de traitement (mission2.js : dodo), le réveil se fait le jeudi (Teddy, 24/11/2026) : les véhicules à
 // leur place, vides ; la remorque de palox du Clos 2025 au domaine ; la mission 3 commence (mission3.js)
@@ -3443,16 +3503,19 @@ function miseAJour(dt) {
   phares();
   if (!isoles) particules.fontaine(dtm, L.fontaine);
   guider(dt); // le bon véhicule pour l'étape en cours (avant la mission : son objectif le reprend)
+  apprendreAMarcher(dt);
   enCours().update(dt);
   // les commandes hors tournée quand la journée de la tournée ne se joue pas (mission.js : hors) ; une tournée lancée pour
   // elles mène la balise, l'itinéraire et l'objectif (par-dessus celui de la mission en cours, rendu ensuite)
   mission.hors(dt, enCours() === mission || (portesOuvertes.actif && portesOuvertes.etape === 'livraisons' && portesOuvertes.livOuverte));
   paletteHors(dt);
   // les livraisons de la tournée, une alvéole par arrêt (hud.js)
-  { const T = enCours() === mission && mission.etape === 'livraisons' ? mission.tour : null; let n = 0; if (T) for (const id of T) { const c = mission.parCle(id); if (c && (c.statut === 'livree' || c.statut === 'facturee')) n++; } hud.alveoles(n, T ? T.length : 0); }
+  hud.etoilesVues(enCours() === mission && !mission.jour && !jeu.libre && !['avant', 'dodo', 'libre'].includes(mission.etape)); // (les étoiles de retard : la tournée seulement)
+  // (31/12/2026 : les arrêts de la journée, ceux qui sont faits pleins. Avant, on comptait les livrées parmi mission.tour,
+  // qui ne garde que les arrêts restants : une case disparaissait à chaque arrêt, aucune ne se remplissait jamais.)
+  { const T = enCours() === mission && mission.etape === 'livraisons' ? mission.ordre : null; let n = 0; if (T) for (const id of T) if (mission.fait(mission.arretDe(id))) n++; hud.alveoles(n, T ? T.length : 0); }
   if (mission.horsActif && enCours() !== mission) { const o = mission.objectifHors; if (o && hud.objTxt !== o) { objHors = o; hud.objectif(o); } }
   else if (objHors) { objHors = null; enCours().objAff = null; }
-  hud.etoilesVues(!objLibre);
   // (31/12/2026) aucune mission ne court : l'objectif dit ce qui attend au domaine, par-dessus « Balade libre »
   { const o = objectifLibre(dt); if (o) { if (hud.objTxt !== o) { objLibre = o; hud.objectif(o); } } else if (objLibre) { objLibre = null; enCours().objAff = null; } }
   journees.update(dt); // (Le bureau, les jours d'après la tournée : le jour où commence chaque mission)
