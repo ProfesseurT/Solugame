@@ -2311,7 +2311,7 @@ export const MISSIONS = {
     aucun: 'Pas encore de service à la caisse sur cet appareil.',
   },
   // à l'accueil, sous « Continuer » ; la bannière à la reprise
-  enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les portes ouvertes finies : le domaine est à vous', vrac: 'Le vin en vrac, en cours', dodo5: 'Le vin en vrac livré : rentrez dormir', libre5: 'Rentrez dormir : la mission 6 commence au réveil', mise: 'La mise en bouteille, en cours', dodo6: 'La mise en bouteille finie : rentrez dormir', libre6: 'Les six missions gagnées : le domaine est à vous' },
+  enCours: { tournee: 'La tournée de Noël, en cours', traitement: 'La journée de traitement, en cours', dodo1: 'La tournée de Noël finie : rentrez dormir', dodo: 'La journée de traitement finie : rentrez dormir', habillage: 'L\'habillage, en cours', dodo3: 'L\'habillage fini : rentrez dormir', portes: 'Les portes ouvertes, en cours', libre: 'Les portes ouvertes bouclées : rentrez dormir, la mission 5 commence au réveil', vrac: 'Le vin en vrac, en cours', dodo5: 'Le vin en vrac livré : rentrez dormir', libre5: 'Rentrez dormir : la mission 6 commence au réveil', mise: 'La mise en bouteille, en cours', dodo6: 'La mise en bouteille finie : rentrez dormir', libre6: 'Les six missions gagnées : le domaine est à vous' },
   reprise: 'Partie reprise',
   // le jeu libre (« Rejoindre mon domaine », à l'accueil et dans l'app Missions)
   libre: {
@@ -2860,7 +2860,7 @@ export const PORTES_MISSION = {
     fin: 'Les portes ouvertes de Noël',
     stats: 'En supplément : à la caisse, les statistiques des portes ouvertes, dans Vitisoft',
     merci: 'En supplément : remerciez par mail les clients passés en caisse, dans Brevo',
-    libre: 'Les portes ouvertes sont finies : le domaine est à vous',
+    libre: 'Les portes ouvertes sont bouclées. Rentrez dormir : une nouvelle journée commence au réveil',
     // la soirée (portes.js) : avant le bal, le bal (on danse, on sert à table), les invités partis
     soireeAvant: 'La soirée commence à la tombée de la nuit : profitez de la fête',
     soiree: 'La soirée : dansez sur la piste, servez un verre aux invités attablés. On ferme à 21 h',
@@ -2960,7 +2960,7 @@ export const PORTES_MISSION = {
     atteleeLendemain: [{ qui: 'Marc', txt: 'C\'est attelé. Gilles t\'attend à la mairie.' }],
     rendre: (qui, dimanche) => [{ qui, txt: dimanche ? 'Bonjour ! Je suis de permanence ce dimanche, pour le matériel du comité. Alors, cette fête ? Restez au volant, je reprends la palette au chariot.' : 'Bonjour ! Alors, cette fête ? Restez au volant, je reprends la palette au chariot.' }],
     rendu: qui => [{ qui, txt: 'Tout y est, merci ! Le comité des fêtes vous le prêtera quand vous voudrez.' }],
-    boucle: [{ qui: '', txt: 'Le matériel est rendu, le merci est parti, la dégustation est sortie : les portes ouvertes sont bouclées.' }],
+    boucle: [{ qui: '', txt: 'Le matériel est rendu, le merci est parti, la dégustation est sortie : les portes ouvertes sont bouclées.' }, { qui: '', txt: 'Belle fête. Au lit quand vous voulez : demain, le domaine reprend son cours.' }],
   },
   // le bon véhicule (main.js : guider ; GUIDE_VEHICULE : les noms)
   raisons: { materiel: 'lui seul tire la remorque', traiteur: 'les plateaux tiennent dedans' },

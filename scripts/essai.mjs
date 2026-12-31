@@ -9515,8 +9515,10 @@ if (scenario === 'lendemain') {
       const Pr = CL.mRem.materiel.userData.plages;
       log.push([`la palette reprise au chariot élévateur, d'un seul voyage (${W.prises} prise) en ${W.t.toFixed(0)} s, sans descendre du tracteur (${!W.descendu}) ; la ridelle rabattue (${W.ridelle.toFixed(2)}), relevée (${W.fin.toFixed(2)}) ; le chariot ni dans la remorque (${W.dedans}) ni contre le tracteur (${W.pres.toFixed(1)} m) ; la palette au sol devant la mairie, avec sa boîte ; la remorque vide (${Pr.nVu}) ; il remercie ; bouclé (objectif : ${T.obj()})`,
         Q.materiel === 'rendu' && W.prises === 1 && !W.descendu && J.auVolant && W.t < 40 && W.ridelle > 0.99 && W.fin < 0.01 && W.dedans === 0 && W.pres > 3 && W.agent === 'dehors'
-        && cm.auSol.visible && !!cm.auSol.userData.boite && Math.hypot(cm.auSol.position.x - S.x, cm.auSol.position.z - S.z) < 0.05 && Pr.nVu === 0 && !CL.mRem.materiel.visible && Q.etape === 'libre' && T.obj().includes('finies')]);
-      log.push(['la partie s\'enregistre (bouclée)', (() => { const P = CL.sauver(); return P && P.etat.etape === 'libre' && P.etat.materiel === 'rendu' && P.etat.merci; })()]);
+        && cm.auSol.visible && !!cm.auSol.userData.boite && Math.hypot(cm.auSol.position.x - S.x, cm.auSol.position.z - S.z) < 0.05 && Pr.nVu === 0 && !CL.mRem.materiel.visible && Q.etape === 'libre']);
+      // (M456-1, 31/12/2026 : bouclées, l'objectif et la balise mènent au lit, la mission 5 commence au réveil)
+      log.push([`bouclées : l'objectif dit de rentrer dormir (« ${T.obj()} »), la balise sur la maison (${Q.nomCible})`, T.obj().includes('Rentrez dormir') && Q.cible === L.maison && Q.nomCible === 'Maison']);
+      log.push(['la partie s\'enregistre (bouclée)', (() => { const P = CL.sauver(); window.BOUCLEE = P && JSON.parse(JSON.stringify(P)); return P && P.etat.etape === 'libre' && P.etat.materiel === 'rendu' && P.etat.merci; })()]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -9552,7 +9554,7 @@ if (scenario === 'lendemain') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
-  const vieille = await ev(() => window.VIEILLE);
+  const vieille = await ev(() => window.VIEILLE), bouclee = await ev(() => window.BOUCLEE);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
   await new Promise(res => setTimeout(res, 1000));
@@ -9581,6 +9583,23 @@ if (scenario === 'lendemain') {
       J.minutes = Math.floor(J.minutes / 1440) * 1440 + 19 * 60 + 40; CL.step(5);
       CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60);
       log.push(['la nuit passe : le lendemain, le matériel à rendre et les statistiques', Q.etape === 'lendemain' && Q.materiel === 'demonte' && F.etat === 'normal']);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // (M456-1, 31/12/2026) la partie bouclée reprise : « Continuer » dit de rentrer dormir, l'objectif et la balise aussi
+  await ev(P => { CL.SAUVE.fige = false; CL.SAUVE.enregistrer(P); CL.SAUVE.fige = true; }, bouclee);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+  await new Promise(res => setTimeout(res, 1000));
+  await ev(PRE4);
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, log = [], T = T4, q = s => document.querySelector(s);
+    try {
+      const sous = q('#jouer-s').textContent;
+      CL.jouer(); CL.step(60);
+      log.push([`la partie bouclée, à l'accueil : « ${q('#jouer-t').textContent} · ${sous} » ; reprise : « ${T.obj()} », la balise sur la maison (${Q.nomCible})`,
+        sous.includes('rentrez dormir') && sous.includes('mission 5') && Q.etape === 'libre' && CL.vrac.etape === 'avant' && T.obj().includes('Rentrez dormir') && Q.cible === J.lieux.maison]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
