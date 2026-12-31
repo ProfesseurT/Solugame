@@ -5155,7 +5155,9 @@ if (scenario === 'conduite') {
     { const p = CL.vehicule(VEH).p.pos; CL.teleporter(p.x + 2.4, p.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3);
     const C = CL.ctrl; C.id = 1; C.jx = 0; C.jy = 0;
     let t = 0, chocs = 0, arret = 0, bloque = false, nuits = 0;
+    const alv = { n: new Set(), max: 0, recule: false, avant: 0 }, alvEl = document.getElementById('alveoles'); // (les alvéoles de la tournée, sous l'objectif)
     for (let k = 0; k < 60 * 400 && m.etape !== 'pc'; k++) {
+      if (!alvEl.hidden && m.etape === 'livraisons') { const p = alvEl.querySelectorAll('.plein').length; alv.n.add(alvEl.children.length); if (p < alv.avant) alv.recule = true; alv.avant = p; alv.max = Math.max(alv.max, p); }
       if (T.ouvert && T.app === 'bl') { T.encre = 200; q('#bt-livrer').disabled = false; q('#bt-livrer').click(); }
       // 19 h 30 : les clients ferment (outils.js, HORAIRES) ; on lève le doigt, on descend, on rentre dormir ; le matin, on
       // remonte et la tournée reprend où elle en était (l'itinéraire refait depuis là où le véhicule est resté)
@@ -5187,6 +5189,7 @@ if (scenario === 'conduite') {
     const reste = bloque || !m.clients.every(c => c.statut === 'livree') ? ` ; ${bloque ? 'arrêté 15 s' : 'pas fini'} en ${CL.tr.pos.x.toFixed(0)} ; ${CL.tr.pos.z.toFixed(0)}, étape ${m.etape}, nuit ${m.nuit}, fermés ${m.fermes}, clients ${m.clients.map(c => c.id + ':' + c.statut).join(' ')}, chèque ${m.retardataire.statut}, prospect ${m.prospect.statut}, tournée ${m.tour.join(' ')}, au volant ${J.auVolant}, geste ${J.gestes.actif}, téléphone ${T.ouvert && T.app}, cède ${!!CL.pilote.cede}, objectif « ${document.querySelector('#objectif').textContent} »` : '';
     log.push(['tournée complète en conduite assistée (' + VEH + ', ' + Math.round(t) + ' s de jeu' + (nuits ? ', reprise au matin après ' + nuits + ' nuit' : '') + ')' + reste, !bloque && m.clients.every(c => c.statut === 'livree') && m.retardataire.statut === 'recupere' && J.distance(J.lieux.pc) < 6.5]);
     log.push(['aucun choc en route (' + chocs + ')', chocs === 0]);
+    log.push([`les alvéoles de la tournée : ${[...alv.n].join(', ')} cases, jusqu'à ${alv.max} pleines, jamais une de moins`, alv.n.size === 1 && alv.n.has(5) && alv.max >= 4 && !alv.recule]);
     log.push(['le personnage ne traverse jamais un véhicule (' + CL.traversees + ' images)', CL.traversees === 0]);
     return log;
   }, process.env.VEHICULE || 'tracteur').catch(e => [['scénario interrompu : ' + e.message, false]]);

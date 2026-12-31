@@ -3460,7 +3460,9 @@ function miseAJour(dt) {
   mission.hors(dt, enCours() === mission || (portesOuvertes.actif && portesOuvertes.etape === 'livraisons' && portesOuvertes.livOuverte));
   paletteHors(dt);
   // les livraisons de la tournée, une alvéole par arrêt (hud.js)
-  { const T = enCours() === mission && mission.etape === 'livraisons' ? mission.tour : null; let n = 0; if (T) for (const id of T) { const c = mission.parCle(id); if (c && (c.statut === 'livree' || c.statut === 'facturee')) n++; } hud.alveoles(n, T ? T.length : 0); }
+  // (31/12/2026 : les arrêts de la journée, ceux qui sont faits pleins. Avant, on comptait les livrées parmi mission.tour,
+  // qui ne garde que les arrêts restants : une case disparaissait à chaque arrêt, aucune ne se remplissait jamais.)
+  { const T = enCours() === mission && mission.etape === 'livraisons' ? mission.ordre : null; let n = 0; if (T) for (const id of T) if (mission.fait(mission.arretDe(id))) n++; hud.alveoles(n, T ? T.length : 0); }
   if (mission.horsActif && enCours() !== mission) { const o = mission.objectifHors; if (o && hud.objTxt !== o) { objHors = o; hud.objectif(o); } }
   else if (objHors) { objHors = null; enCours().objAff = null; }
   journees.update(dt); // (Le bureau, les jours d'après la tournée : le jour où commence chaque mission)
