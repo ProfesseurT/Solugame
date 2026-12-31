@@ -10,7 +10,7 @@ import { B, C, S, souche, toit, teinter, fusion, poser, deplacer, tournerY, inde
 import { hasard, lisse, assombrir, bruit, hache, angle, nomDomaine, domaine } from './outils.js';
 import { Atelier, camion, figer, voiture, housseSport } from './engins.js';
 import { chariot } from './remorque.js';
-import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, BAIE, VOLETS as VOLETS_SOLU, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic } from './solumatic.js';
+import { SOLU, K as K_SOLU, ENTREE, FEN, FENETRES, BAIE, VOLETS as VOLETS_SOLU, VITRINES, PORTE_ATELIER, PORTE_ATLAS, interieurSolumatic, panneauxSolumatic, plaqueEntree } from './solumatic.js';
 import { logoSolumatic } from './logo.js';
 import { construireJardin } from './jardin.js';
 import { rangeVelos, veloSeul, GARES } from './velos.js';
@@ -4384,6 +4384,8 @@ export function* construireMonde(scene, col, opts) {
         cadre.position.set(x1 + ep / 2, 0, e1 - 0.01); cadre.rotation.y = Math.PI / 2; cadre.add(g); scene.add(cadre);
         porteSolu = g;
       }
+      // (31/12/2026) la plaque à droite de la porte (solumatic.js : plaqueEntree) : le logo, « Accueil », « Entrez »
+      { const zp = e0 - 0.45; E(0.64, 0.46, 0.03, '#b9bdc2', 1.62, 0.075, zp - 0.06, D); atlas.poser(256, 180, plaqueEntree, 0.6, 0.422, X1 + 0.092, 1.62, zp - 0.06, Math.PI / 2); } // (devant le nu des lés d'enduit, à 6 cm du mur)
       // le toit (à part) : la dalle ; au-dessus du rang de la devanture (Atlas, Soleil, le plateau : 8,15 m du plan), le bac
       // acier nervuré ; ailleurs, la membrane et ses lés ; le relevé d'étanchéité contre l'acrotère ; six lanterneaux, deux
       // groupes de clim, des ventilations, la trappe d'accès
@@ -5987,6 +5989,9 @@ export function* construireMonde(scene, col, opts) {
   // (essais : le site et sa route, tourSolu ; la devanture d'ouest en est ; la place où Romane fume, devant l'entrée)
   lieux.solumatic = { dehors: { x: SOLU.x1 + 1.75, z: ENTREE.z }, seuil: { x: SOLU.x1 + 0.15, z: ENTREE.z }, dedans: { x: SOLU.x1 - 1.3, z: ENTREE.z }, cap: -Math.PI / 2, battant: { obj: za.porteSolu, a: 1.45 }, gens: za.gens, murs: za.murs, portes: za.portes, babyfoot: za.babyfoot,
     site: SITE, tour: tourSolu, devanture: za.devanture, fumeur: { x: SOLU.x1 + 1.9, z: ENTREE.z - 2.0 }, cendrier: { x: SOLU.x1 + 1.3, z: ENTREE.z - 2.4 },
+    // (31/12/2026, l'audit : trois voitures pour vingt-deux personnes) cinq de plus sur le parking, posées par main.js à la
+    // suite de toutes les autres (leurs numéros de sauvegarde ne bougent pas) ; elles ne partent pas le soir
+    garees: [[-25.45, '#7a2230'], [-22.95, '#e9e6de'], [-17.1, '#3f5a48'], [-11.25, '#8a8f96'], [-3.75, '#2f4a6b']].map(([dx, c]) => [SOLU.x1 + dx, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, c, 0.03]),
     reperes: [{ id: 'rue-coteaux', nom: 'Allée des Coteaux', genre: 'rue', x: SITE.ax, z: 23, a: -Math.PI / 2 }] }; // (le GPS, gps.js : l'allée, 27/12/2026)
   lieux.jardin = za.jardin; // (le jardin du Presbytère : jardin.js)
   // les collisions qui attendaient que les herbes soient semées : la devanture du laboratoire, l'entrepôt et sa cour

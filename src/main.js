@@ -585,6 +585,7 @@ for (const [x, z, r, c, y = 0] of L.croix.garees) lod.ajouter(voitureGaree(x, z,
 for (const [x, z, r, c, y = 0] of L.ilot.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 90 });
 for (const [x, z, r, c, y = 0] of L.loire.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 90 }); // (la levée : loire.js ; à la suite)
 for (const [x, z, r, c, y = 0] of L.nationale.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 110 }); // (29/12/2026 : devant les maisons de la nationale, nationale.js ; à la suite)
+for (const [x, z, r, c, y = 0] of L.solumatic.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 110 }); // (31/12/2026 : cinq de plus sur le parking de Solumatic ; à la suite)
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();
@@ -2536,6 +2537,7 @@ function pousserJoueur(p, dt) {
   if (att.attelee) att.pousser(p.pos, p.r);
   horsDesVoitures();
   velos.pousser(p.pos, p.r); // (on ne traverse pas un vélo)
+  if (jeu.dedans === 'solumatic') solu.pousser(p.pos, p.r); // (ni ceux des bureaux de Solumatic, debout ou en marche : solumatic.js)
   // (le car de la ligne 12, arrêté sur la départementale : quartier.js le refait après avoir fait rouler ses cars, pour un
   // car qui avance sur le personnage ; seul, il le repoussait après coup, et l'on courait sur place, dessiné dans le car)
   for (const car of quartier.cars) if (car.etat !== 'absent') quartier.repousser(car, p.pos);
@@ -2602,6 +2604,7 @@ jeu.travaux = travaux; ETQ_ACTION.push(travaux.etq);
 function lireEntrees() {
   if ($('ma-partie').open || $('a-propos').open) { ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la manette n'agit pas derrière « Ma partie » ni « À propos »)
   if (travaux.tableauOuvert) { travaux.manetteTableau(ctrl.actions, ctrl); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (le tableau des travaux, devant soi)
+  if (solu.borneOuverte) { solu.accueil.manette(ctrl.actions, ctrl); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la borne de Solumatic, devant soi : solumatic-visite.js)
   for (const a of ctrl.actions) {
     if (a === 'agir' && !$('fin').hidden) $('continuer').click(); // (le bouton A de la manette sur la carte de fin ; E et Entrée : controles.js)
     else if (a === 'agir') agir();

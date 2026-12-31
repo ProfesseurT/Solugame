@@ -13542,6 +13542,187 @@ if (scenario === 'solumatic') {
   ok(r.rejetees === 0, `aucune boîte de l'intérieur hors des murs (monde.js ne les pose pas) : ${r.rejetees}`);
   ok(r.etrangeres.length === 0, `rien du dehors n'arrête dans le bâtiment (${r.etrangeres.length} : ${r.etrangeres.join(' | ')})`);
   ok(Object.values(r.res).every(v => v === 'ok') && Object.keys(r.res).length >= 15, 'chaque pièce atteignable à pied depuis l\'entrée : ' + Object.entries(r.res).map(([k, v]) => k + ' ' + v).join(', '));
+  // 7 b. (31/12/2026, l'audit : on circule sans accroc) le joueur ne traverse plus ceux qui sont debout ; la caméra ne passe
+  // ni dans un battant ouvert, ni dans un meuble haut ; tenu debout, le personnage dans la moitié haute de l'écran.
+  // DEFAUT=pousse (la poussée ôtée), DEFAUT=battant (les battants et les meubles ôtés des murs de la caméra), DEFAUT=visee
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, J = CL.jeu, j = CL.joueur, cam = CL.camera;
+    if (DEFAUT === 'pousse') S.pousser = () => {};
+    if (DEFAUT === 'battant') S._mc = S.L.murs;
+    if (DEFAUT === 'visee') S.visee.debout = 0;
+    // Nathan au café : on marche droit sur lui, deux secondes
+    S.tAct = 1e9; S.envoyer('nathan', 'cafe'); const g = S.gens.find(o => o.id === 'nathan');
+    for (let i = 0; i < 60 * 60 && !(g.tache && g.tache.arrive && g.mode === 'debout'); i++) CL.step(1);
+    const arrive = !!(g.tache && g.tache.arrive && g.mode === 'debout'), q = g.p.pos;
+    g.tache.t = 1e9; CL.teleporter(q.x - 0.2, q.z - 1.3, 0); CL.step(3);
+    let dMin = 9, bouge = 0; const gx = q.x, gz = q.z;
+    for (let i = 0; i < 150; i++) { const dx = q.x - j.pos.x, dz = q.z - j.pos.z, d = Math.hypot(dx, dz) || 1; j.update(1 / 60, dx / d, dz / d, 0.6, false, CL.col, i / 60); dMin = Math.min(dMin, Math.hypot(q.x - j.pos.x, q.z - j.pos.z)); }
+    bouge = Math.hypot(q.x - gx, q.z - gz); g.tache.t = 0; S.tAct = 10;
+    // les battants ouverts : le joueur d'un côté, dos au battant ; la caméra ne passe pas de l'autre côté
+    const coupe = (ax, az, bx, bz, cx, cz, dx, dz) => { const o = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px); return o(ax, az, bx, bz, cx, cz) * o(ax, az, bx, bz, dx, dz) < 0 && o(cx, cz, dx, dz, ax, az) * o(cx, cz, dx, dz, bx, bz) < 0; };
+    let essais = 0; const travers = [];
+    for (const [cx, cz, w, , rot] of S.V.tournees) for (const s of [-1, 1]) {
+      const nx = Math.sin(rot), nz = Math.cos(rot), px = cx + s * nx * 0.75, pz = cz + s * nz * 0.75;
+      if (!S.grille.libre(px, pz)) continue;
+      CL.teleporter(px, pz, Math.atan2(s * nx, s * nz)); CL.cam.pret = false; CL.cam.yaw = Math.atan2(s * nx, s * nz); CL.step(25);
+      if (Math.hypot(j.pos.x - px, j.pos.z - pz) > 0.3) continue;
+      essais++;
+      const tx = Math.cos(rot) * w / 2, tz = -Math.sin(rot) * w / 2, c = cam.position;
+      if (coupe(j.pos.x, j.pos.z, c.x, c.z, cx - tx, cz - tz, cx + tx, cz + tz)) travers.push(cx.toFixed(1) + ' ' + cz.toFixed(1));
+    }
+    // les meubles hauts : dos au meuble, à 60 cm ; la caméra n'est pas dedans
+    let meubles = 0; const dans = [];
+    for (const [a, b, c2, d] of S.V.hauts) for (const [px, pz, h] of [[(a + c2) / 2, b - 0.75, Math.PI], [(a + c2) / 2, d + 0.75, 0], [a - 0.75, (b + d) / 2, -Math.PI / 2], [c2 + 0.75, (b + d) / 2, Math.PI / 2]]) {
+      if (!S.grille.libre(px, pz) || !S.piece(px, pz) && !(px > S.bords.x0 && px < S.bords.x1 && pz > S.bords.z0 && pz < S.bords.z1)) continue;
+      CL.teleporter(px, pz, h); CL.cam.pret = false; CL.cam.yaw = h; CL.step(25);
+      if (Math.hypot(j.pos.x - px, j.pos.z - pz) > 0.3) continue;
+      meubles++; const c = cam.position;
+      if (c.x > a - 0.05 && c.x < c2 + 0.05 && c.z > b - 0.05 && c.z < d + 0.05) dans.push(px.toFixed(1) + ' ' + pz.toFixed(1));
+    }
+    // tenu debout : au milieu de Neptune, la tête du personnage à l'écran (0 : en haut, 1 : en bas)
+    const N = S.P.neptune; CL.teleporter((N.x0 + N.x1) / 2, N.z0 + 0.75 * (N.z1 - N.z0), Math.PI); CL.cam.pret = false; CL.cam.yaw = Math.PI; CL.step(60);
+    const v = new CL.Vecteur(j.pos.x, 1.72, j.pos.z).project(cam);
+    return { arrive, dMin, bouge, essais, travers, meubles, dans, hauts: S.V.hauts.length, tete: (1 - v.y) / 2, debout: cam.aspect < 1, r: j.r };
+  }, process.env.DEFAUT || '');
+  ok(r.arrive && r.dMin > 0.5 && r.bouge < 0.02, `on marche sur Nathan debout au café : arrêté à ${r.dMin.toFixed(2)} m de lui (avant : traversé, 0,00 m), il ne bouge pas (${(r.bouge * 100).toFixed(1)} cm)`);
+  ok(r.essais >= 12 && r.travers.length === 0, `dos à un battant ouvert (${r.essais} essais), la caméra ne passe jamais de l'autre côté (${r.travers.length} : ${r.travers.join(', ')})`);
+  ok(r.hauts >= 10 && r.meubles >= 10 && r.dans.length === 0, `dos à un meuble haut (${r.hauts} meubles, ${r.meubles} essais), la caméra n'entre jamais dedans (${r.dans.length} : ${r.dans.join(', ')})`);
+  if (r.debout) ok(r.tete < 0.47, `tenu debout, à Neptune, la tête du personnage à ${(r.tete * 100).toFixed(0)} % de la hauteur de l'écran (le regard plus bas : moins de 47 % ; avant, 52 %)`);
+  else console.log(`     (en large, la tête du personnage à ${(r.tete * 100).toFixed(0)} % de la hauteur)`);
+  // 7 c. (31/12/2026, le lieu dit qui est Solumatic) les quatre grandes affiches de l'entrée, posées dans le hall, et le logo ;
+  // ce qu'elles disent, lu sur la texture peinte : Soluphyto dit PHYTO (textes.js), jamais les deux chiffres sur la même
+  // case, ni « IA », ni « en règle » ; Soluphyto sur l'oriflamme ; la plaque de la porte, dehors. DEFAUT=affiche
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, H = S.P.hall, A = S.V.affiches, T = S.txt.affiches, P = S.peint;
+    const m = CL.scene.getObjectByName('affiches Solumatic'), U = m.geometry.attributes.uv, Pp = m.geometry.attributes.position, tex = CL.scene.getObjectByName('écrans Solumatic').userData.tex;
+    void tex.source.data; // (la texture peinte, si elle ne l'était pas encore)
+    // les panneaux dessinés dont la case est une grande affiche : relus dans le maillage (coordonnées de texture, place)
+    const C = S.cases, L = 1024, Ht = Math.max(...Object.values(C).map(c => c[1] + c[3])), poses = {};
+    for (let i = 0; i < U.count; i += 4) { const u = (U.getX(i) + U.getX(i + 3)) / 2 * L, v = (1 - (U.getY(i) + U.getY(i + 3)) / 2) * (Math.ceil(Ht / 4) * 4); for (const k in C) { if (!k.startsWith('aff:')) continue; const [x, y, w, h] = C[k]; if (u > x && u < x + w && v > y && v < y + h) poses[k] = [(Pp.getX(i) + Pp.getX(i + 3)) / 2, (Pp.getZ(i) + Pp.getZ(i + 3)) / 2]; } }
+    if (DEFAUT === 'affiche') delete poses['aff:soluphyto'];
+    const dansHall = Object.values(poses).filter(([x, z]) => x > H.x0 - 0.1 && x < H.x1 + 0.1 && z > H.z0 - 0.1 && z < H.z1 + 0.1).length;
+    const tout = k => (P[k] || []).join(' '), sp = tout('aff:soluphyto'), deux = Object.keys(P).filter(k => /2 000 domaines/.test(tout(k)) && /3 500 comptes/.test(tout(k)));
+    const interdits = Object.keys(P).filter(k => /\bIA\b|en règle|Pennylane/.test(tout(k)));
+    const atlas = CL.scene.getObjectByName('enseignes') || null; void atlas;
+    return { poses: Object.keys(poses), dansHall, logo: !!A.logo, sp, attendu: T.soluphyto.lignes.join(' '), vs: tout('aff:vitisoft'), vc: tout('aff:viticode'), lb: tout('aff:lebureau'), deux, interdits, ori: tout('kakemono'), petite: tout('soluphyto') };
+  }, process.env.DEFAUT || '');
+  ok(r.poses.length === 4 && r.dansHall === 4 && r.logo, `les quatre grandes affiches des outils dans l'entrée (${r.poses.join(', ')} ; ${r.dansHall} dans le hall), le logo face à la porte (${r.logo})`);
+  ok(r.sp.replace(/\s+/g, ' ').includes(r.attendu.replace(/\s+/g, ' ')) && /Soluphyto/.test(r.sp), `l'affiche Soluphyto dit PHYTO, mot pour mot (« ${r.attendu} »)`);
+  ok(/2 000 domaines chez Vitisoft/.test(r.vs) && /3 500 comptes Viticode/.test(r.vc) && r.deux.length === 0 && r.interdits.length === 0 && !/\d/.test(r.lb), `les deux chiffres sur deux affiches distinctes (jamais ensemble : ${r.deux.length}) ; Le bureau sans chiffre ni date (« ${r.lb} ») ; rien d'interdit (${r.interdits.join(', ') || 'aucun'})`);
+  ok(/Soluphyto/.test(r.ori) && /Soluphyto/.test(r.petite), `Soluphyto sur l'oriflamme de Soleil (« ${r.ori} ») et sur la petite affiche du couloir`);
+  // 7 d. (31/12/2026, la borne et l'écran) devant la borne de l'entrée, « Voir nos outils » : la carte du jeu, quatre outils,
+  // une fiche à la fois ; le lien de Soluphyto (LP_URL, sa source) ; les deux chiffres jamais dans la même fiche ; rien
+  // d'interdit ; fermée, le jeu reprend. L'écran de Kevin montre le jeu : « Regarder l'écran », le joueur s'y reconnaît,
+  // Kevin répond. DEFAUT=lien (le lien sans sa source)
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, B = S.V.borne, E = S.V.ecranJeu, D = document.getElementById('borne-solu'), etq = () => [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent).join(' | ');
+    if (DEFAUT === 'lien') S.txt.borne.outils.soluphyto.url = S.txt.borne.outils.soluphyto.url.split('?')[0];
+    CL.teleporter(B.x + 0.4, B.z + 0.1, -Math.PI / 2); CL.step(30);
+    const e1 = etq(); CL.agir(); CL.step(3);
+    const ouverte = D.open, fiches = {};
+    for (const k of ['vitisoft', 'lebureau', 'viticode', 'soluphyto']) { const b = D.querySelector(`[data-a="bs-outil:${k}"]`); if (!b) continue; b.click(); const f = D.querySelector('.bs-fiche'), a = f.querySelector('a'); fiches[k] = { t: f.textContent, a: a && { href: a.href, rel: a.rel, target: a.target, t: a.textContent }, choisi: D.querySelector('[aria-pressed="true"]').textContent }; }
+    const tout = D.textContent, cibles = [...D.querySelectorAll('button,a')].map(b => b.getBoundingClientRect().height), dans = D.getBoundingClientRect();
+    D.querySelector('[data-a="bs-fermer:1"]').click(); CL.step(3);
+    const fermee = !D.open;
+    // l'écran de Kevin
+    const kevin = S.gens.find(g => g.id === 'kevin'); S.joueursBF = null; S.placerSelon(kevin, 'poste');
+    S.tAct = 1e9; CL.teleporter(E.x, E.z, Math.atan2(E.ex - E.x, E.ez - E.z)); CL.step(30); S.tBulle = 0; kevin.tParle = 60;
+    const e2 = etq(); CL.agir(); CL.step(20);
+    const moi = S.accueil.moi.el.textContent, moiVu = S.accueil.moi.vu && S.accueil.moi.el.classList.contains('moi'); CL.step(180);
+    const dev = kevin.etq.el.textContent; S.tAct = 10; CL.step(200);
+    return { e1, ouverte, fiches, tout, cibles: Math.min(...cibles), large: innerWidth, dans: dans.left >= 0 && dans.right <= innerWidth && dans.top >= 0 && dans.bottom <= innerHeight, fermee, e2, moi, moiVu, dev, kevinLa: kevin.etat === 'poste' };
+  }, process.env.DEFAUT || '');
+  {
+    const F = r.fiches, sp = F.soluphyto || {};
+    ok(/Voir nos outils/.test(r.e1) && r.ouverte && Object.keys(F).length === 4 && Object.entries(F).every(([k, f]) => f.t.length > 60) && r.fermee, `devant la borne de l'entrée, « ${r.e1} » : la carte s'ouvre, quatre outils (${Object.values(F).map(f => f.choisi).join(', ')}), une fiche chacun ; « Fermer » la referme (${r.fermee})`);
+    ok(!!sp.a && /[?&]source=jeu-tournee-generale/.test(sp.a.href) && /noopener/.test(sp.a.rel) && sp.a.target === '_blank' && !F.vitisoft.a && !F.viticode.a && !F.lebureau.a, `le bouton de Soluphyto (« ${sp.a && sp.a.t} ») mène à ${sp.a && sp.a.href} (sa source, rel=noopener) ; aucun autre lien`);
+    ok(/2 000 domaines chez Vitisoft/.test(F.vitisoft.t) && /3 500 comptes Viticode/.test(F.viticode.t) && !Object.values(F).some(f => /2 000 domaines/.test(f.t) && /3 500 comptes/.test(f.t)) && !/\bIA\b|en règle|Pennylane|prise en main/i.test(Object.values(F).map(f => f.t).join(' ')) && !/\d/.test(F.lebureau.t.replace('24', '')), 'les deux chiffres chacun dans sa fiche, jamais ensemble ; Le bureau sans chiffre ; ni « IA », ni « en règle », ni plateforme nommée');
+    ok(r.cibles >= 44 && r.dans, `la carte tient dans l'écran (${r.large} px de large), ses boutons font au moins 44 px de haut (${r.cibles.toFixed(0)})`);
+    ok(/Regarder l'écran/.test(r.e2) && /mon domaine/.test(r.moi) && r.moiVu && r.kevinLa && /^Kevin : Chut\. On teste\./.test(r.dev), `à Jupiter, « ${r.e2} » : le joueur (« ${r.moi} »), puis Kevin (« ${r.dev} »)`);
+  }
+  // 7 e. (31/12/2026, la visite guidée) près d'Alice à son poste, « Faire le tour des bureaux » : elle se lève, marche devant,
+  // attend qu'on la rejoigne, s'arrête cinq fois (deux répliques chacune), fait jouer un coup de baby-foot, finit devant la
+  // borne (la réplique de Soluphyto : PHYTO.titre), retourne s'asseoir ; le succès du carnet ; pendant la visite, personne
+  // d'autre ne parle ; si l'on traîne, elle attend ; l'objectif dit qui suivre, puis revient. Appelée depuis la borne :
+  // elle vient à l'entrée ; « Arrêter la visite » : elle rentre. DEFAUT=arret (un arrêt sauté)
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, A = S.accueil, J = CL.jeu, j = CL.joueur, H = J.hud, etq = () => [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent).join(' | ');
+    J.minutes = 2 * 1440 + 9 * 60 + 30; S.horaires(true); // (9 h 30 : la visite dure une heure du jeu, loin du déjeuner)
+    for (const g of S.gens) S.placerSelon(g, 'poste'); S.joueursBF = null; S.tAct = 1e9; CL.step(5);
+    const al = S.gens.find(g => g.id === 'alice'), obj0 = H.objTxt, niv0 = CL.succes.niveau('visite');
+    const pres = (x, z, r = 1.3) => { for (let a = 0; a < 16; a++) { const px = x + Math.sin(a * 0.8) * r, pz = z + Math.cos(a * 0.8) * r; if (S.grille.libre(px, pz) && S.libre(px, pz, x, z)) { CL.teleporter(px, pz, Math.atan2(x - px, z - pz)); return true; } } return false; };
+    pres(al.home.x, al.home.z, 1.5); CL.step(20);
+    const e1 = etq(); CL.agir(); CL.step(2);
+    const T = A.tour; if (!T) return { e1, lancee: false };
+    if (DEFAUT === 'arret') T.ordre = T.ordre.slice(1);
+    const guide = T.g.id, objVisite = H.objTxt, autres = new Set(), phases = [], dits = [];
+    let pauseTenue = null, n = 0, tPrec = new Map(S.gens.map(g => [g, g.etq.t])), dernier = null;
+    for (; n < 60 * 600 && A.tour; n++) {
+      const g = T.g, ph = T.phase; if (phases[phases.length - 1] !== ph) phases.push(ph);
+      if (T.derniere !== dernier) { dernier = T.derniere; dits.push(dernier); }
+      // la première marche : on reste en arrière, elle doit s'arrêter et attendre
+      if (ph === 'marche' && pauseTenue == null && T.i >= 1) { if (g.pause) { const x0 = g.p.pos.x, z0 = g.p.pos.z; CL.step(120); pauseTenue = Math.hypot(g.p.pos.x - x0, g.p.pos.z - z0); pres(g.p.pos.x, g.p.pos.z, 1.6); } CL.step(1); continue; }
+      if ((ph === 'marche' && n % 45 === 0 && pauseTenue != null) || (ph === 'attend' && n % 20 === 0)) pres(g.p.pos.x, g.p.pos.z, 1.6);
+      if (ph === 'jeu' && A.tTir <= 0 && A.tirs === T.tirs) { CL.teleporter(S.V.babyfoot.x + 1.2, S.V.babyfoot.z + 0.3, -Math.PI / 2); CL.step(10); T.etqCoup = etq(); CL.agir(); }
+      CL.step(1);
+      for (const o of S.gens) { if (o !== g && o.etq.t > (tPrec.get(o) || 0) + 0.5) autres.add(o.id); tPrec.set(o, o.etq.t); }
+    }
+    const fini = !A.tour, objApres = H.objTxt;
+    for (let i = 0; i < 60 * 90 && !(al.mode === 'assis' && al.siege === al.home); i++) CL.step(1);
+    const res = { e1, lancee: true, guide, objVisite, obj0, objApres, faits: T.faits, lignes: T.lignes, dits, coup: !!T.coup, etqCoup: T.etqCoup, pauseTenue, pauses: T.pauses || 0, fini, n, autres: [...autres], phases: [...new Set(phases)], rassise: al.mode === 'assis' && al.siege === al.home, niv0, niv1: CL.succes.niveau('visite'), faites: A.faites, phyto: S.txt.visite.phyto, finDevantBorne: Math.hypot(j.pos.x - S.V.borne.x, j.pos.z - S.V.borne.z) };
+    // depuis la borne : elle vient ; « Arrêter la visite »
+    const B = S.V.borne, D = document.getElementById('borne-solu'); CL.teleporter(B.x + 0.4, B.z + 0.1, -Math.PI / 2); CL.step(30); CL.agir(); CL.step(3);
+    const bouton = D.querySelector('[data-a^="bs-visite"]'); if (bouton) bouton.click(); CL.step(3);
+    const T2 = A.tour; res.borne = { bouton: !!bouton, lancee: !!T2, sens: T2 && T2.sens, ferme: !D.open };
+    if (T2) {
+      let vient = false; for (let i = 0; i < 60 * 120 && A.tour && !(T2.phase === 'dit' && T2.g.mode === 'debout' && Math.hypot(T2.g.p.pos.x - B.x, T2.g.p.pos.z - B.z) < 3); i++) { CL.step(1); if (T2.g.mode === 'marche') vient = true; }
+      res.borne.vient = vient; res.borne.arrivee = Math.hypot(T2.g.p.pos.x - B.x, T2.g.p.pos.z - B.z);
+      // (on la regarde : une étiquette hors de l'écran ne se montre pas)
+      for (let i = 0; i < 60 * 30 && !/Arrêter la visite/.test(etq()); i++) { if (i % 60 === 0) { pres(T2.g.p.pos.x, T2.g.p.pos.z, 1.9); CL.cam.pret = false; CL.cam.yaw = j.h; } CL.step(1); }
+      res.borne.etq = etq(); CL.agir(); CL.step(5); res.borne.arretee = !A.tour; res.borne.mot = T2.g.etq.el.textContent; res.borne.niv = CL.succes.niveau('visite'); res.borne.faites = A.faites;
+      for (let i = 0; i < 60 * 90 && !(al.mode === 'assis' && al.siege === al.home); i++) CL.step(1);
+      res.borne.rassise = al.mode === 'assis' && al.siege === al.home;
+    }
+    // à 11 h 45, Alice déjeune bientôt : elle ne guide pas (une autre, ou personne)
+    J.minutes = 2 * 1440 + 11 * 60 + 45; S.horaires(true); for (const g of S.gens) if (g.etat === 'poste') S.placerSelon(g, 'poste'); CL.step(5);
+    const gm = A.guide(); res.midi = gm ? gm.id : null; res.midiTient = !gm || S.tient(gm, 80);
+    J.minutes = 2 * 1440 + 10 * 60; S.horaires(true); CL.step(5);
+    S.tAct = 10;
+    return res;
+  }, process.env.DEFAUT || '');
+  ok(r.lancee && /Faire le tour des bureaux/.test(r.e1) && r.guide === 'alice', `près d'Alice à son poste, « ${r.e1} » : la visite part (guide : ${r.guide})`);
+  if (r.lancee) {
+    ok(r.fini && r.faits.join(' ') === 'saturne jupiter atlas atelier soleil' && r.lignes === 14, `cinq arrêts dans l'ordre (${r.faits.join(', ')}), ${r.lignes} répliques (14 : le départ, deux par arrêt, le but, Soluphyto, la borne), finie en ${(r.n / 60).toFixed(0)} s`);
+    ok(r.pauses >= 1 && r.pauseTenue != null && r.pauseTenue < 0.05, `on traîne : elle s'arrête et attend (${r.pauses} fois ; ${r.pauseTenue == null ? 'jamais' : (r.pauseTenue * 100).toFixed(0) + ' cm en deux secondes'})`);
+    ok(r.coup && /Jouer un coup/.test(r.etqCoup), `à Atlas, « ${r.etqCoup} » : le coup de baby-foot joué (${r.coup})`);
+    ok(r.dits.includes(r.phyto) && /Soluphyto/.test(r.phyto) && r.finDevantBorne < 5, `la dernière réplique dit Soluphyto (« ${r.phyto} »), devant la borne (${r.finDevantBorne.toFixed(1)} m)`);
+    ok(r.autres.length === 0, `pendant la visite, personne d'autre ne parle (${r.autres.join(', ') || 'aucune autre bulle'})`);
+    ok(/suivez Alice/.test(r.objVisite) && r.objApres === r.obj0, `l'objectif pendant la visite (« ${r.objVisite} »), rendu ensuite (« ${r.objApres} »)`);
+    ok(r.niv0 === 0 && r.niv1 >= 1 && r.faites === 1 && r.rassise, `le succès « visite » gagné (${r.niv0} -> ${r.niv1}) ; Alice retourne s'asseoir (${r.rassise})`);
+    const b = r.borne;
+    ok(b.bouton && b.lancee && b.sens === 1 && b.ferme && b.vient && b.arrivee < 3, `depuis la borne, « Faire le tour des bureaux » : la carte se ferme, Alice vient à l'entrée (à ${b.arrivee == null ? '?' : b.arrivee.toFixed(1)} m de la borne)`);
+    ok(r.midiTient, `à 11 h 45, ne guide que qui reste encore une heure à son poste (${r.midi || 'personne'})`);
+    ok(/Arrêter la visite/.test(b.etq || '') && b.arretee && /prochaine fois/.test(b.mot || '') && b.faites === 1 && b.rassise, `« Arrêter la visite » : elle dit « ${b.mot} », rentre s'asseoir (${b.rassise}) ; pas de second succès (${b.faites} visite faite ; étiquette « ${b.etq} »)`);
+  }
+  // 7 f. (31/12/2026, la journée qui se voit) à 12 h 40, le déjeuner servi devant ceux qui sont à table à Mars, plus rien à
+  // 15 h ; à 9 h 30 un jeudi, le point d'équipe à Mercure, pas le samedi ; le sapin d'Atlas ; huit voitures au parking,
+  // les cinq nouvelles au bout de la liste (les numéros de sauvegarde des autres ne bougent pas). DEFAUT=repas
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, J = CL.jeu, j0 = 2 * 1440, aTable = () => S.gens.filter(g => g.etat === 'repas' && g.mode === 'assis' && S.V.repas.includes(g.siege)).length;
+    const plats = () => { const m = S.plats, e = m.instanceMatrix.array; let n = 0; for (let i = 0; i < m.count; i += 2) if (Math.abs(e[i * 16]) + Math.abs(e[i * 16 + 2]) > 0.01) n++; return m.visible ? n : 0; };
+    J.minutes = j0 + 12 * 60 + 40; S.horaires(true); CL.step(40); if (DEFAUT === 'repas') S.plats.visible = false;
+    const midi = { table: aTable(), plats: plats() };
+    J.minutes = j0 + 15 * 60; S.horaires(true); CL.step(40); const apm = plats();
+    const point = jour => { J.minutes = jour * 1440 + 9 * 60 + 29; S.horaires(true); S.pointJour = -1; S.tAct = 0.2; let n = 0; for (let i = 0; i < 60 * 70; i++) { CL.step(1); n = Math.max(n, S.gens.filter(g => g.tache && g.tache.type === 'reunion' && g.tache.arrive && g.mode === 'assis').length); } return n; };
+    const jeudi = point(2), samedi = point(4);
+    J.minutes = j0 + 10 * 60; S.horaires(true); S.tAct = 10; CL.step(10);
+    const P = CL.monde.lieux.solumatic, pk = P.site.park, G = CL.GAREES, sur = G.filter(g => g.z > pk[0] && g.z < pk[1] && g.x > S.bords.x0 - 2 && g.x < S.bords.x1 + 6);
+    return { midi, apm, jeudi, samedi, sapin: !!S.V.sapin && S.V.boites.some(b => S.V.sapin[0] > b[0] && S.V.sapin[0] < b[2] && S.V.sapin[1] > b[1] && S.V.sapin[1] < b[3]), parking: sur.length, ids: sur.map(g => +g.id.slice(1)).sort((a, b) => a - b), total: G.length };
+  }, process.env.DEFAUT || '');
+  ok(r.midi.table >= 3 && r.midi.plats === r.midi.table && r.apm === 0, `12 h 40 : ${r.midi.table} à table à Mars, ${r.midi.plats} repas servis devant eux ; à 15 h, la table débarrassée (${r.apm})`);
+  ok(r.jeudi >= 3 && r.samedi === 0, `9 h 30, jeudi : le point d'équipe à Mercure (${r.jeudi} assis) ; samedi : personne (${r.samedi})`);
+  ok(r.sapin, 'le sapin de décembre à Atlas, qu\'on ne traverse pas');
+  ok(r.parking === 8 && r.ids.slice(3).every(i => i >= r.total - 5), `huit voitures sur le parking (${r.parking}) ; les cinq nouvelles au bout de la liste (${r.ids.join(', ')} sur ${r.total})`);
   // 8. les captures de chaque pièce, à hauteur d'homme ; ce que ça coûte
   const pieces = {
     entree: ['hall', 0.5, 0.5, -1.9], support: ['atelier', 0.18, 0.15, 2.4], soleil: ['soleil', 0.75, 0.82, -2.2], atlas: ['atlas', 0.15, 0.85, 1.6],
@@ -13595,6 +13776,18 @@ if (scenario === 'solumatic') {
     return { dedans: J.dedans, isoles: !!CL.isoles, n: CL.scene.children.length, toit: CL.monde.toitSolu.visible };
   });
   ok(!r.dedans && !r.isoles && r.toit, `on ressort même fermé : dehors, les objets du dehors revenus (${r.n} objets)`);
+  // 10 b. la borne marche aussi la nuit, les bureaux vides (23 h) : on entre, la carte s'ouvre, son écran reste allumé
+  r = await ev(() => {
+    const S = CL.solu, LS = CL.monde.lieux.solumatic, J = CL.jeu, B = S.V.borne, D = document.getElementById('borne-solu');
+    J.minutes = 2 * 1440 + 23 * 60; CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(40); CL.agir(); CL.finirGeste(); CL.step(30);
+    CL.teleporter(B.x + 0.4, B.z, -Math.PI / 2); CL.step(30); CL.agir(); CL.step(3);
+    const ouverte = D.open, la = S.gens.filter(g => g.etat !== 'absent').length, visite = !!D.querySelector('[data-a^="bs-visite"]');
+    if (D.open) D.close(); CL.step(3);
+    CL.teleporter(S.L.dedans.x, S.L.dedans.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(30);
+    J.minutes = 2 * 1440 + 10 * 60; CL.step(30);
+    return { ouverte, la, visite, dehors: !J.dedans };
+  });
+  ok(r.ouverte && r.la === 0 && !r.visite && r.dehors, `23 h, les bureaux vides (${r.la} personne) : la borne s'ouvre quand même (${r.ouverte}), sans proposer de visite (${r.visite})`);
   // 11. le bâtiment d'après les photos de Teddy (18/12/2026), relevé dans ce qui est dessiné (les sommets, leur couleur,
   // leur matière) : dehors, l'enduit crème (crepi) de la façade nord et ses lés en relief (une bande entre deux fenêtres,
   // et aux deux bouts) ; au sud, le parement de pierre (tuffeau) de l'angle à la cloison de Soleil, l'enseigne ; dedans,
