@@ -10,3 +10,5 @@ Le bureau au fil des jours (Teddy, 28/11/2026 : « les tâches de la mission 1 d
 (12/12/2026) `ORDRE` compte `vrac` (la mission 5) ; sa consigne du jour (`VRAC.consigne`) tant que le chenin n'est pas livré.
 
 (27/12/2026) `ORDRE` compte `mise` ; sa consigne : `MISE.consigne`.
+
+(31/12/2026) `faits()` : la commande de la coopérative (mission 5) une fois signée, à son heure (`vrac.minSign`), « Signée en ligne » puis « Livrée » (`VRAC.fait`).

@@ -65,3 +65,5 @@ Les bancs du 2 au 12/12/2026 : `.claude/rules/essai-anciens.md`.
 (28/12/2026) Trois bancs neufs : `ouverture` (390x844, seul : il mesure le temps réel), `libre`, `livraisons-caves` ; leurs défauts dans main.md et souterrain.md.
 
 (31/12/2026) `premiere` : la première visite, comptée et non chronométrée (8 grands textes de fragment au plus, aucun programme refait de haut à moyen). Un temps à froid se mesure avec un Chrome neuf et des shaders rendus uniques : le Mac garde ceux des visites d'avant, `ouverture` en profite.
+
+(31/12/2026, audit M456) Contrôles neufs : `lendemain` (bouclées : l'objectif et la balise au lit ; la partie bouclée rechargée, « Continuer »), `vrac` (le jeudi 24 au soir « Lundi, 8 h » et une seule nuit jusqu'au lundi 28 ; la mission qui commence un jour ouvré ; « Fait » ; les ventes du jour ; l'écran DRM ; à 390 px `T5.couvre` pour « Sortir », le pied du ticket), `soiree` (le lit refusé au début du bal, permis une fois dansé ou à 19 h 21), `embouteillage PARTIE=reprises` (la remorque chargée dételée).

@@ -123,3 +123,5 @@ Teddy : « que la page d'accueil ne rame pas et nous montre un chargement ». To
 `roder` cache le monde (`layers.mask = 0`) pour le dessiner par petits lots : `rendreCaches()` le rend d'un coup quand la partie part. Sans lui, 208 objets manquaient aux premières images (banc `post`).
 
 (31/12/2026) Après `charge.finir`, `preparerCaves()` prépare les programmes des Caves pendant que le joueur est à l'accueil (`mesures.caves` : l'heure de la fin) ; la boucle prend le relais en jeu (souterrain.md).
+
+(31/12/2026, audit M456) `dormir` : la mission 5 qui commence ou attend la coopérative fait passer d'un coup les jours où elle est fermée (`vrac.reveil`, `saut5`).
