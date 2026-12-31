@@ -355,6 +355,10 @@
 //             imposé (?meteo=, CL.meteo.forcer), la neige et le givre dans les matières, les flocons (un appel de dessin, aucun
 //             programme compilé en changeant de temps), la brume qui se rapproche, le ciel (bleu à midi, gris sous la neige,
 //             bleu profond la nuit, pas magenta), le succès « neige », rien dans le bureau ; captures
+//   prevente  la bascule de la prévente de Soluphyto (31/12/2026) : l'horloge de la page posée de chaque côté de minuit, heure
+//             de Paris ; après, plus un mot de la prévente (l'accueil, l'appli du téléphone avant et pendant la mission 2,
+//             la carte de fin de la mission 2), le lien vers soluphyto.fr avec sa source ; avant, l'inverse
+//             (DEFAUT=prevente|apres : une bascule qui ne se ferait pas)
 //   securite  l'audit de sécurité (24/12/2026) : la politique de sécurité du contenu de la page, les liens sortants, le cadre
 //             de Tally, aucun secret ; le nom du domaine piégé (à la saisie, dans le navigateur, dans chaque écran écrit en
 //             HTML) ; les fichiers d'import piégés (prototype, nombres infinis, tableaux géants, types, autres clés) ; le
@@ -419,6 +423,14 @@ const HORS_JEU = /Failed to load resource: net::ERR_|AudioContext encountered an
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !HORS_JEU.test(m.text())) erreurs.push(m.type() + ': ' + m.text()); });
 const LENT = Number(process.env.LENT || 1);
 if (LENT > 1) await page.emulateCPUThrottling(LENT);
+// (le banc prevente : l'horloge de la page posée par l'adresse, ?horloge=<millisecondes>, avant tout script du jeu ; le jeu,
+// lui, ne lit pas ce paramètre)
+if (scenario === 'prevente') await page.evaluateOnNewDocument(() => {
+  const m = /[?&]horloge=(\d+)/.exec(location.search); if (!m) return;
+  const R = Date, d = Number(m[1]) - R.now(), now = () => R.now() + d;
+  class Horloge extends R { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } }
+  window.Date = Horloge;
+});
 // (HTML : une autre page construite, pour comparer avant et après ; AA=0 ou 1 : l'anticrénelage imposé)
 await page.goto('file://' + (process.env.HTML || join(root, 'index.html')) + '?' + [process.env.QUALITE ? 'qualite=' + process.env.QUALITE : '', process.env.AA ? 'aa=' + process.env.AA : ''].filter(Boolean).join('&'), { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction(() => window.CL, { timeout: 180000 }); // (sous la charge des bancs en parallèle, le démarrage peut dépasser une minute)
@@ -2984,6 +2996,60 @@ if (scenario === 'contre') {
   await vue([3.5, 3.5, 5.5, 1.36, 0, 0.2]);
   await capture('neutre-dessus');
   await ev(() => { CL.photo(); CL.ctrl.clav.x = CL.ctrl.clav.y = 0; CL.ctrl.combiner(); delete CL.col.resoudre; delete CL.col.rangs; delete CL.mobilier.heurter; delete CL.tr.heurter; });
+}
+
+if (scenario === 'prevente') {
+  // La bascule de la prévente de Soluphyto (31/12/2026). `EN_PREVENTE` (textes.js) se décide au chargement de la page, d'après
+  // l'horloge du navigateur : le banc joue les deux côtés de minuit, heure de Paris, l'horloge posée par l'adresse
+  // (?horloge=, plus haut). Après (0 h 01, le 1er janvier 2027) : plus un mot de la prévente à l'écran (l'accueil, l'appli
+  // Soluphyto du téléphone avant et pendant la mission 2, son export, la carte de fin de la mission 2), le prix d'après, le
+  // lien vers soluphyto.fr avec sa source, aucun lien vers la page de prévente. Avant (23 h 40, le 31 décembre 2026) :
+  // l'inverse. Jamais « en règle ». DEFAUT=prevente : la page d'« après » chargée à l'heure d'avant (une bascule qui ne se
+  // ferait pas) ; DEFAUT=apres : l'inverse.
+  const DEFAUT = process.env.DEFAUT || '', base = page.url().split('?')[0];
+  const PREVENTE = /4,99|pr[ée]vente|pr[ée]inscri|Ouverture le|ouvr(?:e|ira) le 1er|passe au numérique/i, APRES_MOTS = /9,99 € HT\/mois/, SOURCE = /[?&]source=jeu-tournee-generale\b/;
+  const lire = sel => ev(s => { const e = document.querySelector(s); return { t: e ? e.innerText.replace(/\s+/g, ' ').trim() : '', liens: e ? [...e.querySelectorAll('a[href]')].filter(a => !a.hidden && a.offsetParent).map(a => [a.textContent.trim(), a.href, a.target, a.rel]) : [] }; }, sel);
+  const tel = async app => { await ev(a => { const t = CL.jeu.tel; if (t.ouvert) t.fermer(); t.ouvrir(a); }, app); await new Promise(r => setTimeout(r, 500)); return lire('#app'); };
+  const phase = async (cote, quand) => {
+    const apres = cote === 'apres', nom = apres ? 'après (0 h 01, le 1er janvier 2027)' : 'avant (23 h 40, le 31 décembre 2026)';
+    // une page neuve à l'heure voulue : rien de gardé de l'autre côté de minuit
+    await page.goto('about:blank');
+    { const c = await page.createCDPSession(); await c.send('Storage.clearDataForOrigin', { origin: 'file://', storageTypes: 'local_storage' }); await c.detach(); }
+    await page.goto(`${base}?qualite=faible&meteo=beau&horloge=${quand}`, { waitUntil: 'load', timeout: 120000 });
+    await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+    await new Promise(r => setTimeout(r, 1200));
+    const h = await ev(() => [new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }), !CL.SAUVE.partie, Object.keys(CL.SAUVE.gagnees).length]);
+    ok(h[1] && h[2] === 0, `${nom} : l'horloge de la page dit ${h[0]} (heure de Paris), la partie est neuve`);
+    const vus = {};
+    vus.accueil = await lire('#accueil'); await capture(`${cote}-1-accueil`);
+    await ev(() => { CL.jouer(); CL.step(30); });
+    vus['Soluphyto avant la mission 2'] = await tel('phyto'); await capture(`${cote}-2-telephone-avant`);
+    await ev(() => CL.jeu.tel.fermer());
+    await ev(() => CL.jeu.finMission2()); await new Promise(r => setTimeout(r, 700));
+    vus['la carte de fin de la mission 2'] = await lire('.carte-fin'); await capture(`${cote}-3-fin-mission2`);
+    await ev(() => { document.getElementById('continuer').click(); });
+    await ev(() => { CL.versMission2(); CL.step(60); });
+    const actif = await ev(() => CL.jeu.traitement.actif);
+    vus['Soluphyto pendant la mission 2'] = await tel('phyto'); await capture(`${cote}-4-telephone-mission2`);
+    await ev(() => { const b = document.querySelector('#app [data-a="rp-export"]'); if (b) b.click(); }); await new Promise(r => setTimeout(r, 400));
+    vus['l\'export de Soluphyto'] = await lire('#app'); await capture(`${cote}-5-telephone-export`);
+    await ev(() => CL.jeu.tel.fermer());
+    ok(actif && /Noter un traitement/.test(vus['Soluphyto pendant la mission 2'].t) && vus['Soluphyto pendant la mission 2'].t !== vus['Soluphyto avant la mission 2'].t, `${nom} : la mission 2 est en cours (${actif}), l'appli montre le registre (« ${vus['Soluphyto pendant la mission 2'].t.slice(0, 70)} »)`);
+    for (const [ou, v] of Object.entries(vus)) {
+      const lp = v.liens.filter(l => /soluphyto\.fr|doc\.solumatic\.fr/.test(l[1])), bons = lp.filter(l => (apres ? /^https:\/\/soluphyto\.fr\//.test(l[1]) : /^https:\/\/doc\.solumatic\.fr\/registre-phyto/.test(l[1])) && SOURCE.test(l[1]) && l[2] === '_blank' && /noopener/.test(l[3]));
+      const mots = (v.t.match(new RegExp(PREVENTE.source, 'gi')) || []).join(', ');
+      if (apres) ok(v.t.length > 20 && !mots && lp.length >= 1 && bons.length === lp.length && lp.every(l => !PREVENTE.test(l[0])), `${nom}, ${ou} : plus un mot de la prévente${mots ? ' (« ' + mots + ' »)' : ''} ; le lien « ${lp.map(l => l[0]).join(' », « ')} » mène à ${lp.map(l => l[1]).join(', ') || 'rien'}`);
+      else ok(v.t.length > 20 && !!mots && !/est numérique depuis|Découvrir Soluphyto/.test(v.t) && lp.length >= 1 && bons.length === lp.length, `${nom}, ${ou} : la prévente se dit (« ${mots} ») ; le lien « ${lp.map(l => l[0]).join(' », « ')} » mène à ${lp.map(l => l[1]).join(', ') || 'rien'}`);
+      ok(!/en règle/i.test(v.t), `${nom}, ${ou} : jamais « en règle »`);
+    }
+    // le prix : celui d'après seul, ou les deux avec la date ; l'appli n'est pas dite ouverte avant l'heure
+    const prix = vus['Soluphyto avant la mission 2'].t + ' ' + vus['la carte de fin de la mission 2'].t, m2 = vus['Soluphyto pendant la mission 2'].t;
+    if (apres) ok(APRES_MOTS.test(vus['Soluphyto avant la mission 2'].t) && APRES_MOTS.test(vus['la carte de fin de la mission 2'].t) && /est numérique depuis le 1er janvier 2027/.test(vus.accueil.t) && /Données fictives/.test(m2), `${nom} : « 9,99 € HT/mois » dans l'appli et sur la carte de fin, « numérique depuis le 1er janvier 2027 » à l'accueil, « Données fictives » sous le registre`);
+    else ok(/4,99 € HT\/mois jusqu'au 31\/12\/2026, ensuite 9,99 € HT\/mois/.test(prix) && /Je me préinscris/.test(prix) && /Aperçu de l'application, données fictives\. Ouverture le 1er janvier 2027\./.test(m2), `${nom} : « 4,99 € HT/mois jusqu'au 31/12/2026, ensuite 9,99 € HT/mois », « Je me préinscris », et sous le registre « Aperçu de l'application, données fictives. Ouverture le 1er janvier 2027. »`);
+  };
+  const MINUIT = Date.parse('2027-01-01T00:00:00+01:00'), AVANT = MINUIT - 20 * 60000, APRES = MINUIT + 60000;
+  await phase('apres', DEFAUT === 'prevente' ? AVANT : APRES);
+  await phase('avant', DEFAUT === 'apres' ? APRES : AVANT);
 }
 
 if (scenario === 'partage') {

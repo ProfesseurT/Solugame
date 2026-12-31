@@ -54,6 +54,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'sauvegarde', '390x844', 'sauvegarde']).then(r => ({ ...r, nom: 'sauvegarde, reprise et missions rejouées' })),
   lancer(['scripts/essai.mjs', 'partie', '390x844', 'partie']).then(r => ({ ...r, nom: 'Ma partie : exporter, importer, recommencer' })),
   lancer(['scripts/essai.mjs', 'partage', '390x844', 'partage']).then(r => ({ ...r, nom: 'le partage : aperçu du lien, appareil photo, carte postale, carte de mission' })),
+  lancer(['scripts/essai.mjs', 'prevente', '390x844', 'prevente']).then(r => ({ ...r, nom: 'la bascule de la prévente de Soluphyto : avant et après minuit, les textes, les liens' })),
   lancer(['scripts/essai.mjs', 'carnet', '390x844', 'carnet']).then(r => ({ ...r, nom: 'le carnet : succès, bandeau, appli, garde' })),
   lancer(['scripts/essai.mjs', 'carnet2', '390x844', 'carnet2']).then(r => ({ ...r, nom: 'le carnet, la suite : les succès joués par le vrai chemin (commerce, village, volant, bêtes, caisse)' })),
   lancer(['scripts/essai.mjs', 'domaine-nom', '1280x800', 'domaine-nom']).then(r => ({ ...r, nom: 'le domaine au nom du joueur (l\'accueil, Ma partie, les textes, le portable, le SMS, l\'arche et le van repeints, l\'export)' })),
