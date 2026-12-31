@@ -19,6 +19,7 @@ import { perso, persoPas, tirerApparence, OS, CHEVEUX } from './perso.js';
 import { Pieton } from './pieton.js';
 import { logoSolumatic } from './logo.js';
 import { SOLUMATIC as TXT, EQUIPE } from './textes.js';
+import { AccueilSolu } from './solumatic-visite.js';
 import { $, hasard, jourDe, heureDe, ouvert, dateJeu, HORAIRES, angle, lisse, ferie } from './outils.js';
 
 // Le plan en mètres : u vers la droite du plan (l'ouest), v vers le bas (le nord), depuis l'angle intérieur en haut à
@@ -145,7 +146,7 @@ const L_E = [256, 144], L_TB = [256, 160], L_AF = [96, 136];
 const TAILLES = {
   plan: [280, 380], kakemono: [128, 320], tele: [400, 225], appels: [400, 225], kanban: [336, 200], logo: [512, 121],
   code: L_E, code2: L_E, build: L_E, crm: L_E, priseEnMain: L_E, tickets: L_E, visio: L_E, logiciel: L_E, donnees: L_E, site: L_E,
-  partenaires: L_E, bureau: L_E, bienvenue: L_E, teleMercure: L_E, mail: L_E, factures: L_E,
+  partenaires: L_E, bureau: L_E, bienvenue: L_E, teleMercure: L_E, mail: L_E, factures: L_E, borne: L_E, jeu: L_E,
   'tb:support': L_TB, 'tb:jupiter': L_TB, 'tb:saturne': L_TB, 'tb:mercure': L_TB, 'tb:formation': L_TB, 'tb:venus': L_TB,
   vitisoft: L_AF, viticode: L_AF, lebureau: L_AF, soluphyto: L_AF, vignes: L_AF, chateau: L_AF, equipe: L_AF, calendrier: L_AF,
   liege: [160, 112], horloge: [96, 96], spot: [24, 24], chat: L_AF, defib: [64, 80], extinct: [48, 48], baes: [64, 28], enFormation: [128, 36], led: [16, 16],
@@ -216,6 +217,24 @@ function peindre(c) {
   const mobile = (cx, cy, k, accent) => { arr(cx - k * 0.52, cy - k, k * 1.04, k * 2, k * 0.16, '#ffffff'); R(cx - k * 0.42, cy - k * 0.8, k * 0.84, k * 1.5, '#33363d'); for (let i = 0; i < 4; i++) { rond(cx - k * 0.28, cy - k * 0.58 + i * k * 0.36, k * 0.08, i === 1 ? accent : '#8a8f96'); R(cx - k * 0.14, cy - k * 0.64 + i * k * 0.36, k * 0.46, k * 0.12, i === 1 ? accent : '#8a8f96'); } };
   const VERT_P = '#1f5a45';
   const P = {
+    // (31/12/2026) l'écran de la borne de l'entrée : le logo, les quatre outils, « Touchez l'écran »
+    borne(x, y, w, h) {
+      R(x, y, w, h, '#ffffff'); logoSolumatic(c, x + 10, y + 8, 92); T(TXT.borne.ecran[0], x + w - 12, y + 20, 13, '#2b2d31', true, 'right');
+      Object.entries(TXT.affiches).forEach(([k, A], i) => { const tx = x + 8 + i * 61, f = { vitisoft: '#8e2c48', lebureau: ORANGE, viticode: '#2b2d31', soluphyto: VERT_P }[k]; arr(tx, y + 38, 57, 66, 5, f); T(A.titre, tx + 28.5, y + 90, 10, '#ffffff'); if (k === 'vitisoft') grappe(tx + 28.5, y + 62, 12); else if (k === 'lebureau') mobile(tx + 28.5, y + 60, 14, ORANGE); else if (k === 'viticode') qr(tx + 28.5, y + 60, 14, '#ffffff'); else feuille(tx + 28.5, y + 62, 15); });
+      R(x, y + h - 30, w, 30, ORANGE); T(TXT.borne.ecran[1], x + w / 2, y + h - 15, 14, '#ffffff');
+    },
+    // l'écran d'un développeur qui montre le jeu : le ciel, le coteau, les rangs de vigne, le tracteur, l'habillage de l'écran
+    jeu(x, y, w, h) {
+      degrade(x, y, w, h * 0.5, '#8fc0e8', '#f3e2c0');
+      c.fillStyle = '#7f9a5a'; c.beginPath(); c.moveTo(x, y + h * 0.46); c.quadraticCurveTo(x + w * 0.3, y + h * 0.3, x + w * 0.62, y + h * 0.42); c.quadraticCurveTo(x + w * 0.85, y + h * 0.36, x + w, y + h * 0.44); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill();
+      R(x + w * 0.68, y + h * 0.26, 16, 22, '#e8dfc8'); c.fillStyle = '#4a5560'; c.beginPath(); c.moveTo(x + w * 0.68 - 3, y + h * 0.26); c.lineTo(x + w * 0.68 + 8, y + h * 0.26 - 14); c.lineTo(x + w * 0.68 + 19, y + h * 0.26); c.fill();
+      R(x, y + h * 0.52, w, h * 0.48, '#6f8f4a'); for (let i = 0; i < 9; i++) trait([[x + w * 0.5, y + h * 0.5], [x - 60 + i * 47, y + h]], '#3f5a2a', 5);
+      c.fillStyle = '#8a8478'; c.beginPath(); c.moveTo(x + w * 0.47, y + h * 0.52); c.lineTo(x + w * 0.53, y + h * 0.52); c.lineTo(x + w * 0.66, y + h); c.lineTo(x + w * 0.34, y + h); c.fill();
+      { const tx = x + w * 0.5, ty = y + h * 0.74; R(tx - 15, ty - 20, 30, 20, '#c0392b'); R(tx - 11, ty - 34, 22, 15, '#2b2d31'); R(tx - 9, ty - 32, 18, 9, '#9cc3e6'); rond(tx - 15, ty + 2, 9, '#1d1d1f'); rond(tx + 15, ty + 2, 9, '#1d1d1f'); }
+      c.fillStyle = '#eef2f2'; c.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; c.lineTo(x + 24 + Math.cos(a) * 17, y + 24 + Math.sin(a) * 17); } c.fill(); rond(x + 24, y + 24, 9, '#7f9a5a');
+      arr(x + 8, y + 46, 86, 13, 3, '#eef2f2'); R(x + 13, y + 51, 60, 3, '#2b3a44'); arr(x + w - 64, y + 6, 56, 30, 3, '#eef2f2'); R(x + w - 56, y + 13, 30, 3, '#2b3a44'); R(x + w - 56, y + 23, 40, 4, '#2b3a44');
+      arr(x + w - 30, y + h - 44, 22, 36, 4, '#22404a'); R(x + w - 27, y + h - 40, 16, 26, '#f29a94');
+    },
     // (31/12/2026) une grande affiche de l'entrée : le pictogramme, le nom de l'outil, ce qu'il fait (textes.js : rien
     // d'autre que ce que dit CLAUDE.md, VITICODE ou PHYTO), son chiffre en pied quand il en a un
     aff(x, y, w, h, k) {
@@ -1001,6 +1020,13 @@ export function interieurSolumatic() {
     // renfoncement, face à la porte, le logo
     Object.keys(TXT.affiches).forEach((k, i) => auMur(q, 's', q.x0 + 0.47 + i * 0.88, 0.84, (x, z, h) => { cadre(x, z, h, 0.8, 1.15, 'aff:' + k, 1.5, '#2b2d31'); VIE.affiches[k] = [x, 1.5, z]; }, 0.02));
     { const xw = X(4.77) + e / 2, zl = (q.z0 + Z(7.7)) / 2 + 0.1, r = R(xw, zl, EST); bx(r, EST, 1.56, 0.42, 0.02, '#ffffff', 0, 2.3, 0.01); quad(r, EST, 'logo', 0, 2.3, 0.0215, 1.5, 0.354); VIE.affiches.logo = [xw, 2.3, zl]; }
+    // la borne de démonstration, sous le logo, face à la porte : un totem sombre, son écran (toujours allumé), sa tablette ;
+    // on la touche (solumatic-visite.js : « Voir nos outils »), à toute heure
+    { const xw = X(4.77) + e / 2, zb = (q.z0 + Z(7.7)) / 2 + 0.1, r = R(xw, zb, EST);
+      bx(r, EST, 0.66, 1.72, 0.12, '#2b2d31', 0, 0.86, 0.07); bx(r, EST, 0.66, 0.05, 0.13, ORANGE, 0, 1.745, 0.075); bx(r, EST, 0.7, 0.04, 0.3, '#3a3d43', 0, 0.02, 0.16);
+      bx(r, EST, 0.58, 0.345, 0.02, '#101215', 0, 1.3, 0.138); quad(r, EST, 'borne', 0, 1.3, 0.1495, 0.54, 0.304, true);
+      bx(r, EST, 0.5, 0.025, 0.2, '#3a3d43', 0, 0.98, 0.22); bx(r, EST, 0.3, 0.012, 0.12, '#f4f3ef', -0.05, 0.998, 0.23);
+      emprise(r, EST, 0.7, 0.34, 0, 0.17); VIE.borne = { x: xw + 0.75, z: zb, bx: xw + 0.15, bz: zb }; }
     VIE.entree = { x: q.x1 - 1.0, z: ENTREE.z, h: OUEST };
   }
 
@@ -1270,7 +1296,8 @@ export function interieurSolumatic() {
   {
     const q = P.jupiter, xi = q.x0 + 3.25, zi = q.z1 - 4.9;
     const D4 = [['dylan', -0.945, 0.7, EST], ['emeline', 0.945, 0.7, OUEST], ['nathan', -0.945, -0.7, EST], ['kevin', 0.945, -0.7, OUEST]];
-    D4.forEach(([id, dx, dz, h], i) => poste(xi + dx, zi + dz, h, { qui: id, nom: id, zones: ['code', i % 2 ? 'build' : 'code2'], ilot: true, panneau: TISSU[2], mug: ['#3f7d4a', '#2b2d31', '#f4f4f2', ORANGE][i], postit: i !== 1, plante: i === 1, portable: i === 3 ? 'code' : null, sac: MANTEAUX[i + 3] }));
+    D4.forEach(([id, dx, dz, h], i) => poste(xi + dx, zi + dz, h, { qui: id, nom: id, zones: ['code', i === 3 ? 'jeu' : i % 2 ? 'build' : 'code2'], ilot: true, panneau: TISSU[2], mug: ['#3f7d4a', '#2b2d31', '#f4f4f2', ORANGE][i], postit: i !== 1, plante: i === 1, portable: i === 3 ? 'code' : null, sac: MANTEAUX[i + 3] }));
+    { const [id, dx, dz, h] = D4[3], r = R(xi + dx, zi + dz, h), [ex, ez] = r(0.3, 0.75), [vx, vz] = r(0.55, -0.55); VIE.ecranJeu = { x: vx, z: vz, ex, ez, qui: id }; } // (31/12/2026 : son second écran montre le jeu ; où l'on se tient pour le regarder)
     G.push(S(0.03, '#f2c94c', xi - 0.25, 0.77, zi + 0.35, 1, 0.8, 1.2), S(0.018, '#f2c94c', xi - 0.25, 0.81, zi + 0.37, 1, 1, 1)); // (le canard en plastique)
     poste(q.x0 + 2.0, q.z0 + 4.7, EST, { qui: 'jeremie', nom: 'jeremie', w: 1.6, zones: ['partenaires', 'crm'], tel: true, mug: '#c0392b', papiers: true, lampe: '#2b2d31', photo: true });
     // les placards du plan, le tableau des tâches, l'écran de l'intégration continue, le tableau de l'architecture
@@ -1558,7 +1585,9 @@ export class Solumatic {
     this.enCreation = null; this.attenteCh = []; this.cherche = null; this.ligneFerme = null;
     const h = c.hud;
     this.etq = { entrer: h.action('Entrer chez Solumatic'), sortir: h.action('Sortir') };
-    this.etiquettes = Object.values(this.etq);
+    // (31/12/2026) ce qu'on fait dedans : la borne, l'écran qui montre le jeu, la visite (solumatic-visite.js)
+    this.accueil = new AccueilSolu(this, { borne: VIE.borne, ecran: VIE.ecranJeu });
+    this.etiquettes = [...Object.values(this.etq), ...this.accueil.etiquettes];
     this.porte = c.monde.porteSolu;
     // l'ordre de création : Romane d'abord (dehors, on la voit avant d'entrer), puis le plan
     this.ordre = [...this.L.gens].sort((a, b) => (b.id === 'romane') - (a.id === 'romane'));
@@ -1657,6 +1686,7 @@ export class Solumatic {
   }
   pres(p, d) { const j = this.c.jeu.joueur.pos; return Math.hypot(j.x - p.x, j.z - p.z) < d; }
   get dedans() { return this.c.jeu.dedans === 'solumatic'; }
+  get borneOuverte() { return this.accueil.ouverte; }
   get porteDehors() { const j = this.c.jeu; return !j.dedans && !j.auVolant && this.pres(this.L.dehors, 2.4); }
   get porteDedans() { return this.dedans && this.pres(this.L.dedans, 1.6); }
   // la porte s'ouvre à toute heure (Teddy, 18/12/2026 : « on peut rentrer n'importe quand dans la maison, eglise et
@@ -1666,6 +1696,7 @@ export class Solumatic {
   get quand() { const m = this.c.jeu.minutes, a = prochaineArrivee(m), ja = jourDe(a), j = jourDe(m); return (ja === j ? 'à ' : ja === j + 1 ? 'demain à ' : dateJeu(ja, 'semaine') + ' à ') + heureTxt(heureDe(a)); }
   agir() {
     if (this.porteDedans) { this.passer(false); return true; }
+    if (this.dedans && this.accueil.agir()) return true;
     if (this.porteDehors) {
       if (this.ouverte) { this.taireFerme(); this.passer(true); }
       else if (!this.ligneFerme) {
@@ -1684,7 +1715,7 @@ export class Solumatic {
   passer(entrer) {
     const c = this.c;
     c.ctrl.relacher();
-    if (entrer) { while (this.n < this.ordre.length) this.creer(); this.horaires(true); }
+    if (entrer) { while (this.n < this.ordre.length) this.creer(); this.horaires(true); } else this.accueil.quitter();
     this.oublierChemins();
     // la porte fermée arrête (on n'entre pas sans la passer) ; le temps de la passer, plus
     const pc = this.L.colPorte;
@@ -1978,7 +2009,8 @@ export class Solumatic {
     }
     this.majAiguilles();
     this.vivre(dt, t);
-    return dehors || dedans;
+    const acc = this.accueil.maj(dt);
+    return dehors || dedans || acc;
   }
   // Romane devant l'entrée : elle fume, regarde qui passe, le salue ; la fumée (un filet au bout de la cigarette, une
   // bouffée de temps en temps)

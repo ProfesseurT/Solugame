@@ -1411,6 +1411,24 @@ export const SOLUMATIC = {
     viticode: { titre: 'Viticode', lignes: [VITICODE.titre + '.'], pied: VITICODE.chiffre },
     soluphyto: { titre: 'Soluphyto', lignes: [PHYTO.titre, PHYTO.texte], pied: '' },
   },
+  // La borne de l'entrée (solumatic-visite.js : une carte du jeu), à toute heure. Chaque outil : ce qu'il fait (CLAUDE.md,
+  // « Règles du client » : Vitisoft, Le bureau, Viticode ; Soluphyto : PHYTO, tel quel, et son bouton vers LP_URL), son
+  // chiffre s'il en a un (jamais les deux dans la même fiche), la mission du jeu où on l'essaie.
+  borne: {
+    etiquette: 'Voir nos outils', titre: 'Solumatic, nos quatre outils', sous: 'Touchez un outil pour voir ce qu\'il fait.', fermer: 'Fermer', dansLeJeu: 'Dans le jeu :',
+    visite: 'Faire le tour des bureaux', ecran: ['Nos quatre outils', 'Touchez l\'écran'],
+    outils: {
+      vitisoft: { nom: 'Vitisoft', texte: ['Vitisoft calcule la DRM, que vous validez dans CIEL.', 'Il génère les DAE et les DAES sur GAMMA 2.', 'Il fait les factures en Factur-X et les envoie vers une plateforme agréée.'],
+        chiffre: '2 000 domaines chez Vitisoft', jeu: 'la tournée de Noël, l\'habillage, les portes ouvertes, le vin en vrac.' },
+      lebureau: { nom: 'Le bureau', texte: ['Le bureau dit chaque jour qui rappeler et quoi proposer.', 'La commande se prépare pendant l\'appel. Le client la signe sur son téléphone, par un lien personnel, sans compte.', 'Elle arrive dans Vitisoft sans ressaisie.'],
+        chiffre: '', jeu: 'la tournée de Noël, le vin en vrac.' },
+      viticode: { nom: 'Viticode', texte: ['Viticode : gratuit, fiches illimitées.', 'La fiche se lit en 24 langues, sans données collectées.', 'C\'est l\'information qui est obligatoire, pas le QR code.'],
+        chiffre: VITICODE.chiffre, jeu: 'l\'habillage.' },
+      soluphyto: { nom: 'Soluphyto', texte: [PHYTO.titre, PHYTO.texte], chiffre: '', jeu: 'la journée de traitement.', cta: PHYTO.cta, url: LP_URL },
+    },
+  },
+  // l'écran d'un développeur montre le jeu lui-même : un clin d'œil, rien de promis
+  ecran: { etiquette: 'Regarder l\'écran', moi: 'Attendez. C\'est mon domaine, là, sur l\'écran ?', dev: 'Chut. On teste.' },
 };
 
 // Le parvis de la tonnellerie (tonnellerie.js) : le tonnelier qui cercle, le chauffeur, le rouleur

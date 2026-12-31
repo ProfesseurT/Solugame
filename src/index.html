@@ -70,7 +70,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .bt.cyan{--f:var(--phyto);--h:#9be6f2;--f1:#17889b;--f2:#0f6473}
 .bt.viticode{--f:var(--viticode-f);--h:#f08a62;--f1:#8d2d09;--f2:#6b2106;color:#fff}
 /* le focus : l'encre et un cerne blanc, lisible sur la table comme sur le plâtre */
-:is(#accueil,#fin,#inscription,#ma-partie,#partage,#tableau-tv) :is(button,a,summary,input,textarea):focus-visible{outline:3px solid var(--encre);outline-offset:3px;box-shadow:0 0 0 3px #fff}
+:is(#accueil,#fin,#inscription,#ma-partie,#partage,#tableau-tv,#borne-solu) :is(button,a,summary,input,textarea):focus-visible{outline:3px solid var(--encre);outline-offset:3px;box-shadow:0 0 0 3px #fff}
 .vh{position:absolute!important;width:1px!important;height:1px!important;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* ---------- HUD : les pièces de la maquette posées au bord de l'image */
@@ -1080,6 +1080,15 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 .tb-e{align-self:center;padding:3px 9px;border-radius:4px;background:var(--platre);font:700 14px/1.3 var(--ui)} .tb-e.fait{background:var(--sapin);color:#fff} .tb-e.cours{background:var(--table);color:#fff}
 #tableau-tv dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:15px} #tableau-tv dt{color:var(--encre2)} #tableau-tv dd{margin:0;font-weight:600} #tableau-tv s{text-decoration:none;color:#8a5a12}
 #tableau-tv li .bt{align-self:end;margin:6px 0 var(--ep)} #tableau-tv li .tb-demain{padding:8px 0;font-weight:600;color:#155c3e} #tableau-tv>.bt{width:100%}
+/* la borne de l'entrée de Solumatic (solumatic-visite.js) : les quatre outils, une fiche à la fois */
+#borne-solu{--ep:10px;width:min(100% - 24px,640px);max-height:calc(100% - 32px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 22px 14px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font:400 17px/1.45 var(--ui)}
+#borne-solu::backdrop{background:var(--creux);opacity:.6}
+#borne-solu h2{margin:0;font:800 28px/1.05 var(--ui);letter-spacing:-.02em;outline:0} #borne-solu h3{margin:0;font:800 22px/1.2 var(--ui)} #borne-solu p{margin:6px 0 0}
+.bs-onglets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 4px} .bs-onglets .bt{padding-inline:4px}
+.bs-fiche{padding:14px 16px 12px;border-radius:5px;background:#dfe7e8} .bs-fiche .bt{margin-top:12px;width:100%}
+.bs-chiffre{font-weight:800} .bs-jeu{font-size:15px;color:var(--encre2)}
+.bs-pied{display:grid;gap:4px;margin-top:14px} .bs-pied .bt{width:100%}
+@media (max-width:480px){.bs-onglets{grid-template-columns:repeat(2,1fr)} #borne-solu{padding:18px 14px 10px}}
 /* « Ma partie » (partie.js) et le partage (partage.js) : deux grandes pièces */
 :is(#ma-partie,#partage){--ep:10px;width:min(100% - 24px,460px);max-height:calc(100% - 40px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 22px 20px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font:400 16px/1.4 var(--ui)}
 :is(#ma-partie,#partage)::backdrop{background:var(--creux);opacity:.78}
@@ -1365,6 +1374,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
     </div>
   </section>
   <dialog id="tableau-tv" class="piece" aria-labelledby="tb-h"></dialog>
+  <dialog id="borne-solu" class="piece" aria-labelledby="bs-h"></dialog>
   <dialog id="ma-partie" class="piece" aria-labelledby="mp-h">
     <h2 id="mp-h">Ma partie</h2>
     <p id="mp-etat"></p>

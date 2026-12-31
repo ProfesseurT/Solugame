@@ -2582,6 +2582,7 @@ jeu.travaux = travaux; ETQ_ACTION.push(travaux.etq);
 function lireEntrees() {
   if ($('ma-partie').open) { ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la manette n'agit pas derrière « Ma partie »)
   if (travaux.tableauOuvert) { travaux.manetteTableau(ctrl.actions, ctrl); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (le tableau des travaux, devant soi)
+  if (solu.borneOuverte) { solu.accueil.manette(ctrl.actions, ctrl); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la borne de Solumatic, devant soi : solumatic-visite.js)
   for (const a of ctrl.actions) {
     if (a === 'agir' && !$('fin').hidden) $('continuer').click(); // (le bouton A de la manette sur la carte de fin ; E et Entrée : controles.js)
     else if (a === 'agir') agir();

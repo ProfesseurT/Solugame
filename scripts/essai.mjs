@@ -13293,6 +13293,36 @@ if (scenario === 'solumatic') {
   ok(r.sp.replace(/\s+/g, ' ').includes(r.attendu.replace(/\s+/g, ' ')) && /Soluphyto/.test(r.sp), `l'affiche Soluphyto dit PHYTO, mot pour mot (« ${r.attendu} »)`);
   ok(/2 000 domaines chez Vitisoft/.test(r.vs) && /3 500 comptes Viticode/.test(r.vc) && r.deux.length === 0 && r.interdits.length === 0 && !/\d/.test(r.lb), `les deux chiffres sur deux affiches distinctes (jamais ensemble : ${r.deux.length}) ; Le bureau sans chiffre ni date (« ${r.lb} ») ; rien d'interdit (${r.interdits.join(', ') || 'aucun'})`);
   ok(/Soluphyto/.test(r.ori) && /Soluphyto/.test(r.petite), `Soluphyto sur l'oriflamme de Soleil (« ${r.ori} ») et sur la petite affiche du couloir`);
+  // 7 d. (31/12/2026, la borne et l'écran) devant la borne de l'entrée, « Voir nos outils » : la carte du jeu, quatre outils,
+  // une fiche à la fois ; le lien de Soluphyto (LP_URL, sa source) ; les deux chiffres jamais dans la même fiche ; rien
+  // d'interdit ; fermée, le jeu reprend. L'écran de Kevin montre le jeu : « Regarder l'écran », le joueur s'y reconnaît,
+  // Kevin répond. DEFAUT=lien (le lien sans sa source)
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, B = S.V.borne, E = S.V.ecranJeu, D = document.getElementById('borne-solu'), etq = () => [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent).join(' | ');
+    if (DEFAUT === 'lien') S.txt.borne.outils.soluphyto.url = S.txt.borne.outils.soluphyto.url.split('?')[0];
+    CL.teleporter(B.x + 0.4, B.z + 0.1, -Math.PI / 2); CL.step(30);
+    const e1 = etq(); CL.agir(); CL.step(3);
+    const ouverte = D.open, fiches = {};
+    for (const k of ['vitisoft', 'lebureau', 'viticode', 'soluphyto']) { const b = D.querySelector(`[data-a="bs-outil:${k}"]`); if (!b) continue; b.click(); const f = D.querySelector('.bs-fiche'), a = f.querySelector('a'); fiches[k] = { t: f.textContent, a: a && { href: a.href, rel: a.rel, target: a.target, t: a.textContent }, choisi: D.querySelector('[aria-pressed="true"]').textContent }; }
+    const tout = D.textContent, cibles = [...D.querySelectorAll('button,a')].map(b => b.getBoundingClientRect().height), dans = D.getBoundingClientRect();
+    D.querySelector('[data-a="bs-fermer:1"]').click(); CL.step(3);
+    const fermee = !D.open;
+    // l'écran de Kevin
+    const kevin = S.gens.find(g => g.id === 'kevin'); S.joueursBF = null; S.placerSelon(kevin, 'poste');
+    S.tAct = 1e9; CL.teleporter(E.x, E.z, Math.atan2(E.ex - E.x, E.ez - E.z)); CL.step(30); S.tBulle = 0; kevin.tParle = 60;
+    const e2 = etq(); CL.agir(); CL.step(20);
+    const moi = S.accueil.moi.el.textContent, moiVu = S.accueil.moi.vu && S.accueil.moi.el.classList.contains('moi'); CL.step(180);
+    const dev = kevin.etq.el.textContent; S.tAct = 10; CL.step(200);
+    return { e1, ouverte, fiches, tout, cibles: Math.min(...cibles), large: innerWidth, dans: dans.left >= 0 && dans.right <= innerWidth && dans.top >= 0 && dans.bottom <= innerHeight, fermee, e2, moi, moiVu, dev, kevinLa: kevin.etat === 'poste' };
+  }, process.env.DEFAUT || '');
+  {
+    const F = r.fiches, sp = F.soluphyto || {};
+    ok(/Voir nos outils/.test(r.e1) && r.ouverte && Object.keys(F).length === 4 && Object.entries(F).every(([k, f]) => f.t.length > 60) && r.fermee, `devant la borne de l'entrée, « ${r.e1} » : la carte s'ouvre, quatre outils (${Object.values(F).map(f => f.choisi).join(', ')}), une fiche chacun ; « Fermer » la referme (${r.fermee})`);
+    ok(!!sp.a && /[?&]source=jeu-tournee-generale/.test(sp.a.href) && /noopener/.test(sp.a.rel) && sp.a.target === '_blank' && !F.vitisoft.a && !F.viticode.a && !F.lebureau.a, `le bouton de Soluphyto (« ${sp.a && sp.a.t} ») mène à ${sp.a && sp.a.href} (sa source, rel=noopener) ; aucun autre lien`);
+    ok(/2 000 domaines chez Vitisoft/.test(F.vitisoft.t) && /3 500 comptes Viticode/.test(F.viticode.t) && !Object.values(F).some(f => /2 000 domaines/.test(f.t) && /3 500 comptes/.test(f.t)) && !/\bIA\b|en règle|Pennylane|prise en main/i.test(Object.values(F).map(f => f.t).join(' ')) && !/\d/.test(F.lebureau.t.replace('24', '')), 'les deux chiffres chacun dans sa fiche, jamais ensemble ; Le bureau sans chiffre ; ni « IA », ni « en règle », ni plateforme nommée');
+    ok(r.cibles >= 44 && r.dans, `la carte tient dans l'écran (${r.large} px de large), ses boutons font au moins 44 px de haut (${r.cibles.toFixed(0)})`);
+    ok(/Regarder l'écran/.test(r.e2) && /mon domaine/.test(r.moi) && r.moiVu && r.kevinLa && /^Kevin : Chut\. On teste\./.test(r.dev), `à Jupiter, « ${r.e2} » : le joueur (« ${r.moi} »), puis Kevin (« ${r.dev} »)`);
+  }
   // 8. les captures de chaque pièce, à hauteur d'homme ; ce que ça coûte
   const pieces = {
     entree: ['hall', 0.5, 0.5, -1.9], support: ['atelier', 0.18, 0.15, 2.4], soleil: ['soleil', 0.75, 0.82, -2.2], atlas: ['atlas', 0.15, 0.85, 1.6],
@@ -13346,6 +13376,18 @@ if (scenario === 'solumatic') {
     return { dedans: J.dedans, isoles: !!CL.isoles, n: CL.scene.children.length, toit: CL.monde.toitSolu.visible };
   });
   ok(!r.dedans && !r.isoles && r.toit, `on ressort même fermé : dehors, les objets du dehors revenus (${r.n} objets)`);
+  // 10 b. la borne marche aussi la nuit, les bureaux vides (23 h) : on entre, la carte s'ouvre, son écran reste allumé
+  r = await ev(() => {
+    const S = CL.solu, LS = CL.monde.lieux.solumatic, J = CL.jeu, B = S.V.borne, D = document.getElementById('borne-solu');
+    J.minutes = 2 * 1440 + 23 * 60; CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(40); CL.agir(); CL.finirGeste(); CL.step(30);
+    CL.teleporter(B.x + 0.4, B.z, -Math.PI / 2); CL.step(30); CL.agir(); CL.step(3);
+    const ouverte = D.open, la = S.gens.filter(g => g.etat !== 'absent').length, visite = !!D.querySelector('[data-a^="bs-visite"]');
+    if (D.open) D.close(); CL.step(3);
+    CL.teleporter(S.L.dedans.x, S.L.dedans.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(30);
+    J.minutes = 2 * 1440 + 10 * 60; CL.step(30);
+    return { ouverte, la, visite, dehors: !J.dedans };
+  });
+  ok(r.ouverte && r.la === 0 && !r.visite && r.dehors, `23 h, les bureaux vides (${r.la} personne) : la borne s'ouvre quand même (${r.ouverte}), sans proposer de visite (${r.visite})`);
   // 11. le bâtiment d'après les photos de Teddy (18/12/2026), relevé dans ce qui est dessiné (les sommets, leur couleur,
   // leur matière) : dehors, l'enduit crème (crepi) de la façade nord et ses lés en relief (une bande entre deux fenêtres,
   // et aux deux bouts) ; au sud, le parement de pierre (tuffeau) de l'angle à la cloison de Soleil, l'enseigne ; dedans,
