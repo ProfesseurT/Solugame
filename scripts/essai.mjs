@@ -24200,6 +24200,14 @@ log.push([`palier haut : le post-traitement est actif (niveau ${P.niveau}, ${P.p
     const eN = ecart(nuit, nuitSansHalo), eJ = ecart(jour, jourSansHalo);
     log.push([`la nuit, ni noire ni brûlée : luminance moyenne ${f(nuit.moy)} (de 12 à 90), ${f(nuit.brule * 100)} % de pixels brûlés (moins de 3)`, nuit.moy > 12 && nuit.moy < 90 && nuit.brule < 0.03]);
     log.push([`le halo des lumières : la nuit il éclaire (${f(nuit.moy - nuitSansHalo.moy)} niveaux de plus en moyenne, ${f(eN.part * 100)} % de pixels changés de plus de 6 niveaux), sans noyer l'image (moins de 3,2 niveaux ; 2,5 avant le manège illuminé de la place) ; le jour il reste discret (${f(hJ)} niveaux, moins de 1,5 ; ${f(eJ.part * 100)} % de pixels)`, nuit.moy - nuitSansHalo.moy > 0.15 && nuit.moy - nuitSansHalo.moy < 3.2 && eN.part > 0.002 && hJ >= 0 && hJ < 1.5]);
+    // 2 bis. (31/12/2026, l'audit : VIS-1) le portail de l'église et la tête sud du tunnel, la nuit, vus par la caméra du jeu :
+    // la part des pixels brûlés dans le cadre du portail (avant : tympan, voussures et vantaux d'un blanc uni)
+    {
+      const cadre = (x0, x1, y0, y1) => { CL.step(0); R.render(CL.scene, CL.camera); const w = W(), h = H(), px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); let b = 0, n = 0; for (let y = Math.round((1 - y1) * h); y < (1 - y0) * h; y++) for (let x = Math.round(x0 * w); x < x1 * w; x++) { const i = (y * w + x) * 4; n++; if (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2] > 232) b++; } return b / n; };
+      CL.photo(); CL.jeu.minutes = 1320; CL.teleporter(104, -50, Math.PI / 2); CL.step(50); const bE = cadre(0.36, 0.56, 0.13, 0.52);
+      CL.teleporter(316, -6, Math.PI); CL.step(50); const bT = cadre(0.36, 0.64, 0.12, 0.48);
+      log.push([`à 22 h, le portail de l'église garde son dessin (${f(bE * 100)} % de pixels brûlés dans son cadre, moins de 6 ; 17 avant), la tête sud du tunnel aussi (${f(bT * 100)} %, moins de 6)`, bE < 0.06 && bT < 0.06]);
+    }
     // 3. le palier ultra : l'occlusion, sans rien recompiler
     CL.palier('ultra'); CL.step(5); vue(600);
     const ultra = lire(), pU = P.passes; V.occlusion = 0; const ultraSans = lire(); V.occlusion = 1;

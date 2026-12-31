@@ -50,3 +50,5 @@ Pourquoi au palier haut : la machine de Teddy (M1, double densité) y reste, la 
 - Banc `post` : `DEFAUT=temporel`, `rayons`, `flou`, `miroir` ou `fumee` coupe l'effet, son contrôle tombe.
 
 (29/12/2026) `rendu.miroirs` est un tableau (avant, `rendu.miroir`) : la Loire, puis la piste cirée des Caves. Un miroir de plus : `new Miroir(maillage, y, { U, vu })`, `U` les trois uniformes, `vu(camera)` d'où on le voit. Les ombres du jour sont moins bleues (`ETALONS.jour`).
+
+(31/12/2026, l'audit) Le halo n'éclaire plus ce qui est déjà clair (`FINAL` : il est retenu de 0,42 à 0,88 de la plus forte composante, jusqu'à 85 %) : une grande surface claire, le portail de l'église ou la bouche du tunnel la nuit, recevait son propre halo et perdait joints et moulures ; le tour d'une lumière reste éclairé comme avant. Banc `post` : le cadre du portail et de la tête sud du tunnel à 22 h (17 et 20 % de pixels brûlés avant, 0 et 0,3 après).

@@ -2272,7 +2272,14 @@ export function* construireEglise(K) {
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
     const G = [];
     const voile = (x, z, w, h, y0, ry, k) => { const g = new THREE.PlaneGeometry(w, h).rotateY(ry).translate(x, y0 + h / 2, z), n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n * 3).fill(k), 3)); G.push(g); };
-    voile(TX0 - 0.16, ZC, 2 * TD + 1.8, 40, 0.2, -Math.PI / 2, 1.0); voile(TXP - 0.14, ZC, 6.8, 14, 0.1, -Math.PI / 2, 0.45);
+    // (31/12/2026 : le voile de la tour est troué devant le portail, en sommets : les deux voiles s'y ajoutaient sur le
+    // tuffeau clair, tympan, voussures et vantaux d'un blanc uni)
+    {
+      const w = 2 * TD + 1.8, g = new THREE.PlaneGeometry(w, 40, 12, 16).rotateY(-Math.PI / 2).translate(TX0 - 0.16, 20.2, ZC), P = g.attributes.position, n = P.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const dz = Math.abs(P.getZ(i) - ZC), y = P.getY(i), k = 1 - 0.9 * (1 - lisse((dz - 3.2) / 2.4)) * (1 - lisse((y - 11) / 6)); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); G.push(g);
+    }
+    voile(TXP - 0.14, ZC, 6.8, 14, 0.1, -Math.PI / 2, 0.2);
     for (const s of [-1, 1]) voile(XF - 0.6, ZC + s * 7.6, 5.4, 13, 0.1, -Math.PI / 2, 0.6);
     voile(XTC, ZC + TD + 0.16, TX1 - TX0 + 1.0, 34, 0.2, 0, 0.7);
     facade = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: t, color: '#ffd9a6', vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0, side: THREE.DoubleSide }));
