@@ -10,7 +10,7 @@ import { MORCEAUX, LICENCES, STATIONS, ORIGINAUX } from './musique.js';
 import { SAUVE } from './sauvegarde.js';
 import { HEROS } from './perso.js';
 import { $, esc, eur, dateJeu, jourDe, appelPossible, heureDe, nomDomaine } from './outils.js';
-import { JOURNEES as JX, HORS, PARTAGE, MA_PARTIE as MP } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
+import { JOURNEES as JX, HORS, PARTAGE, MA_PARTIE as MP, A_PROPOS } from './textes.js'; // (le bureau, les jours d'après la tournée : journees.js ; les commandes hors tournée)
 import { succes } from './succes.js'; // (le carnet)
 import { ICONE_GPS } from './gps.js'; // (le GPS : gps.js)
 
@@ -150,6 +150,7 @@ export class Telephone {
       case 'wtf': this.jeu.basculerWtf(); break;
       case 'plein': this.jeu.plein.basculer(); setTimeout(() => { if (this.ouvert && this.app === 'reglages') this.afficher(); }, 350); return; // (le navigateur répond un peu après)
       case 'partie': this.jeu.maPartie(arg); return; // (exporter, importer, recommencer : partie.js)
+      case 'apropos': this.jeu.aPropos(); return; // (qui a fait le jeu, nos outils et leurs liens : main.js)
       case 'heros': this.jeu.changerHeros(arg); break;
       case 'bientot': this.toast('Pas dans le jeu.'); return; // (pas de « jeu complet » promis : règle de vérité)
       // Missions : rejouer une mission gagnée, après confirmation (la page se recharge : sauvegarde.js) ; la caisse des portes
@@ -860,6 +861,7 @@ export class Telephone {
       <p class="ap-h">Ma partie</p>
       <button class="reg" data-a="partie:domaine"><span>${esc(MP.domaine.reglage)}</span><b>${esc(nomDomaine())} ›</b></button>
       <button class="reg" data-a="partie"><span>Exporter, importer, recommencer</span><b>›</b></button>
+      <button class="reg" data-a="apropos"><span>${esc(A_PROPOS.reglage)}</span><b>›</b></button>
       <p class="ap-note">Tournée générale · ${esc(VERSION)} · un jeu original de l'équipe Solumatic</p></div>`;
   }
 }

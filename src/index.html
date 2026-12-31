@@ -70,7 +70,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .bt.cyan{--f:var(--phyto);--h:#9be6f2;--f1:#17889b;--f2:#0f6473}
 .bt.viticode{--f:var(--viticode-f);--h:#f08a62;--f1:#8d2d09;--f2:#6b2106;color:#fff}
 /* le focus : l'encre et un cerne blanc, lisible sur la table comme sur le plâtre */
-:is(#accueil,#fin,#inscription,#ma-partie,#partage,#tableau-tv) :is(button,a,summary,input,textarea):focus-visible{outline:3px solid var(--encre);outline-offset:3px;box-shadow:0 0 0 3px #fff}
+:is(#accueil,#fin,#inscription,#ma-partie,#partage,#a-propos,#tableau-tv) :is(button,a,summary,input,textarea):focus-visible{outline:3px solid var(--encre);outline-offset:3px;box-shadow:0 0 0 3px #fff}
 .vh{position:absolute!important;width:1px!important;height:1px!important;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* ---------- HUD : les pièces de la maquette posées au bord de l'image */
@@ -1067,9 +1067,11 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 .acc-plus .lien{position:relative;border:0;background:none;padding:4px 2px;color:#fff;font:600 16px/1.3 var(--ui);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 .acc-plus .lien::after{content:"";position:absolute;inset:-8px 0}
 #accueil:not([data-m=portes]) :is(#mi-caisse,#mi-rec){display:none}
-.acc-pied{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;gap:0 18px;justify-content:center}
+.acc-pied{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;gap:0 18px;justify-content:center;align-items:center}
 .version{margin:0;font:400 14px/1.35 var(--ui);text-wrap:balance} .version:empty{display:none}
 .version a{position:relative;color:#fff;font-weight:600;text-underline-offset:3px} .version a::after{content:"";position:absolute;inset:-20px 0 -10px}
+/* « Un jeu de l'équipe Solumatic » : la signature, qui ouvre « À propos » (31/12/2026 : visible au téléphone aussi) */
+.version .lien{min-height:44px;border:0;background:none;padding:0 8px;color:#fff;font:600 14px/1.35 var(--ui);text-decoration:underline;text-underline-offset:3px}
 /* le tableau des travaux du chai (travaux.js) : une grande pièce, une fiche par travail, posée dans un creux */
 #tableau-tv{--ep:10px;width:min(100% - 24px,880px);max-height:calc(100% - 32px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 22px 14px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font:400 16px/1.4 var(--ui)}
 #tableau-tv::backdrop{background:var(--creux);opacity:.6}
@@ -1081,13 +1083,16 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 #tableau-tv dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:15px} #tableau-tv dt{color:var(--encre2)} #tableau-tv dd{margin:0;font-weight:600} #tableau-tv s{text-decoration:none;color:#8a5a12}
 #tableau-tv li .bt{align-self:end;margin:6px 0 var(--ep)} #tableau-tv li .tb-demain{padding:8px 0;font-weight:600;color:#155c3e} #tableau-tv>.bt{width:100%}
 /* « Ma partie » (partie.js) et le partage (partage.js) : deux grandes pièces */
-:is(#ma-partie,#partage){--ep:10px;width:min(100% - 24px,460px);max-height:calc(100% - 40px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 22px 20px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font:400 16px/1.4 var(--ui)}
-:is(#ma-partie,#partage)::backdrop{background:var(--creux);opacity:.78}
-:is(#ma-partie,#partage) h2{margin:0;font:800 30px/1.05 var(--ui);letter-spacing:-.02em;text-wrap:balance}
-:is(#ma-partie,#partage) h3{margin:20px 0 0;font:800 17px/1.3 var(--ui)} :is(#ma-partie,#partage) p{margin:4px 0 0}
-:is(#ma-partie,#partage) .mp-l{display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:10px}
-:is(#ma-partie,#partage) .mp-l .bt{flex:1 1 150px}
+:is(#ma-partie,#partage,#a-propos){--ep:10px;width:min(100% - 24px,460px);max-height:calc(100% - 40px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 22px 20px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font:400 16px/1.4 var(--ui)}
+:is(#ma-partie,#partage,#a-propos)::backdrop{background:var(--creux);opacity:.78}
+:is(#ma-partie,#partage,#a-propos) h2{margin:0;font:800 30px/1.05 var(--ui);letter-spacing:-.02em;text-wrap:balance}
+:is(#ma-partie,#partage,#a-propos) h3{margin:20px 0 0;font:800 17px/1.3 var(--ui)} :is(#ma-partie,#partage,#a-propos) p{margin:4px 0 0}
+:is(#ma-partie,#partage,#a-propos) .mp-l{display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:10px}
+:is(#ma-partie,#partage,#a-propos) .mp-l .bt{flex:1 1 150px}
 #mp-fermer{width:100%;margin-top:20px}
+/* « À propos » (main.js aPropos) : qui a fait le jeu, les quatre outils et leur lien, la version */
+#a-propos{max-height:calc(100% - 20px - var(--st) - var(--sb));padding:20px 22px 16px} #a-propos h3{margin-top:14px} #apr-outils{margin-top:8px} #apr-outils .outil+.outil{margin-top:4px} #apr-visite{margin-top:12px!important} #apr-version{margin-top:10px!important;font-size:15px;color:var(--encre2)}
+#apr-fermer{width:100%;margin-top:12px} #a-propos .mp-l:has([hidden]){display:none}
 :is(#mp-domaine,#mp-texte){width:100%;box-sizing:border-box;margin-top:10px;border:0;border-radius:4px;background:#d5dfe0;box-shadow:inset 0 4px 0 #a9babf;color:var(--encre);user-select:text;-webkit-user-select:text}
 #mp-domaine{height:52px;padding:12px 14px 8px;font:600 18px/1.3 var(--ui)} #mp-texte{height:70px;padding:12px 12px 8px;resize:none;font:400 16px/1.3 var(--ui);touch-action:auto} #mp-texte::placeholder{color:var(--encre2)}
 #mp-dit{color:#155c3e;font-weight:600} #mp-dit.non{color:var(--rose-encre)} #mp-dit:empty{display:none}
@@ -1218,7 +1223,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
   .perso canvas{display:block;position:absolute;left:50%;bottom:23px;width:66px;height:88px;transform:translateX(-50%);pointer-events:none}
   .perso[aria-pressed=true] canvas:last-of-type,.perso[aria-pressed=false] canvas:first-of-type{visibility:hidden}
   .acc-jouer{grid-column:2;grid-row:3;justify-self:stretch;align-self:end} #jouer{width:100%;min-width:0;min-height:80px;--ep:9px;padding-inline:10px}
-  .acc-pied{grid-row:4;gap:0 14px;min-height:38px;text-align:center} .prev span{display:none}
+  .acc-pied{grid-row:4;gap:0 14px;min-height:38px;text-align:center} .version .lien{padding:6px 8px 19px;margin-bottom:-8px}
   .carte-fin{left:0;top:auto;width:auto;min-width:0;max-height:66%;gap:10px;padding:16px calc(18px + var(--sr)) 0 calc(18px + var(--sl))}
   .carte-fin h2{font-size:33px} #fin-texte{font-size:17px} .appris{padding:12px 15px 14px}
   .fin-pied{margin:0 calc(-18px - var(--sr)) 0 calc(-18px - var(--sl));padding:9px calc(18px + var(--sr)) calc(12px + var(--sb)) calc(18px + var(--sl));gap:4px 10px} .fin-pied .bt{flex:1 1 auto;padding-inline:12px;min-height:56px}
@@ -1343,7 +1348,8 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
       <div class="acc-pied">
         <p class="version" id="acc-carnet"></p>
         <p class="version" id="acc-travaux"></p>
-        <p class="version prev"><span>Un jeu de l'équipe Solumatic. </span><a id="acc-prevente" target="_blank" rel="noopener" hidden></a></p>
+        <p class="version prev"><a id="acc-prevente" target="_blank" rel="noopener" hidden></a></p>
+        <p class="version prev"><button id="acc-apropos" class="lien">Un jeu de l'équipe Solumatic</button></p>
       </div>
     </div>
   </section>
@@ -1403,6 +1409,17 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
       <div class="mp-l"><button id="mp-non" class="bt petite">Annuler</button><button id="mp-oui" class="bt rose plein"></button></div>
     </div>
     <button id="mp-fermer" class="bt petite">Fermer</button>
+  </dialog>
+  <!-- « À propos » (main.js aPropos ; textes.js A_PROPOS, OUTILS) : ouvert du pied de l'accueil et des Réglages du téléphone -->
+  <dialog id="a-propos" class="piece" aria-labelledby="apr-h">
+    <h2 id="apr-h"></h2>
+    <p id="apr-qui"></p>
+    <h3 id="apr-outils-h"></h3>
+    <div id="apr-outils" class="outils"></div>
+    <p id="apr-visite"></p>
+    <div class="mp-l"><a id="apr-demo" class="bt rose" target="_blank" rel="noopener" hidden></a></div>
+    <p id="apr-version"></p>
+    <button id="apr-fermer" class="bt petite"></button>
   </dialog>
   <dialog id="partage" class="piece" aria-labelledby="pg-h">
     <h2 id="pg-h"></h2>
