@@ -43,7 +43,16 @@ const res = await build({
   charset: 'utf8', legalComments: 'none', write: false, logLevel: 'warning',
   plugins: [allegeThree({ srcDir })],
 });
-const js = res.outputFiles[0].text.trim().replace(/<\/script/gi, '<\\/script');
+const js0 = res.outputFiles[0].text.trim().replace(/<\/script/gi, '<\\/script');
+// La version de la page (31/12/2026) : l'empreinte de ce qui est construit (les sept premiers chiffres du sha256 de la tête, du
+// CSS, du corps et du script), écrite à la place du mot de textes.js (EMPREINTE : les Réglages du téléphone, la carte
+// d'erreur) et dans une balise meta « version », qu'on lit en ligne (scripts/publie.mjs --enligne). Pas le numéro du commit :
+// index.html est dans le commit qu'il nommerait, et un build refait sans rien changer doit rendre la même page (le contrôle
+// git de verifie.mjs) ; l'empreinte, elle, ne dépend que du contenu, et `git log -S<empreinte> -- index.html` rend le commit.
+const MOT = 'empreinte-de-la-page';
+if (!js0.includes(MOT)) { await new Promise(ok => process.stderr.write('Le mot de la version (textes.js : EMPREINTE) a disparu du script.\n', ok)); process.exit(1); }
+const EMPREINTE = createHash('sha256').update([head, css, body, js0].join('\n'), 'utf8').digest('hex').slice(0, 7);
+const js = js0.replaceAll(MOT, EMPREINTE);
 // L'accueil s'affiche d'abord : le jeu (construction du monde, des personnages...) ne démarre qu'après la première image
 // de la page. Sinon l'écran reste vide pendant toute la construction (une demi-seconde à une seconde sur téléphone).
 // Filet : départ au plus tard après 300 ms (cadre caché, où requestAnimationFrame ne tourne pas).
@@ -126,6 +135,7 @@ const fragment = `${head}<style>${css}</style>${body}<script>${depart}</script>\
 const page = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
   + `<meta http-equiv="Content-Security-Policy" content="${CSP}">`
   + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+  + `<meta name="version" content="${EMPREINTE}">`
   + partageTete
   + `${head}<style>${css}</style></head><body>${body}<script>${depart}</script></body></html>\n`;
 
@@ -135,4 +145,4 @@ await writeFile(join(root, 'dist', 'jeu.html'), fragment);
 await writeFile(join(root, 'index.html'), page);
 
 const ko = n => (n / 1024).toFixed(0) + ' Ko';
-console.log(`index.html ${ko(Buffer.byteLength(page))} (compressé ${ko(gzipSync(page, { level: 9 }).length)})`);
+console.log(`index.html ${ko(Buffer.byteLength(page))} (compressé ${ko(gzipSync(page, { level: 9 }).length)}), version ${EMPREINTE}`);

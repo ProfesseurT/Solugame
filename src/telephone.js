@@ -4,7 +4,7 @@
 // l'ordinateur aussi, dans toutes les missions » ; vuePortable : mêmes écrans, mêmes actions, le même compte).
 // Tout texte vient de textes.js.
 import { CARNET as CX } from './textes.js'; // (le carnet : succes.js)
-import { VITICODE, PHYTO, LP_URL, MESSAGES, VERSION, BUREAU, CONSIGNE_QTE, CONSIGNE_RETOUR, CONSIGNE_NUIT, TRAITEMENT as TX, HABILLAGE as HX, EN_PREVENTE, MISSIONS } from './textes.js';
+import { VITICODE, PHYTO, LP_URL, MESSAGES, VERSION, EMPREINTE, BUREAU, CONSIGNE_QTE, CONSIGNE_RETOUR, CONSIGNE_NUIT, TRAITEMENT as TX, HABILLAGE as HX, EN_PREVENTE, MISSIONS } from './textes.js';
 import { son } from './audio.js';
 import { MORCEAUX, LICENCES, STATIONS, ORIGINAUX } from './musique.js';
 import { SAUVE } from './sauvegarde.js';
@@ -860,6 +860,7 @@ export class Telephone {
       <p class="ap-h">Ma partie</p>
       <button class="reg" data-a="partie:domaine"><span>${esc(MP.domaine.reglage)}</span><b>${esc(nomDomaine())} ›</b></button>
       <button class="reg" data-a="partie"><span>Exporter, importer, recommencer</span><b>›</b></button>
-      <p class="ap-note">Tournée générale · ${esc(VERSION)} · un jeu original de l'équipe Solumatic</p></div>`;
+      <p class="ap-note">Tournée générale · ${esc(VERSION)} · un jeu original de l'équipe Solumatic</p>
+      <p class="ap-note" id="reg-version">Version ${esc(EMPREINTE)}</p></div>`;
   }
 }

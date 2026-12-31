@@ -9,6 +9,9 @@
 import { eur, majuscule, D, domaine, lierDomaine } from './outils.js';
 
 export const VERSION = 'Démo 1.0';
+// La version de la page : l'empreinte de ce qui est construit, posée par scripts/build.mjs à la place de ce mot (les Réglages du
+// téléphone, la carte d'erreur, la balise meta « version » ; scripts/publie.mjs la relit en ligne). Lu depuis src/, le mot reste.
+export const EMPREINTE = 'empreinte-de-la-page';
 
 // Prévente du registre phyto : 4,99 € HT/mois jusqu'au 31/12/2026, ensuite 9,99 € HT/mois.
 export const PREVENTE_FIN = Date.UTC(2026, 11, 31, 23, 0, 0); // 1er janvier 2027, 0 h, heure de Paris
