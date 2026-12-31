@@ -2419,6 +2419,23 @@ if (scenario === 'chateau') {
         log.push(['la nuit, les voitures du château roulent phares allumés', V.voitures.length === 2 && V.voitures.every(w => w.mesh.userData.phares.groupe.visible)]);
         J.minutes = 13 * 60; CL.step(5);
         for (const w of [...V.voitures]) { w.mesh.visible = false; V.retirer(w); } // (les essais de la route qui suivent : la route libre)
+        J.minutes = 13 * 60; J.joueur.placer(C.x, C.z - 24, 0); CL.step(60 * 2); // (les contrôles de l'audit, en dernier : ils déplacent les touristes et l'heure)
+        // (31/12/2026, l'audit : CPT-4) qui reste au village le soir ne voit plus la terrasse pleine jusqu'au matin
+        {
+          const la = () => G().filter(g => g.present && g.p.m.groupe.visible).length, m0 = J.minutes;
+          J.minutes = 20 * 60; CL.step(120); const soir = la(); J.minutes = 22 * 60 + 50; CL.step(120); const tard = la(); J.minutes = 1440 + 3 * 60; CL.step(120); const nuit = la();
+          log.push([`resté sur place : ${soir} personnes à 20 h, ${tard} à 22 h 50, ${nuit} à 3 h (plus personne ; 27 avant)`, soir > 5 && nuit === 0]);
+          J.minutes = m0; CL.teleporter(60, 40, 0); CL.step(30); J.joueur.placer(C.x, C.z - 24, 0); CL.step(60 * 2);
+        }
+        // (31/12/2026, l'audit : CPT-5) trois touristes autour du joueur : un seul parle à la fois, pas la même réplique
+        {
+          const T3 = G().filter(g => g.genre === 'touriste' && g.present).slice(0, 3), hb = V.c.hud.bulle, dits = []; let ens = 0, cette = 0;
+          V.c.hud.bulle = function (e, t, d) { dits.push(t); cette++; return hb.call(this, e, t, d); };
+          const e = J.joueur.pos; V.tDit = 0;
+          for (let i = 0; i < 60 * 14; i++) { T3.forEach((g, k) => { g.p.placer(e.x + Math.cos(k * 2.1) * 1.6, e.z + Math.sin(k * 2.1) * 1.6, 0); if (i === 0) g.tParle = 0; }); cette = 0; CL.step(1); if (cette > 1) ens++; }
+          V.c.hud.bulle = hb;
+          log.push([`trois touristes tout près du joueur : jamais deux répliques dans la même image (${ens}), ${dits.length} répliques en 14 s (3 ou 4), toutes différentes (${new Set(dits).size})`, T3.length === 3 && ens === 0 && dits.length >= 3 && dits.length <= 4 && new Set(dits).size === dits.length]);
+        }
       }
       for (const genre of ['tracteur', 'van']) {
         if (!monter(genre)) { log.push([genre + ' : monté', false]); continue; }
@@ -23659,10 +23676,12 @@ if (scenario === 'manege') {
         CL.agir(); CL.step(3); const u = L.lumi.material.uniforms; r[q] = { ouvert: G.ouvert, tourne, tour: !!G.tour, gens: G.gens.filter(g => g.vu).length, lum: +u.uAllume.value.toFixed(2), vu: L.lumi.visible, rouge: +L.mat.color.r.toFixed(2), dit: /rouvre/.test(document.body.innerText) };
         if (G.tour) { MA.jusque(() => G.tour.assis, 3000); G.descendre(); MA.jusque(() => !G.tour, 3000); }
       }
+      CL.jeu.minutes = 3 * 1440 + 21.5 * 60; CL.step(4); CL.step(700); r.vendredi = G.gens.filter(g => g.vu).length; // (31/12/2026 : le soir des sorties)
       return r;
     });
     for (const [k, v] of Object.entries(h)) console.log('  ', k, 'h', JSON.stringify(v));
-    ok([11, 15, 21, 22].every(k => h[k].ouvert && h[k].tourne && h[k].tour && h[k].gens >= 3), 'de 10 h à 23 h : il tourne, avec ses gens, et l\'on y monte (le soir aussi)');
+    ok([11, 15, 21, 22].every(k => h[k].ouvert && h[k].tourne && h[k].tour) && h[11].gens >= 3 && h[15].gens >= 3, 'de 10 h à 23 h : il tourne, avec ses gens le jour, et l\'on y monte (le soir aussi)');
+    ok(h[22].gens <= 1 && h.vendredi >= 3, `un mercredi à 22 h, plus personne sur les chevaux (${h[22].gens} personne : la foraine ; 4 avant) ; un vendredi à 21 h 30, les cavaliers du soir y sont (${h.vendredi})`);
     ok([3, 9, 23.5].every(k => !h[k].ouvert && !h[k].tourne && !h[k].tour && !h[k].gens && h[k].dit), 'hors de ses heures : arrêté, personne, et la réplique dit quand il rouvre');
     ok(!h[11].vu && !h[15].vu && h[11].rouge === 1 && h[21].vu && h[21].lum > 0.95 && h[21].rouge > 1.5 && h[3].vu && h[3].lum > 0.4 && h[3].lum < 0.7, `ses lumières : éteintes le jour, pleines le soir (${h[21].lum}), douces la nuit (${h[3].lum})`);
     // 5. le coût : de près, de loin

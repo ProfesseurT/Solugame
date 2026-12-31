@@ -11,3 +11,5 @@ Le village du château qui vit (Teddy, 25/11/2026) : aux trois terrasses, des ge
 
 Les gens créés quand on approche (deux par image), animés de près, une image sur trois plus loin, cachés au-delà de 260 m ; terrasses de 11 h à 23 h, touristes de 8 h 30 à 19 h 30.
 (27/12/2026) Les gens du château (sauf les serveurs) sont dans `gens` des rencontres (rencontres.js, sorte `chateau`) : leurs répliques `VILLAGE` y sont reprises ; un touriste qu'on aborde ne sort pas son téléphone (`t.photo` remis à faux).
+
+(31/12/2026, l'audit) Un seul parle à la fois dans le village (`tDit`, 5 s) et chacun part de son rang de réplique : trois touristes disaient « Quel château ! » d'une seule voix. Une heure et demie après l'heure (terrasse 21 h 30, balade 19 h 30), ceux qu'on regarde encore s'en vont quand même, l'un après l'autre (`tard`) : qui restait sur place voyait la terrasse pleine jusqu'au matin. Banc `chateau` : trois touristes autour du joueur, resté sur place jusqu'à 3 h.
