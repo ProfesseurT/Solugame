@@ -421,7 +421,10 @@ export function* construireLoire(K) {
     atlas.poser(160, 288, CRUES, 1.05, 1.89, R.x + 6.8, Y + 1.5, R.z1 + 0.035, 0); lieux.crues = [R.x + 6.8, R.z1];
     H.G.push(B(1.25, 0.1, 0.14, APPUI, R.x + 6.8, Y + 2.52, R.z1 + 0.05));
     for (const u of [-6.9, -2.5, 2.5]) H.D.push(C(0.09, 0.09, 0.03, 8, FER, R.x + u, Y + 0.75, R.z1 + 0.1, 'z'));
-    { const x = R.x - 4.1, z = R.z1 + 0.4; for (const dx of [-0.38, 0.38]) { H.G.push(bois(C(0.32, 0.32, 0.9, 10, '#8a5a34', x + dx, Y + 0.5, z), '#8a5a34'), C(0.33, 0.33, 0.05, 10, '#51565c', x + dx, Y + 0.75, z)); boite(x + dx - 0.33, z - 0.33, x + dx + 0.33, z + 0.33); } }
+    { const x = R.x - 4.1, z = R.z1 + 0.4; for (const dx of [-0.38, 0.38]) { // (31/12/2026 : bombées, deux troncs de cône et leurs cercles ; avant, des cylindres droits)
+      H.G.push(bois(C(0.345, 0.285, 0.45, 12, '#8a5a34', x + dx, Y + 0.275, z), '#8a5a34'), bois(C(0.285, 0.345, 0.45, 12, '#8a5a34', x + dx, Y + 0.725, z), '#8a5a34'));
+      for (const [y, r] of [[0.14, 0.31], [0.36, 0.34], [0.64, 0.34], [0.86, 0.31]]) H.G.push(C(r, r, 0.045, 12, '#51565c', x + dx, Y + y, z));
+      boite(x + dx - 0.33, z - 0.33, x + dx + 0.33, z + 0.33); } }
     // la maison du passeur : sa cloche, sa plaque, une rame et un filet au mur
     en(Pa.x); atlas.poser(320, 96, PEINTE('La maison', 'du Passeur', '#ebe0c6', '#5a4c38'), 1.3, 0.39, Pa.x + 2.05, Y + 0.72, Pa.z1 + 0.03, 0);
     { const x = Pa.x1 - 0.5, z = Pa.z1; H.G.push(B(0.06, 0.06, 0.5, FER, x, Y + 2.3, z + 0.25), C(0.05, 0.14, 0.24, 8, '#b08a3e', x, Y + 2.12, z + 0.42)); H.G.push(bois(B(0.05, 2.7, 0.05, '#b08a5e', Pa.x0 + 0.35, Y + 1.5, z + 0.06, 0), '#b08a5e'), bois(B(0.18, 0.75, 0.04, '#b08a5e', Pa.x0 + 0.35, Y + 2.7, z + 0.06), '#b08a5e')); }
@@ -545,7 +548,7 @@ export function* construireLoire(K) {
         { id: 'radegonde', chez: 's-relais', look: [{ femme: true, tenue: 'veste', haut: '#8e3a3a', bas: '#3a3f47', chapeau: null, foulard: '#e9e2cf' }, { age: 'adulte' }], prog: [{ de: h(8), a: h(9, 40), ou: 's-relais', pose: 'balai', cap: 0, dire: 'seuil' }, { de: h(15), a: h(16, 30), ou: 't-relais', pose: 'debout', cap: 0.1, dire: 'crues' }] },
         { id: 'mahaut', chez: 's-levee-9', look: [{ femme: true, tenue: 'pull', haut: '#4f6f5f', bas: '#34495e', chapeau: 'bonnet', chapeauC: '#e0b12a' }, { age: 'adulte' }], prog: [{ de: h(9), a: h(10, 30), j: OUVRES, ou: 'f4', pose: 'debout', cap: 0, dire: 'dessin' }, { de: h(14), a: h(16), ou: 'f4', pose: 'assis', banc: [9, zLevee(9) + 3.4, 0], dire: 'dessin' }] },
       ],
-      flaneurs: [{ zone: [-24, zLevee(-20) - 3.5, 0, zLevee(-20) - 3.0], de: h(9), a: h(18, 30) }, { zone: [-28, zLevee(-25) + 3.0, -22, zLevee(-25) + 3.4], de: h(10), a: h(17, 30) }],
+      flaneurs: [{ zone: [-24, zLevee(-20) - 2.75, 0, zLevee(-20) - 2.45], /* (31/12/2026 : au large des barriques du Relais ; au ras de la façade, il butait dessus toute la journée) */ de: h(9), a: h(18, 30) }, { zone: [-28, zLevee(-25) + 3.0, -22, zLevee(-25) + 3.4], de: h(10), a: h(17, 30) }],
       oiseaux: { nid: f(-24, 3.4).concat(f(-21.8, 3.7)).map((q, i) => (i === 1 ? q - 0.4 : q)), perches: [[-34, Y + 0.78, zLevee(-34) + 4.1], [-25, Y + 0.78, zLevee(-25) + 4.1], [-24, Y + 0.78, zLevee(-24) + 4.1]], n: 5 },
     };
   }
