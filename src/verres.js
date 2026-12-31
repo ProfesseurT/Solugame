@@ -18,6 +18,7 @@ export class Verres {
     this.temps = 0; this.dt = 0; this.dmin = 1e9;
     // appelés pour chaque candidat : créés une fois (pas d'allocation par image)
     this.essayer = (p, portee) => {
+      if (p.m && p.m.enfant) return; // jamais un enfant (audit du 31/12/2026 : ceux du square étaient servis)
       if (p.verre > 0 || p.sautT > 0 || (p.servi && this.temps - p.servi < 60)) return;
       const j = this.c.jeu.joueur, d = Math.hypot(p.pos.x - j.pos.x, p.pos.z - j.pos.z);
       if (d < portee && d < this.dmin) { this.dmin = d; this.servable = p; }
