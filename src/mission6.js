@@ -253,7 +253,7 @@ export class Mise {
     if (this.camion === 'route') return O.guider;
     if (!this.faite) return this.branche ? O.pompe : O.tuyau;
     if (!this.posee) {
-      if (!this.attelee) return this.enTracteur ? O.atteler : this.charge ? O.reprendre : O.tracteur;
+      if (!this.attelee) return this.enTracteur ? O.atteler : this.charge ? O.rechercher : O.tracteur; // (rechercher : une partie reprise, la remorque chargée mais dételée)
       if (!this.enTracteur) return O.reprendre;
       return this.j.souterrain.dedans(this.j.tr.pos.x, this.j.tr.pos.z, this.j.tr.pos.y) ? O.cavesDedans : O.caves;
     }

@@ -3649,6 +3649,7 @@ export const MISE = {
     fin: 'Le Clos blanc est en bouteille, rangé et compté',
     dodo: 'La mise en bouteille est finie : rentrez dormir quand vous voulez',
     libre: 'Les six missions sont finies : le domaine est à vous',
+    rechercher: 'Prenez le tracteur : la remorque chargée attend au bord de l\'allée, Marc vous aide à atteler',
     nuit: {
       appel: 'L\'Embouteillade est fermée : vous appellerez Fabien demain matin. Rentrez dormir',
       demain: 'Le camion vient demain matin. Rentrez dormir',
