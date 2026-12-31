@@ -640,7 +640,7 @@ if (scenario === 'parcours') {
     log.push(['signées, elles sont arrivées dans Vitisoft ; pas encore à facturer', (vs('commandes').match(/C-119[456]/g) || []).length === 3 && !vs('accueil').includes('Facturer')]);
     P.vue = 'accueil';
     // VEHICULE=van : la tournée en van au lieu du tracteur
-    const genre = VEH;
+    const genre = VEH; let nuitAvant = null;
     { const p = CL.vehicule(genre).p.pos; CL.teleporter(p.x + 2.4, p.z, 0); } // à côté du véhicule choisi
     CL.step(3); CL.agir(); CL.finirGeste();
     log.push(['monté dans ' + (genre === 'van' ? 'le van' : 'le tracteur'), CL.jeu.auVolant && CL.jeu.veh.genre === genre]);
@@ -658,8 +658,11 @@ if (scenario === 'parcours') {
     { let pied = false; for (let n = 0; n < 3000 && CL.jeu.gestes.actif; n++) { CL.step(1); if (!CL.jeu.auVolant) pied = true; } CL.step(5);
       log.push(['chèque récupéré au comptoir, remonté au volant', pied && m.retardataire.statut === 'recupere' && m.arretCourant === 'cave' && CL.jeu.auVolant]); }
     for (const id of ['cave', 'bar', 'treille']) {
+      // (31/12/2026 : en van, la nuit tombe avant La Treille : on dort, la tournée reprend le matin. Sans cela, le banc
+      // téléportait devant une boutique fermée, rien n'était livré, et il s'arrêtait à Vitisoft sur une facture absente.)
+      if (m.fermes) { nuitAvant = id; CL.agir(); CL.finirGeste(); CL.dormir(); CL.remonter(genre); }
       const a = CL.jeu.lieux.arrets[id]; CL.teleporter(a.x + 3, a.z, -Math.PI / 2); CL.step(30); CL.finirGeste(4000); CL.step(10);
-      log.push(['cartons posés et bon de livraison ouvert chez ' + id, T.ouvert && T.app === 'bl' && m.blPret]);
+      log.push(['cartons posés et bon de livraison ouvert chez ' + id + (nuitAvant === id ? ' (le lendemain matin : la nuit est tombée avant)' : ''), T.ouvert && T.app === 'bl' && m.blPret]);
       T.encre = 200; q('#bt-livrer').disabled = false; clic('#bt-livrer'); CL.step(10);
       log.push(['livré chez ' + id, m.client(id).statut === 'livree']);
       CL.finirGeste(2000); CL.step(5);
