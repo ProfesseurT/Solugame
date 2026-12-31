@@ -16084,6 +16084,13 @@ if (scenario === 'vrac') {
       // (les milliers : la fine insécable de toLocaleString)
       nb: t => t.replace(/[\u202f\u00a0]/g, ' '),
       ticket: () => { const t = document.querySelector('#ticket'); return t && !t.hidden ? t.textContent : ''; },
+      // (31/12/2026) le bouton b recouvre-t-il une ligne de texte de la zone z ? (les rectangles de chaque ligne de texte)
+      couvre(b, z) {
+        const B = document.querySelector(b)?.getBoundingClientRect(), Z = document.querySelector(z); if (!B || !Z || !B.width) return null;
+        const W = document.createTreeWalker(Z, NodeFilter.SHOW_TEXT), R = document.createRange(); let n = 0;
+        for (let t = W.nextNode(); t; t = W.nextNode()) { if (!t.textContent.trim() || document.querySelector(b).contains(t)) continue; R.selectNodeContents(t); for (const r of R.getClientRects()) if (r.width > 1 && r.left < B.right - 1 && r.right > B.left + 1 && r.top < B.bottom - 1 && r.bottom > B.top + 1) n++; }
+        return n;
+      },
       clic(s) { const b = document.querySelector(s); if (b) { b.click(); CL.step(2); } return !!b; },
       // une suite d'images jusqu'à ce que but() soit vrai ; le nombre d'images
       jusqua(but, max = 60 * 60) { let n = 0; for (; n < max && !but(); n++) CL.step(1); return n; },
@@ -16252,6 +16259,8 @@ if (scenario === 'vrac') {
       log.push(['la facture, vente en vrac : 30 hL à 180,00 €, 5 400,00 € HT, TVA 1 080,00 €, 6 480,00 € TTC ; « Créer la facture »', fen.includes('Facture · vente en vrac') && fen.includes('180,00 €') && fen.includes('5 400,00 €') && fen.includes('1 080,00 €') && fen.includes('6 480,00 €') && !!T.q('#pc [data-a="vx-creer"]')]);
       T.clic('#pc [data-a="vx-creer"]'); CL.step(12);
       log.push([`la facture créée (${V.facture}) ; « Générer le DAE » mis en évidence (objectif : ${T.obj()})`, V.facture === 'F-2026-0169' && V.aFairePC === 'dae' && !!T.q('#pc tr.vrac [data-a="vx-dae"].guide') && T.obj().includes('DAE')]);
+      // (M456-6, 31/12/2026) sur téléphone, « Sortir » ne recouvre plus une ligne de la facture
+      if (innerWidth <= 700) { const n = T.couvre('#pc .vs-vrac .vs-sortir', '#pc .vs-vrac .vs-reg-corps'); log.push([`la facture, à ${innerWidth} px : « Sortir » ne recouvre aucune ligne de texte (${n})`, n === 0]); }
       T.voir();
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
@@ -16292,6 +16301,7 @@ if (scenario === 'vrac') {
       log.push(['le DAE : le domaine, la coopérative, le chenin, 30 hL, en suspension de droits, la facture ; « Généré sur Gamma 2 en DTI+, à l\'expédition »',
         d.includes('Domaine du Clos Libre') && d.includes('Cave coopérative des Coteaux de la Garenne') && d.includes('30 hL') && d.includes('suspension de droits') && d.includes(V.facture) && d.includes('Gamma 2 en DTI+')]);
       T.clic('#pc [data-a="vx-fermer"]');
+      if (innerWidth <= 700) { const n = T.couvre('#pc .vs-vrac .vs-sortir', '#pc .vs-vrac .vs-reg-corps'); log.push([`le DAE, à ${innerWidth} px : « Sortir » ne recouvre aucune ligne de texte (${n})`, n === 0]); }
       log.push(['la ligne de la commande : « DAE ✓ » ; l\'envoi de la facture électronique, plus tard (pas encore livrée)', T.q('#pc tr.vrac')?.textContent.includes('DAE ✓') && !T.q('#pc [data-a="vx-env"]')]);
       T.lever(); T.sortirBureau(); CL.step(12);
       log.push([`levé : la balise sur la coopérative ; le tracteur (objectif : ${T.obj()})`, V.cible && V.cible.x > 100 && T.obj().includes('Remontez dans le tracteur') && V.vehiculeVoulu && V.vehiculeVoulu.v === 'tracteur']);
@@ -16360,6 +16370,9 @@ if (scenario === 'vrac') {
       log.push([`le pont-bascule à vide, dans l'autre sens : le ticket net (« ${tk} »)`, Math.abs(P.z + 280.7) < 0.3 && Math.sin(CL.tr.h) < -0.99 && T.nb(tk).includes('10 780 kg') && T.nb(tk).includes('7 800 kg') && tk.includes('Poids net') && T.nb(tk).includes('2 980 kg') && V.feu.rouge.visible]);
       T.jusqua(() => !V.scene, 60 * 60); CL.step(10);
       log.push([`sorti tout seul par le portail (${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)}) : le feu éteint, le ticket rangé, la main rendue (« ${T.dit()} » ; objectif : ${T.obj()})`,
+      // (M456-7, 31/12/2026) la dernière ligne du ticket tient dedans (la classe .pied du portable la faisait déborder)
+      { const K = T.q('#ticket').getBoundingClientRect(), p = T.q('#ticket p.pied'), R = p.getBoundingClientRect(), S = getComputedStyle(p);
+        log.push([`le ticket : sa dernière ligne dedans (de ${Math.round(R.left - K.left)} à ${Math.round(R.right - K.left)} px sur ${Math.round(K.width)}), sans fond`, R.left >= K.left && R.right <= K.right + 0.5 && R.bottom <= K.bottom + 0.5 && p.scrollWidth <= p.clientWidth + 1 && S.backgroundImage === 'none']); }
         !V.scene && CL.tr.pos.x < 100 && !V.feu.rouge.visible && !V.feu.vert.visible && !T.ticket() && J.auVolant && !J.gestes.actif && T.obj().includes('posez la citerne') && V.cible === J.lieux.remorque.chai.arret]);
       // en conduite assistée jusqu'au chai : la confirmation de la coopérative en route ; la citerne posée
       const a = T.rouler(() => J.gestes.actif && V.occupe, 60 * 300);
