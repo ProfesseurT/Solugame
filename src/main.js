@@ -2614,6 +2614,45 @@ function lireEntrees() {
 // plus proche de ceux qui conviennent (son nom, l'itinéraire jusqu'à lui), l'objectif dit lequel, où et pourquoi, une
 // phrase le rappelle une fois par étape (loin de lui à pied, ou en montant dans un autre)
 let guideIt = null, guideDit = '', tGuide = 0;
+jeu.garerACote = (pts, P) => garerACote(pts, P); // (mission3.js : au bureau du chai en van)
+// (31/12/2026) Au volant d'un autre véhicule, on ne se gare pas devant celui qu'il faut : la conduite assistée s'arrêtait à
+// 4,2 m de lui, dans l'axe par où il sort (le van dans l'ouverture du hangar, devant l'enjambeur : monté dans l'enjambeur,
+// le doigt posé, rien ne bougeait jusqu'au dernier recours). On quitte l'itinéraire une douzaine de mètres avant lui et
+// l'on se range sur le côté : une place libre (ni mur, ni véhicule), hors de l'itinéraire (c'est par là qu'il sortira),
+// pas devant un autre véhicule du domaine. Rend { route, arret } (l'arrêt un peu plus loin que la place : la conduite
+// assistée s'arrête à 4,2 m de lui), ou null (pas de place : comme avant).
+const COTE = 4.6;
+function garerACote(pts, P) {
+  const n = pts.length; if (n < 2) return null;
+  // (le long de l'itinéraire, depuis la fin : le point à d mètres et son sens)
+  const cum = [0]; for (let i = n - 1; i > 0; i--) cum.push(cum[cum.length - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = cum[cum.length - 1];
+  const a = d => { let k = 1; while (k < cum.length - 1 && cum[k] < d) k++; const i = n - 1 - k, A = pts[i], B = pts[i + 1], l = cum[k] - cum[k - 1] || 1, t = Math.min(1, Math.max(0, (cum[k] - d) / l)); return { i, x: A[0] + (B[0] - A[0]) * t, z: A[1] + (B[1] - A[1]) * t, ux: (B[0] - A[0]) / l, uz: (B[1] - A[1]) / l }; };
+  const libre = (x, z, h) => {
+    const s = Math.sin(h), c = Math.cos(h), y = relief.sol(x, z);
+    if (relief.autreEtage(x, z, y, tr.pos.y)) return false;
+    for (const o of tr.d.off) if (col.resoudre(V_ESQ.set(x + s * o, 0, z + c * o), tr.d.r + 0.25, false, y)) return false;
+    for (const o of VEHICULES) {
+      if (o === veh) continue;
+      const q = o.p.pos, dx = x - q.x, dz = z - q.z, so = Math.sin(o.p.h), co = Math.cos(o.p.h), lo = dx * so + dz * co, la = dx * co - dz * so;
+      if (Math.hypot(dx, dz) < 6 || (lo > 0 && lo < 16 && Math.abs(la) < 3.2)) return false; // (ni contre lui, ni devant lui)
+    }
+    if (att.pos && !att.attelee && Math.hypot(x - att.pos.x, z - att.pos.z) < 7) return false;
+    return true;
+  };
+  for (const D of [12, 16, 21, 27]) {
+    if (total < D + 8) break;
+    const R = a(D), R0 = a(D + 7), h = Math.atan2(R.ux, R.uz);
+    for (const c of [-1, 1]) { // (à droite d'abord)
+      const x = R.x - c * R.uz * COTE, z = R.z + c * R.ux * COTE;
+      if (Math.hypot(x - P.x, z - P.z) < 8 || ecart(pts, { x, z }) < COTE - 0.6) continue;
+      if (!libre(x, z, h) || !libre((x + R0.x) / 2, (z + R0.z) / 2, h)) continue;
+      const route = pts.slice(0, R0.i + 1); route.push([R0.x, R0.z], [x, z], [x + R.ux * 4.4, z + R.uz * 4.4]);
+      return { route, arret: { x: x + R.ux * 4.4, z: z + R.uz * 4.4 } };
+    }
+  }
+  return null;
+}
 function ouEst(v) {
   const p = v.p.pos, H = L.toits[0];
   if (p.x > H.x0 && p.x < H.x1 && p.z > H.z0 && p.z < H.z1) return GV.ou.hangar;
@@ -2639,7 +2678,9 @@ function guider(dt) {
   // la ligne sous l'objectif : où il est (« L'enjambeur : sous le hangar, derrière le chai ») ; une liste : chacun et où
   const raison = GV.raisons[w.raison] || PM.raisons[w.raison] || '', liste = Array.isArray(w.v) ? w.v : [best.genre];
   const ligne = liste.map(g => { const v = g === best.genre ? best : VEHICULES.find(x => x.genre === g); return v ? GV.ligne(GV.noms[g], ouEst(v)) : ''; }).filter(Boolean).join(' · ');
-  jeu.guide = { v: best, lieu: P, nom: GV.balise[best.genre] || 'Véhicule', route: guideIt.pts, ligne };
+  if (jeu.auVolant && guideIt.cote === undefined) guideIt.cote = garerACote(guideIt.pts, P); // (au volant d'un autre : se ranger à côté, pas devant lui)
+  const cote = jeu.auVolant ? guideIt.cote : null;
+  jeu.guide = { v: best, lieu: P, nom: GV.balise[best.genre] || 'Véhicule', route: cote ? cote.route : guideIt.pts, arret: cote ? cote.arret : undefined, ligne };
   hud.guide(ligne);
   // une phrase, une fois par étape et par véhicule voulu : dans un autre véhicule, ou à pied loin de lui
   const cle = (M === mission ? 'm1' : M === traitement ? 'm2' : M === habillage ? 'm3' : M === mise ? 'm6' : M === vrac ? (vrac.livree ? 'm5r' : 'm5') : 'm4') + ':' + M.etape + ':' + liste.join('+');
@@ -2735,7 +2776,7 @@ function conduire(dt, dtm, dernier = true) {
     else {
       gps.halte = false;
       // (en glisse, pilote.js ne prend pas la main : le doigt au milieu, les roues droites ; 09/12/2026)
-      const auto = tourne ? null : pilote.commande(tr, veh.genre, G ? G.arret || G.lieu : (mission.horsActif ? mission : M).cible, AUTOS, col);
+      const auto = tourne ? null : pilote.commande(tr, veh.genre, G ? G.arret || G.lieu : (mission.horsActif ? mission : M).garage || (mission.horsActif ? mission : M).cible, AUTOS, col); // (garage : rangé à côté du passage, mission3.js)
       if (auto) { gaz = auto.gaz; braq = auto.braq; jeu.pilote = true; }
       else {
         braq = volant;
@@ -2769,7 +2810,7 @@ function conduire(dt, dtm, dernier = true) {
   // le dernier recours (pilote.js : Secours) : coincé pour de bon, on le remet sur sa route ; pas dans les rangs (mission 2)
   if (dernier) {
     if (jeu.retenu) { jeu.retenu = false; secours.raz(); } // (sans DAE, l'attelage ne quitte pas le domaine : ce n'est pas un blocage)
-    const C = G ? G.arret || G.lieu : (mission.horsActif ? mission : M).cible, pose = ctrl.id !== null && ctrl.jy <= 0.45;
+    const C = G ? G.arret || G.lieu : (mission.horsActif ? mission : M).garage || (mission.horsActif ? mission : M).cible, pose = ctrl.id !== null && ctrl.jy <= 0.45;
     const veut = !libre || m2 || veh.genre === 'velo' ? 0 : jeu.pilote && pose ? (!C || Math.hypot(C.x - tr.pos.x, C.z - tr.pos.z) > 7 ? 1 : 0) : Math.abs(gaz) > 0.3 ? 2 : 0;
     if (secours.maj(dt, tr.pos, tr.v, veut, pilote.cede && !pilote.lasse, !!tr.remorque, !!pilote.demi)) secourir(C);
   }

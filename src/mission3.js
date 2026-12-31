@@ -222,9 +222,18 @@ export class Habillage {
     const c = this.cible;
     if (!c) return null;
     const j = this.j, o = j.auVolant ? j.tr.pos : j.joueur.pos;
-    if (!this.itin || this.itin.c !== c || Math.hypot(this.itin.x - c.x, this.itin.z - c.z) > 3) this.itin = { c, x: c.x, z: c.z, pts: (this.attelee ? j.reseauAttele : j.reseau).itineraire(o, c) };
+    if (!this.itin || this.itin.c !== c || Math.hypot(this.itin.x - c.x, this.itin.z - c.z) > 3 || this.itin.g !== this.aGarer) {
+      this.itin = { c, x: c.x, z: c.z, g: this.aGarer, pts: (this.attelee ? j.reseauAttele : j.reseau).itineraire(o, c), garage: null };
+      // (31/12/2026) au bureau du chai dans un autre véhicule que le tracteur : rangé à côté du passage. La conduite assistée
+      // l'arrêtait devant la porte du bureau, sur le chemin du hangar : le tracteur, qu'il faut ensuite, n'en sortait plus.
+      const g = this.aGarer && j.garerACote ? j.garerACote(this.itin.pts, c) : null;
+      if (g) { this.itin.pts = g.route; this.itin.garage = g.arret; }
+    }
     return this.itin.pts;
   }
+  get aGarer() { const j = this.j; return this.cible === j.lieux.pc && j.auVolant && j.veh.genre !== 'tracteur' && !this.attelee; }
+  // où la conduite assistée s'arrête, quand ce n'est pas à la balise (main.js : conduire)
+  get garage() { return this.aGarer && this.itin && this.itin.garage ? this.itin.garage : null; }
   get enTracteur() { return this.j.auVolant && this.j.veh.genre === 'tracteur'; }
   // Le véhicule qu'il faut (main.js : vehiculeGuide) : le tracteur, pour aller atteler la remorque (au domaine, ou la
   // reprendre à l'imprimerie) ; le labo, à pied ou en n'importe lequel

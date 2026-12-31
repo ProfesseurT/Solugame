@@ -4615,6 +4615,15 @@ if (scenario === 'traitement') {
       tel.ouvrir('messages'); tel.action('fil:claire'); tel.fermer(); CL.step(60);
       log.push(['message lu : monter dans l\'enjambeur', T.etape === 'preparer' && obj().includes('enjambeur')]);
       // le tracteur ne pulvérise pas : à l'aire, il faut l'enjambeur
+      { // (31/12/2026) en van, le guide mène à l'enjambeur : le van se range à côté, pas devant lui (il bouchait le hangar)
+        CL.monterTouche('van');
+        const C = CL.ctrl, e = CL.vehicule('enjambeur').p.pos; let arret = 0, n = 0; C.id = 1; C.jx = 0; C.jy = 0;
+        for (; n < 60 * 60 && arret < 90; n++) { CL.step(1); arret = Math.abs(CL.tr.v) < 0.2 && n > 120 ? arret + 1 : 0; }
+        C.id = null; CL.step(10);
+        const v = CL.tr.pos, d = Math.hypot(v.x - e.x, v.z - e.z), la = Math.abs(v.x - e.x);
+        log.push([`en van, le guide mène vers l'enjambeur (${(n / 60).toFixed(0)} s) : le van rangé à côté (${v.x.toFixed(1)} ; ${v.z.toFixed(1)}), à ${d.toFixed(1)} m de lui, hors de sa sortie`, !!(J.guide && J.guide.arret) && d > 9 && d < 30 && (la > 3 || v.z > e.z + 18)]);
+        CL.agir(); CL.finirGeste(); CL.step(3);
+      }
       const tp = CL.vehicule('tracteur').p, t0 = [tp.pos.x, tp.pos.z, tp.h];
       { const t = CL.vehicule('tracteur').p.pos; CL.teleporter(t.x + 2.4, t.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.step(3);
       CL.teleporter(-86, -66, Math.PI); CL.step(40);
@@ -4623,6 +4632,10 @@ if (scenario === 'traitement') {
       tp.placer(...t0); // (le tracteur remis sous le hangar : posé là par le banc, il barrait l'aire, par où l'enjambeur repasse au doigt)
       const v = CL.vehicule('enjambeur');
       for (let k = 0; k < 40 && !J.auVolant; k++) { const a = k * 0.5; J.joueur.placer(v.p.pos.x + Math.cos(a) * 2.8, v.p.pos.z + Math.sin(a) * 2.8, 0); CL.step(2); CL.agir(); CL.finirGeste(); CL.step(2); }
+      { // (l'enjambeur sort du hangar au doigt, le van rangé à côté : jusqu'à l'aire, sans le dernier recours)
+        const a = rejoindre(() => T.etape !== 'preparer', 70);
+        log.push([`au doigt, l'enjambeur sort du hangar et rejoint l'aire (${a.t.toFixed(0)} s, ${a.ou}), sans secours (${a.secours})`, a.ok && a.secours === 0]);
+      }
       CL.teleporter(-86, -66, Math.PI); CL.step(20); CL.finirGeste(3000); CL.step(10); // (l'échelle, en bas et en haut : plus long)
       log.push(['à l\'aire de remplissage, la bouillie est prête ; on est de nouveau au volant de l\'enjambeur', T.prete && T.etape === 'traiter' && J.auVolant && J.veh.genre === 'enjambeur']);
       { const a = rejoindre(() => T.dans(0) === parc('perrieres'), 70);
@@ -4828,6 +4841,15 @@ if (scenario === 'habillage') {
         return ` ; cible ${c ? c.x.toFixed(1) + ', ' + c.z.toFixed(1) : 'aucune'}${G ? ', guide ' + G.nom : ''} ; itinéraire ${P.length} points, suivi ${pl.i} (${P.slice(pl.i, pl.i + 3).map(u => u.x.toFixed(1) + ', ' + u.z.toFixed(1)).join(' > ')}) ; commande ${JSON.stringify(cmd)}, actif ${pl.actif}, attente ${(pl.attente || 0).toFixed(1)} ; couchés : ${couches.join(' ; ') || 'aucun'}`;
       })(); };
       log.push([`de retour au domaine en van (${c.t} s, en ${CL.tr.pos.x.toFixed(0)}, ${CL.tr.pos.z.toFixed(0)}) : Marc dit que la remorque est sortie, les palox aux Caves (« ${dit()} »)${H.annonce ? '' : autour()}`, H.annonce && dit().includes('élevage aux Caves')]);
+      { // (31/12/2026) le van continue jusqu'au bureau du chai (le DAE) : rangé à côté du passage, pas sur le chemin du hangar
+        // (le tracteur, qu'il faut ensuite, restait coincé derrière lui jusqu'au dernier recours)
+        const C = CL.ctrl; let arret = 0, n = 0; C.id = 1; C.jx = 0; C.jy = 0;
+        for (; n < 60 * 60 && arret < 90; n++) { CL.step(1); arret = Math.abs(CL.tr.v) < 0.2 && !J.gestes.actif ? arret + 1 : 0; }
+        C.id = null; CL.step(10);
+        const v = CL.tr.pos, P = J.reseau.itineraire(L.tracteur, { x: -90, z: -9 }); let e = 1e9;
+        for (let i = 1; i < P.length; i++) { const A = P[i - 1], B = P[i], dx = B[0] - A[0], dz = B[1] - A[1], t = Math.max(0, Math.min(1, ((v.x - A[0]) * dx + (v.z - A[1]) * dz) / (dx * dx + dz * dz || 1))); e = Math.min(e, Math.hypot(v.x - A[0] - dx * t, v.z - A[1] - dz * t)); }
+        log.push([`en van jusqu'au bureau du chai, pour le DAE : rangé en ${v.x.toFixed(1)} ; ${v.z.toFixed(1)}, à ${e.toFixed(1)} m du chemin par où sort le tracteur, à ${J.distance(L.pc).toFixed(0)} m du bureau`, !!H.garage && e > 3.3 && J.distance(L.pc) < 22]);
+      }
       CL.teleporter(-90, -9, 0); CL.step(60 * 9);
       log.push(['en van devant le timon : pas d\'attelage, il faut le tracteur', J.auVolant && J.veh.genre === 'van' && !J.gestes.actif && !R.attelee && H.aideCle === 'remorque']);
       CL.agir(); CL.finirGeste(); CL.step(3);
