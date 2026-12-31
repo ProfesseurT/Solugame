@@ -2573,7 +2573,9 @@ ETQ_ACTION.push(taille.etq);
 // les travaux du domaine (travaux.js) : des missions annexes, au chai, dans les vignes, dans la cour ; jamais en travers de
 // la mission en cours (stable), ni dans la cour pendant les portes ouvertes (cour)
 const travaux = new Travaux({ taille, jeu, hud, monde, gestes, col, ctrl, cam, camera, scene, emettre, verres, sol: relief.sol, libre: () => !tel.ouvert && !pc.ouvert && etat === 'jeu' && !jeu.finVue,
-  stable: () => (enCours().stable || enCours().etape === 'debut') && !chai.auChai, cour: () => portesOuvertes.actif && !portesOuvertes.range && portesOuvertes.materiel !== 'aucun', vehicule: g => VEHICULES.find(v => v.genre === g) || null,
+  // (le jeu libre, 31/12/2026 : aucune mission ne court, la tournée est à l'étape « libre », que mission.stable ne compte pas
+  // (il sert aussi à sauver) : les travaux n'y étaient jamais proposés ; seuls un bon, un chèque, un appel les retiennent)
+  stable: () => { const M = enCours(); return (M.stable || M.etape === 'debut' || (jeu.libre && M === mission && M.etape === 'libre' && !M.attenteBL && !M.attenteCheque && !M.appelEnCours)) && !chai.auChai; }, cour: () => portesOuvertes.actif && !portesOuvertes.range && portesOuvertes.materiel !== 'aucun', vehicule: g => VEHICULES.find(v => v.genre === g) || null,
   enJeu: () => etat === 'jeu', tabacOuvert: () => ouvertLe(jeu.minutes, 'tabac'), payer: e => { jeu.ventes += e; hud.argent(jeu.ventes); }, pousser: (p, r) => horsDesVehicules(p, r) });
 jeu.travaux = travaux; ETQ_ACTION.push(travaux.etq);
 

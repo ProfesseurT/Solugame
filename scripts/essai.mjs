@@ -537,6 +537,21 @@ if (scenario === 'libre') {
   await page.waitForFunction(() => window.CL && CL.etat === 'jeu' && CL.jeu.libre, { timeout: 60000 }).catch(() => {});
   const d = await ev(() => { CL.step(20); return [CL.jeu.libre, Math.floor(CL.jeu.minutes / 1440), !!CL.SAUVE.partie]; });
   ok(d[0] && d[1] === 2 && d[2], `et le domaine se retrouve au jour où on l'a quitté (${JSON.stringify(d)})`);
+  // (31/12/2026, ANX-2) en jeu libre, les travaux du domaine sont proposés et se font : à 10 h, « Ouiller les barriques », le
+  // geste joué jusqu'au bout est compté ; un appel en cours les retient. DEFAUT=stable : main.js sans le cas du jeu libre.
+  const t = await ev(D => {
+    const T = CL.travaux, J = CL.jeu, ct = CL.ctrl, W = T.par.ouillage, M = CL.mission, att = (f, n = 4000) => { for (let i = 0; i < n && !f(); i++) CL.step(1); return !!f(); };
+    if (D === 'stable') { const s0 = T.c.stable; T.c.stable = () => { J.libre = false; const r = s0(); J.libre = true; return r; }; }
+    const toucher = el => { for (let i = 0; i < 180 && (el.hidden || !el.getBoundingClientRect().width); i++) CL.step(1); const r = el.getBoundingClientRect(); ct.touchers.push({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); CL.step(2); };
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60; CL.teleporter(-71.2, -42.0, 0); CL.step(60);
+    const o = T.offre && T.offre.txt, av = T.E.f.ouillage || 0; let fini = false;
+    M.appelEnCours = true; CL.step(5); const pris = T.offre; M.appelEnCours = null; CL.step(5);
+    if (o) { toucher(T.etq.el);
+      for (let k = 0; k < 5; k++) { if (!att(() => W.e === 'bonde' && T.nChoix === 1)) break; toucher(T.etqs[0].el); att(() => W.e === 'pret' && T.nChoix === 1); toucher(T.etqs[0].el); att(() => W.niv >= 0.955); toucher(T.etqs[0].el); }
+      fini = att(() => !T.actif); CL.step(5); }
+    return { etape: M.etape, stable: T.c.stable(), o, pris: pris === null, fini, n: (T.E.f.ouillage || 0) - av };
+  }, process.env.DEFAUT || '');
+  ok(t.etape === 'libre' && t.o === 'Ouiller les barriques' && t.pris && t.fini && t.n === 1, `en jeu libre, à 10 h, les travaux du domaine sont proposés (« ${t.o} »), pas pendant un appel (${t.pris}), et le geste fini est compté (${t.fini}, ${t.n}) (${JSON.stringify(t)})`);
 }
 if (scenario === 'livraisons-caves') {
   // Les livraisons des Caves (souterrain-livraisons.js, 28/12/2026) : quatre voyages (bouteilles, fûts ; apportés, repris), ni
@@ -18831,6 +18846,16 @@ if (scenario === 'travaux') {
     await vue('bureau', () => { const X = window.TV; X.ferme(); X.bureau(); const e = document.querySelector('#app .rappel[data-tv]'); if (e) e.scrollIntoView({ block: 'center' }); });
     await vue('ordinateur', () => { const X = window.TV, pc = CL.jeu.pc; X.fermer(); pc.ouvrir('bureau'); pc.lancer('bureau'); pc.afficher(); X.step(4); const e = document.querySelector('#pc-ecran .rappel[data-tv]'); if (e) e.scrollIntoView({ block: 'center' }); });
   }
+  // 6. (31/12/2026, ANX-2) le jeu libre (« Rejoindre mon domaine ») : les travaux y sont proposés comme entre deux missions
+  await page.reload({ waitUntil: 'load' }); await attendre(); await prep();
+  await page.click('#jouer-libre'); await page.waitForFunction(() => CL.etat === 'jeu', { timeout: 30000 });
+  const r6 = await ev(() => {
+    const T = CL.travaux, X = window.TV, J = CL.jeu; X.step(200); X.heure(10);
+    const R = {}; for (const [id, x, z, h] of [['soutirage', -69.2, -46.3, 1.5], ['ouillage', -71.2, -42.0, 0]]) { const W = T.par[id]; X.aller(x, z, h); const brut = W.offre(J.joueur.pos, J.minutes); R[id] = [T.aFaire(W, J.minutes), !!brut, T.offre && T.offre.txt]; }
+    return { libre: J.libre, etape: CL.mission.etape, stable: T.c.stable(), R };
+  });
+  ok(r6.libre && r6.etape === 'libre' && r6.stable && Object.values(r6.R).every(([af, brut, o]) => !af || !brut || !!o) && Object.values(r6.R).some(([af, , o]) => af && !!o),
+    `en jeu libre, un travail à faire est proposé sur place (${JSON.stringify(r6)})`);
 }
 if (scenario === 'gps') {
   // Le GPS du téléphone (gps.js ; Teddy, 26/12/2026 : « quand on clique dessus il faut simuler le fait qu'on prenne son
