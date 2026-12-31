@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { B, C, S, T, UNI, detailler, fusion, deplacer, tournerY, compacter, texturePeinte } from './modeles.js';
 import { Atelier, barre, lisser as lisserGeo } from './engins.js';
-import { hasard, ouvert, lisse, mix } from './outils.js';
+import { hasard, ouvert, lisse, mix, jourSemaine } from './outils.js';
 import { sol, etage } from './relief.js';
 import { persoPas, tirerApparence } from './perso.js';
 import { Pieton } from './pieton.js';
@@ -436,7 +436,7 @@ const LIBRE = { resoudre: () => false, rangs: () => false, nx: 0, nz: 0, boites:
 const vp = new THREE.Vector3(), vr = new THREE.Vector3(), BLANC = new THREE.Color(1, 1, 1), CHAUD = new THREE.Color(5.2, 3.5, 2.0), CHAUD_P = new THREE.Color(4.6, 3.3, 2.1), CHAUD_G = new THREE.Color(3.4, 2.5, 1.6);
 const POS = { x: 0, y: 0, z: 0, h: 0 };
 // ceux qui y viennent : m la monture ou x, z ; quand (l'heure du jour en minutes) ; ap : l'apparence
-const JOUR = hm => hm >= 10 * 60 + 15 && hm < 19 * 60 + 30, SOIR = hm => hm >= 19 * 60 + 40 && hm < 22 * 60 + 30;
+const JOUR = hm => hm >= 10 * 60 + 15 && hm < 19 * 60 + 30, SOIR = (hm, js) => hm >= 19 * 60 + 40 && hm < (js === 5 || js === 6 ? 22 * 60 + 30 : 20 * 60 + 45); // (31/12/2026 : en semaine, plus personne sur les chevaux après 20 h 45 ; le vendredi et le samedi, jusqu'à 22 h 30)
 const enfant = (femme, peau, cheveux, coiffure, haut, laine, hauteur) => ({ age: 7, femme, peau, cheveux, coiffure, tenue: 'veste', haut, matelasse: true, col: haut, manches: laine, bas: femme ? '#5b3a55' : '#3b5b8c', tissuBas: 'jean', chaussures: '#2c3e50', chapeau: 'tuque', chapeauC: laine, pompon: '#ecf0f1', echarpe: laine, corpulence: 1, epaules: 0.92, hanches: 1, hauteur });
 const GENS = [
   { id: 'foraine', caisse: true, quand: () => true, ap: { femme: true, chapeau: null }, o: { tenue: 'gilet', haut: '#8c2338', col: '#f4e8cf', manches: '#f4e8cf', bas: '#2c2c34', coiffure: 'chignon', cheveux: '#b5532e', echarpe: '#d9a23a' } },
@@ -492,7 +492,7 @@ export class Manege {
   chaude(m) { if (!this.matG) { const n = this.matG = m.clone(); n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = m.customProgramCacheKey; this.matJ = m; } return this.matG; }
   /* ---- ceux qui y sont : une étape de fabrication par image, posés ou retirés hors de la vue */
   creer(tout) {
-    const c = this.c, hm = c.jeu.minutes % 1440, F = this.enCours || GENS.find(f => !f.g && !(c.bas && f.bas) && f.quand(hm) && this.ouvert);
+    const c = this.c, hm = c.jeu.minutes % 1440, F = this.enCours || GENS.find(f => !f.g && !(c.bas && f.bas) && f.quand(hm, jourSemaine(Math.floor(c.jeu.minutes / 1440))) && this.ouvert);
     if (!F) return false;
     if (!this.enCours) { this.enCours = F; const a = F.o && !F.ap ? F.o : { ...tirerApparence(hasard(5200 + GENS.indexOf(F) * 41), { hiver: true, actif: true, ...F.ap }), ...(F.o || {}) }; F.it = persoPas(a); }
     let r = F.it.next(); while (tout && !r.done) r = F.it.next(); if (!r.done) return true;
@@ -505,7 +505,7 @@ export class Manege {
     const hm = this.c.jeu.minutes % 1440;
     if (d < LOIN) this.creer();
     for (const g of this.gens) {
-      const F = g.F, p = g.p, la = this.ouvert && F.quand(hm);
+      const F = g.F, p = g.p, la = this.ouvert && F.quand(hm, jourSemaine(Math.floor(this.c.jeu.minutes / 1440)));
       // (on arrive et l'on part quand personne ne regarde, ou de loin)
       if (la !== g.vu && (d > 70 || !vuManege || this.brusque)) g.vu = la;
       const vis = g.vu && d < 75; if (p.m.groupe.visible !== vis) p.m.groupe.visible = vis;

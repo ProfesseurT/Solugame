@@ -239,6 +239,9 @@ void main() {
   if ( uP.x > 0.0 ) {
     // le halo s'ajoute « en écran » : une lumière déjà blanche ne brûle pas plus, son tour s'éclaire
     vec3 h = texture( tHalo, vUv ).rgb * uP.x; // (la racine de la lumière : des tons d'écran)
+    // (31/12/2026 : une grande surface déjà claire, le portail éclairé de l'église, la bouche du tunnel, recevait son propre
+    // halo et perdait ses joints et ses moulures ; un point déjà clair en prend de moins en moins, son tour le garde)
+    h *= 1.0 - 0.85 * smoothstep( 0.42, 0.88, max( c.r, max( c.g, c.b ) ) );
     c = 1.0 - ( 1.0 - c ) * ( 1.0 - min( h, 1.0 ) );
   }
   // l'étalonnage, comme au cinéma (27/12/2026, « colour grade ») : la pente (les clairs), le décalage (les ombres), le gamma

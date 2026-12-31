@@ -14,3 +14,5 @@ Les vitraux nets de près (02/12/2026 ; `texturesDedans`, `enveloppe` : l'atlas 
 Ouverte à toute heure (18/12/2026, Teddy : « on peut rentrer n'importe quand dans la maison, eglise et Solumatic ») : `ouverte` vaut toujours vrai ; la phrase « fermée » et la sacristine qui raccompagne à 18 h 30 ne servent plus (gardées dans le code, jamais déclenchées). Les horaires restent pour ceux qui y viennent (HORAIRES.eglise). Banc `eglise` : à 21 h on entre et on ressort ; passé 18 h 30, personne ne nous fait sortir.
 
 (18/12/2026, les scintillements) L'embrasure de l'arc de la tour 2 mm en retrait : à fleur du mur, elle scintillait sur toute la largeur du fond de la nef (3,7 % de l'image avant, 0,014 % après).
+
+(31/12/2026, l'audit) La façade éclairée ne brûle plus le portail : le voile de la tour est troué devant lui (une grille de 12 x 16, la force dans les couleurs des sommets), celui du portail baissé à 0,2. Banc `post` (le cadre du portail à 22 h, moins de 6 % de pixels brûlés).

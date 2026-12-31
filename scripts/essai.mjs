@@ -2527,6 +2527,23 @@ if (scenario === 'chateau') {
         log.push(['la nuit, les voitures du château roulent phares allumés', V.voitures.length === 2 && V.voitures.every(w => w.mesh.userData.phares.groupe.visible)]);
         J.minutes = 13 * 60; CL.step(5);
         for (const w of [...V.voitures]) { w.mesh.visible = false; V.retirer(w); } // (les essais de la route qui suivent : la route libre)
+        J.minutes = 13 * 60; J.joueur.placer(C.x, C.z - 24, 0); CL.step(60 * 2); // (les contrôles de l'audit, en dernier : ils déplacent les touristes et l'heure)
+        // (31/12/2026, l'audit : CPT-4) qui reste au village le soir ne voit plus la terrasse pleine jusqu'au matin
+        {
+          const la = () => G().filter(g => g.present && g.p.m.groupe.visible).length, m0 = J.minutes;
+          J.minutes = 20 * 60; CL.step(120); const soir = la(); J.minutes = 22 * 60 + 50; CL.step(120); const tard = la(); J.minutes = 1440 + 3 * 60; CL.step(120); const nuit = la();
+          log.push([`resté sur place : ${soir} personnes à 20 h, ${tard} à 22 h 50, ${nuit} à 3 h (plus personne ; 27 avant)`, soir > 5 && nuit === 0]);
+          J.minutes = m0; CL.teleporter(60, 40, 0); CL.step(30); J.joueur.placer(C.x, C.z - 24, 0); CL.step(60 * 2);
+        }
+        // (31/12/2026, l'audit : CPT-5) trois touristes autour du joueur : un seul parle à la fois, pas la même réplique
+        {
+          const T3 = G().filter(g => g.genre === 'touriste' && g.present).slice(0, 3), hb = V.c.hud.bulle, dits = []; let ens = 0, cette = 0;
+          V.c.hud.bulle = function (e, t, d) { dits.push(t); cette++; return hb.call(this, e, t, d); };
+          const e = J.joueur.pos; V.tDit = 0;
+          for (let i = 0; i < 60 * 14; i++) { T3.forEach((g, k) => { g.p.placer(e.x + Math.cos(k * 2.1) * 1.6, e.z + Math.sin(k * 2.1) * 1.6, 0); if (i === 0) g.tParle = 0; }); cette = 0; CL.step(1); if (cette > 1) ens++; }
+          V.c.hud.bulle = hb;
+          log.push([`trois touristes tout près du joueur : jamais deux répliques dans la même image (${ens}), ${dits.length} répliques en 14 s (3 ou 4), toutes différentes (${new Set(dits).size})`, T3.length === 3 && ens === 0 && dits.length >= 3 && dits.length <= 4 && new Set(dits).size === dits.length]);
+        }
       }
       for (const genre of ['tracteur', 'van']) {
         if (!monter(genre)) { log.push([genre + ' : monté', false]); continue; }
@@ -6402,7 +6419,10 @@ if (scenario === 'apparitions') {
         const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
         const fin = L[L.length - 1], en = d => { d = Math.min(Math.max(d, 0), fin - 0.01); let i = 1; while (L[i] < d) i++; const u = (d - L[i - 1]) / (L[i] - L[i - 1] || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u]; };
         const sauts = [];
-        let av = this.av;
+        // (31/12/2026 : entre deux tranches de 50 m, la boucle de la page tourne à son rythme et les fondus en cours finissent ;
+        // l'état d'avant est donc relevé au début de chaque tranche : la première image d'une tranche comptait pour un saut
+        // tout ce qui avait fondu entre-temps, 5 061 pixels à 900,5 m du trajet coop pour un échange des Merisiers déjà fini)
+        let av = m0 === 0 ? this.av : etatDe();
         const voir = d => { const a = en(d - 7), b = en(d + 9), y = CL.relief.sol(a[0], a[1]) + 3, yb = CL.relief.sol(b[0], b[1]) + 1.6; CL.photo(a[0], y, a[1], b[0], yb, b[1]); const p = en(d); CL.jeu.joueur.placer(p[0], p[1], 0); }; // (le joueur suit : la vie des rues le regarde)
         if (m0 === 0) { const p = en(0); CL.jeu.minutes = 2 * 1440 + 600; CL.teleporter(p[0] + 3, p[1] + 3, 0); for (let k = 0; k < 90; k++) { voir(0); CL.step(1, 1 / 30); CL.scene.updateMatrixWorld(); } R.render(CL.scene, CL.camera); av = etatDe(); }
         for (let d = m0 + 0.5; d <= Math.min(m1, fin - 10); d += 0.5) {
@@ -13378,6 +13398,21 @@ if (scenario === 'ecole') {
       }
       log.push([`mode WTF, en tracteur droit sur un enfant qui rentre : il reste à ${dmin.toFixed(2)} m, jamais aplati`, !!k && dmin > 1.0 && !aplati]);
       J.wtf = false;
+    }
+    // (31/12/2026, l'audit : CPT-1) l'arrivée du matin vue de la place : les foyers ne marchent plus les uns dans les autres
+    // (deux personnes de l'école qui marchent à moins de 30 cm l'une de l'autre trois secondes de suite ; 9 paires avant)
+    {
+      CL.photo(); J.minutes = 7 * 60 + 58; CL.teleporter(60, 40, 0); CL.step(40); CL.teleporter(118, -28, 0); CL.step(30);
+      const V = new Map(), qui = []; let paires = 0, marcheurs = 0, pire = 9;
+      for (let i = 0; i < 34 * 60; i++) {
+        CL.step(1, 1 / 30); if (i % 30) continue;
+        const G = E.gens.filter(e => e.m.groupe.visible && Math.abs(e.p.v) > 0.3 && (e.phase === 'aller' || e.phase === 'retour' || e.phase === 'entrer' || e.phase === 'attente')); marcheurs = Math.max(marcheurs, G.length); // (dans la cour, les enfants se pressent) marcheurs = Math.max(marcheurs, G.length);
+        for (let a = 0; a < G.length; a++) for (let b = a + 1; b < G.length; b++) {
+          const d = Math.hypot(G[a].p.pos.x - G[b].p.pos.x, G[a].p.pos.z - G[b].p.pos.z), k = E.gens.indexOf(G[a]) * 100 + E.gens.indexOf(G[b]);
+          if (d < 0.3) { const n = (V.get(k) || 0) + 1; V.set(k, n); if (n === 3) { paires++; pire = Math.min(pire, d); qui.push(G[a].genre + ' ' + G[a].phase + (G[a].leader ? '+' : '') + ' / ' + G[b].genre + ' ' + G[b].phase + (G[b].leader ? '+' : '') + ' ' + G[a].p.pos.x.toFixed(1) + ';' + G[a].p.pos.z.toFixed(1) + ' ' + J.heureTxt); } } else V.delete(k);
+        }
+      }
+      log.push([`de 7 h 58 à 8 h 32, vus de la place : jusqu'à ${marcheurs} personnes de l'école en chemin à la fois (plus de 8), ${paires} paire(s) fondue(s) l'une dans l'autre trois secondes de suite (aucune ; 12 avant)${qui.length ? ' : ' + qui.join(', ') : ''}`, marcheurs > 8 && paires === 0]);
     }
     // des enfants divers : tous les âges, filles et garçons, tous les teints, des coiffures de toutes sortes
     {
@@ -21311,6 +21346,11 @@ if (scenario === 'loire') {
       CL.teleporter(95, -40, 0); CL.step(30); CL.bench(3); const loin = M0.groupes.every(g => !g.proche.visible); CL.teleporter(-10, axe(-10), 0); CL.step(30); CL.bench(3); log.push([`de la place du bourg, les silhouettes seules (${loin}) ; sur place, le décor (${M0.groupes[1].proche.visible})`, loin && M0.groupes[1].proche.visible]);
       const H = CL.habitants, seg = (A, B) => { const n = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.15); for (let i = 0; i <= n; i++) { const p = { x: A[0] + (B[0] - A[0]) * i / n, z: A[1] + (B[1] - A[1]) * i / n }; if (col.resoudre(p, 0.3, false, sol(p.x, p.z))) return p; } return null; }, bou = H.aretes().filter(e => e.q === 'levee').map(e => [e, seg(e.A, e.B)]).filter(q => q[1]).map(([e, p]) => `${e.a}-${e.b} en ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
       const la = h => { J.minutes = 2 * 1440 + h * 60; CL.teleporter(-10, axe(-10), 0); CL.step(90); return H.liste.filter(g => g.q.nom === 'levee' && g.present).map(g => g.id + (g.act ? ' (' + g.act.pose + ')' : '')); }; la(10.4); const m10 = la(10.5), m15 = la(15.2), m23 = la(23.5);
+      // (31/12/2026, l'audit : CPT-2) personne ne marche sur place sur la Levée (le promeneur butait sur les barriques du Relais)
+      { J.minutes = 12 * 60; CL.teleporter(-6, axe(-6) + 2, 0); CL.step(60); const S = new Map(), ou = []; let plante = 0, vus = 0; const ZF = (H.liste.find(g => g.q.nom === 'levee' && g.flane) || { flane: { zone: [0, 0, 0, 0] } }).flane.zone;
+        for (let i = 0; i < 20 * 60; i++) { CL.step(1, 1 / 30); if (i % 30) continue; for (const g of H.liste) { if (g.q.nom !== 'levee' || !g.present || !g.p) continue; vus++; const p = g.p, s = S.get(g) || { x: p.pos.x, z: p.pos.z, n: 0 }; S.set(g, s); if (Math.abs(p.v) > 0.6 && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < 0.15) { if (++s.n === 10) { plante++; ou.push(g.id + ' ' + p.pos.x.toFixed(1) + ';' + p.pos.z.toFixed(1)); } } else s.n = 0; s.x = p.pos.x; s.z = p.pos.z; } }
+        const dansBoite = []; for (let x = ZF[0]; x <= ZF[2]; x += 0.25) for (const z of [ZF[1], ZF[3]]) { const q = { x, z }; if (col.resoudre(q, 0.3, false, sol(x, z))) dansBoite.push(x.toFixed(1)); }
+        log.push([`sur la Levée de 12 h à 12 h 20 : ${plante} personne(s) qui marche(nt) sur place dix secondes (aucune ; ${vus} relevés${ou.length ? ' : ' + ou.join(', ') : ''} ; zone ${ZF.map(v => v.toFixed(2)).join(' ')}) ; le trottoir du promeneur ${dansBoite.length ? 'BUTE en x = ' + dansBoite.slice(0, 6).join(', ') : 'est dégagé'}`, plante === 0 && vus > 40 && !dansBoite.length]); }
       log.push([`la vie : le réseau à pied ${bou.length ? 'BOUCHÉ : ' + bou.slice(0, 8).join(' ; ') : 'dégagé'} ; à 10 h 30 ${m10.join(', ')} ; à 15 h 12 ${m15.join(', ')} ; à 23 h 30 ${m23.length}`, !bou.length && m10.length >= 4 && m15.length >= 4 && !m23.length]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
@@ -24208,10 +24248,12 @@ if (scenario === 'manege') {
         CL.agir(); CL.step(3); const u = L.lumi.material.uniforms; r[q] = { ouvert: G.ouvert, tourne, tour: !!G.tour, gens: G.gens.filter(g => g.vu).length, lum: +u.uAllume.value.toFixed(2), vu: L.lumi.visible, rouge: +L.mat.color.r.toFixed(2), dit: /rouvre/.test(document.body.innerText) };
         if (G.tour) { MA.jusque(() => G.tour.assis, 3000); G.descendre(); MA.jusque(() => !G.tour, 3000); }
       }
+      CL.jeu.minutes = 3 * 1440 + 21.5 * 60; CL.step(4); CL.step(700); r.vendredi = G.gens.filter(g => g.vu).length; // (31/12/2026 : le soir des sorties)
       return r;
     });
     for (const [k, v] of Object.entries(h)) console.log('  ', k, 'h', JSON.stringify(v));
-    ok([11, 15, 21, 22].every(k => h[k].ouvert && h[k].tourne && h[k].tour && h[k].gens >= 3), 'de 10 h à 23 h : il tourne, avec ses gens, et l\'on y monte (le soir aussi)');
+    ok([11, 15, 21, 22].every(k => h[k].ouvert && h[k].tourne && h[k].tour) && h[11].gens >= 3 && h[15].gens >= 3, 'de 10 h à 23 h : il tourne, avec ses gens le jour, et l\'on y monte (le soir aussi)');
+    ok(h[22].gens <= 1 && h.vendredi >= 3, `un mercredi à 22 h, plus personne sur les chevaux (${h[22].gens} personne : la foraine ; 4 avant) ; un vendredi à 21 h 30, les cavaliers du soir y sont (${h.vendredi})`);
     ok([3, 9, 23.5].every(k => !h[k].ouvert && !h[k].tourne && !h[k].tour && !h[k].gens && h[k].dit), 'hors de ses heures : arrêté, personne, et la réplique dit quand il rouvre');
     ok(!h[11].vu && !h[15].vu && h[11].rouge === 1 && h[21].vu && h[21].lum > 0.95 && h[21].rouge > 1.5 && h[3].vu && h[3].lum > 0.4 && h[3].lum < 0.7, `ses lumières : éteintes le jour, pleines le soir (${h[21].lum}), douces la nuit (${h[3].lum})`);
     // 5. le coût : de près, de loin
@@ -24772,6 +24814,14 @@ log.push([`palier haut : le post-traitement est actif (niveau ${P.niveau}, ${P.p
     const eN = ecart(nuit, nuitSansHalo), eJ = ecart(jour, jourSansHalo);
     log.push([`la nuit, ni noire ni brûlée : luminance moyenne ${f(nuit.moy)} (de 12 à 90), ${f(nuit.brule * 100)} % de pixels brûlés (moins de 3)`, nuit.moy > 12 && nuit.moy < 90 && nuit.brule < 0.03]);
     log.push([`le halo des lumières : la nuit il éclaire (${f(nuit.moy - nuitSansHalo.moy)} niveaux de plus en moyenne, ${f(eN.part * 100)} % de pixels changés de plus de 6 niveaux), sans noyer l'image (moins de 3,2 niveaux ; 2,5 avant le manège illuminé de la place) ; le jour il reste discret (${f(hJ)} niveaux, moins de 1,5 ; ${f(eJ.part * 100)} % de pixels)`, nuit.moy - nuitSansHalo.moy > 0.15 && nuit.moy - nuitSansHalo.moy < 3.2 && eN.part > 0.002 && hJ >= 0 && hJ < 1.5]);
+    // 2 bis. (31/12/2026, l'audit : VIS-1) le portail de l'église et la tête sud du tunnel, la nuit, vus par la caméra du jeu :
+    // la part des pixels brûlés dans le cadre du portail (avant : tympan, voussures et vantaux d'un blanc uni)
+    {
+      const cadre = (x0, x1, y0, y1) => { CL.step(0); R.render(CL.scene, CL.camera); const w = W(), h = H(), px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); let b = 0, n = 0; for (let y = Math.round((1 - y1) * h); y < (1 - y0) * h; y++) for (let x = Math.round(x0 * w); x < x1 * w; x++) { const i = (y * w + x) * 4; n++; if (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2] > 232) b++; } return b / n; };
+      CL.photo(); CL.jeu.minutes = 1320; CL.teleporter(104, -50, Math.PI / 2); CL.step(50); const bE = cadre(0.36, 0.56, 0.13, 0.52);
+      CL.teleporter(316, -6, Math.PI); CL.step(50); const bT = cadre(0.36, 0.64, 0.12, 0.48);
+      log.push([`à 22 h, le portail de l'église garde son dessin (${f(bE * 100)} % de pixels brûlés dans son cadre, moins de 6 ; 17 avant), la tête sud du tunnel aussi (${f(bT * 100)} %, moins de 6)`, bE < 0.06 && bT < 0.06]);
+    }
     // 3. le palier ultra : l'occlusion, sans rien recompiler
     CL.palier('ultra'); CL.step(5); vue(600);
     const ultra = lire(), pU = P.passes; V.occlusion = 0; const ultraSans = lire(); V.occlusion = 1;

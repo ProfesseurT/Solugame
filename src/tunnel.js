@@ -762,6 +762,6 @@ export class Tunnel {
     for (let i = 0; i < t.interieur.length; i++) { const m = t.interieur[i], c = m.geometry.boundingSphere.center, vu = Math.hypot(c.x - cam.x, c.z - cam.z) - m.geometry.boundingSphere.radius < (i === 1 ? 70 : 230); lod.montrer(m, vu); }
     // la nuit, les têtes éclairées
     const n = UNI.uNuit.value;
-    if (n !== this.nuit) { this.nuit = n; t.lumieres.visible = n > 0.02; t.lumieres.material.opacity = 0.8 * lisse(n); }
+    if (n !== this.nuit) { this.nuit = n; t.lumieres.visible = n > 0.02; t.lumieres.material.opacity = 0.55 * lisse(n); }
   }
 }

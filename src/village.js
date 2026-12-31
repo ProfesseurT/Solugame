@@ -241,7 +241,7 @@ export class Village {
   // tirerApparence), voiture(couleur) : son maillage (dans la scène), conducteur(vo), passantVit(p, dt, danger, ecraseur) :
   // comme un passant du bourg, emettre } (main.js)
   constructor(c) {
-    this.c = c; this.L = c.lieux.chateau; this.gens = []; this.file = []; this.prepare = false; this.vus = true; this.n = 0; this.garees = [];
+    this.c = c; this.L = c.lieux.chateau; this.gens = []; this.file = []; this.prepare = false; this.vus = true; this.n = 0; this.garees = []; this.tDit = 0; // (tDit : un seul parle à la fois)
     this.chemin = cheminVoitures(); this.voitures = []; this.r = hasard(3311); this.pos = [];
     const CH = CHATEAU;
     this.centre = { x: CH.x, z: CH.z };
@@ -341,11 +341,13 @@ export class Village {
   // qui passe tout près, à pied, est salué de temps en temps
   parler(g, c, d, dt) {
     g.tParle -= dt;
-    if (!c.aPied || d > 2.8 || g.tParle > 0) return;
-    g.tParle = 45;
+    // (31/12/2026 : trois touristes disaient la même réplique d'une seule voix ; un seul parle à la fois dans le village,
+    // tDit, et chacun part d'un rang de réplique à lui)
+    if (!c.aPied || d > 2.8 || g.tParle > 0 || this.tDit > 0) return;
+    g.tParle = 45; this.tDit = 5;
     const l = VILLAGE[g.nom];
     if (!g.p.assis) g.p.saluer();
-    this.c.hud.bulle(g.etq, l[g.i++ % l.length], 3);
+    this.c.hud.bulle(g.etq, l[(g.i++ + this.gens.indexOf(g)) % l.length], 3);
   }
 
   // À chaque image. c : { t, minutes, ego, aPied, danger, ecraseur, obstacles (main.js : OBSTACLES) } ; klaxon(v) : une
@@ -380,11 +382,14 @@ export class Village {
     if (!pres) return;
     for (let k = 0; k < 2 && this.file.length; k++) this.file.shift()();
     const m = ((c.minutes % 1440) + 1440) % 1440, terrasse = (m >= 690 && m < 870) || (m >= 1140 && m < 1290), balade = m >= 510 && m < 1170;
-    this.n++;
+    this.n++; if (this.tDit > 0) this.tDit -= dt;
+    let ig = -1;
     for (const g of this.gens) {
-      const p = g.p, voulu = g.genre === 'table' || g.genre === 'serveur' ? terrasse : balade;
-      // ils arrivent et partent hors de la vue
-      if (g.present !== voulu && !this.vu(p.pos.x, p.pos.z)) { g.present = voulu; p.m.groupe.visible = voulu && !(g.genre === 'serveur' && g.etat === 'dedans'); }
+      const p = g.p, aTable = g.genre === 'table' || g.genre === 'serveur', voulu = aTable ? terrasse : balade; ig++;
+      // ils arrivent et partent hors de la vue ; (31/12/2026 : qui restait sur place le soir voyait la terrasse pleine jusqu'au
+      // matin) une heure et demie après l'heure, ceux qu'on regarde encore s'en vont quand même, l'un après l'autre
+      const tard = voulu || !g.present ? 0 : (m - (aTable ? (m >= 870 && m < 1140 ? 870 : 1290) : 1170) + 1440) % 1440;
+      if (g.present !== voulu && (!this.vu(p.pos.x, p.pos.z) || (tard > 90 + 3 * ig && tard < 600))) { g.present = voulu; p.m.groupe.visible = voulu && !(g.genre === 'serveur' && g.etat === 'dedans'); }
       if (!g.present) continue;
       // de près, à chaque image ; plus loin, une image sur trois ; au-delà de 150 m, rien
       const d2 = (p.pos.x - cam.x) ** 2 + (p.pos.z - cam.z) ** 2;

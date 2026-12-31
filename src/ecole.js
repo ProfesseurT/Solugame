@@ -258,7 +258,7 @@ export class Ecole {
   entite(m, genre) {
     const p = new Pieton(m);
     this.c.scene.add(m.groupe); m.groupe.visible = false;
-    const e = { p, m, genre, phase: 'maison', route: [], ri: 0, s: 0, lat: 0, latV: 0, act: null, pret: false, rang: 0, dtA: 0, vu: false, ch: null, attente: 0, but: { x: 0, z: 0 }, leader: null, tenu: false, tob: 'file', R: new THREE.Vector3(),
+    const e = { p, m, genre, phase: 'maison', route: [], ri: 0, s: 0, lat: 0, latV: 0, tFrein: 0, act: null, pret: false, rang: 0, dtA: 0, vu: false, ch: null, attente: 0, but: { x: 0, z: 0 }, leader: null, tenu: false, tob: 'file', R: new THREE.Vector3(),
       J: { g: null, u: 0, p: 0, cx: 0.3, k: 0, v: null, h: 0.13, air: 0.55, deux: false, pied: 1, corde: false, bras: false, parle: 0, dphi: 0, dy: 0, baisse: 0, mg: null, md: null, MG: [0, 0, 0], MD: [0, 0, 0], wg: 1, wd: 1 } };
     e.J.dphi = Math.random() * 6;
     this.gens.push(e);
@@ -364,12 +364,32 @@ export class Ecole {
     R.push(e.but);
   }
   // suit sa route ; rend vrai une fois arrivé
+  // (31/12/2026, l'audit : à 8 h 10, les foyers marchaient fondus les uns dans les autres jusqu'au portail) Celui qui marche
+  // ne rentre pas dans qui marche devant lui du même côté : il ralentit, puis s'arrête 45 cm derrière. Rend sa part de
+  // vitesse (de 0 à 1). Jamais plus de 8 s d'affilée (personne ne reste planté), seulement sur le chemin, à l'entrée et vers sa place d'attente ; un
+  // parent regarde plus large (ses enfants marchent à ses côtés). Budget fixe : les 38 personnes de l'école, rien d'alloué
+  frein(e, dt) {
+    if (e.phase !== 'aller' && e.phase !== 'retour' && e.phase !== 'entrer' && e.phase !== 'attente') return 1; // (dans la cour et à la sortie, les enfants se pressent comme avant)
+    const p = e.p, sx = Math.sin(p.h), sz = Math.cos(p.h), large = e.genre === 'parent' ? 1.2 : 0.5, G = this.gens;
+    let k = 1;
+    for (let i = 0; i < G.length; i++) {
+      const o = G[i]; if (o === e || !o.m.groupe.visible || o === e.leader || o.leader === e || (e.leader && o.leader === e.leader)) continue;
+      const q = o.p, dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z; if (dx > 2.5 || dx < -2.5 || dz > 2.5 || dz < -2.5) continue;
+      if ((Math.abs(q.v) < 0.2 && o.phase !== 'aller' && o.phase !== 'retour') || sx * Math.sin(q.h) + sz * Math.cos(q.h) < 0.3) continue; // (posé là, ou en face : comme avant)
+      const f = dx * sx + dz * sz, l = Math.abs(dx * sz - dz * sx);
+      if (f < -0.05 || f > 1.0 || l > large || (f < 0.05 && G.indexOf(e) < i)) continue;
+      k = Math.min(k, lisse((f - 0.45) / 0.55));
+    }
+    if (k < 0.5) { e.tFrein += dt; if (e.tFrein > 8) { if (e.tFrein > 10) e.tFrein = 0; return 1; } } else e.tFrein = 0;
+    return k;
+  }
   avancer(e, dt, t, vit) {
+    vit *= this.frein(e, dt);
     const R = e.route, p = e.p;
     if (e.ri >= R.length) { p.update(dt, 0, 0, 0, false, LIBRE, t); return true; }
     const q = R[e.ri], dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = Math.hypot(dx, dz), fin = e.ri === R.length - 1;
     if (d < (fin ? 0.12 : 0.6)) { e.ri++; if (fin) { p.update(dt, 0, 0, 0, false, LIBRE, t); return true; } return false; }
-    p.update(dt, dx / d, dz / d, 1, false, LIBRE, t, fin ? Math.min(vit, 0.4 + d * 1.6) : vit);
+    if (vit < 0.05) p.update(dt, 0, 0, 0, false, LIBRE, t); else p.update(dt, dx / d, dz / d, 1, false, LIBRE, t, fin ? Math.min(vit, 0.4 + d * 1.6) : vit);
     return false;
   }
   // un point d'un chemin de la maison au portail, à s mètres de la porte, décalé de lat mètres sur la droite de qui va
@@ -750,10 +770,10 @@ export class Ecole {
     // le chef de file : le parent qui marche avec eux ; sinon l'aîné, s'il va du même côté
     const par = e.parent, chef = par && par.phase === e.phase && par.m.groupe.visible ? par : e.frere && e.frere.phase === e.phase && e.frere.m.groupe.visible ? e.frere : null;
     e.leader = chef;
-    let s = e.s + e.vit * dt;
+    let s = e.s + e.vit * dt * (chef ? 1 : this.frein(e, dt));
     if (chef) {
       const k = chef === par ? par.enfants.indexOf(e) : 1;
-      s = chef.s - 0.35 - 0.3 * Math.floor(k / 2); e.latV = chef.lat + (k % 2 ? -0.62 : 0.62);
+      s = chef.s - 0.35 - 0.45 * Math.floor(k / 2); e.latV = chef.lat + (k % 2 ? -0.62 : 0.62);
     } else e.latV = 0;
     // le soir, le parent attend encore devant le portail : on reste près de lui
     if (retour && par && par.phase === 'attente') s = e.s;

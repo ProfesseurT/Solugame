@@ -30,3 +30,5 @@ Ouvert de 10 h à 23 h (outils.js `HORAIRES.manege`), des enfants le jour, des a
 ## Banc
 
 `node scripts/essai.mjs manege 1280x720` ; `VUES=1` : les captures seules ; `DEFAUT=chemin|monture|horaire|nuit|matiere|etage`.
+
+(31/12/2026, l'audit) Les cavaliers du soir (`SOIR`) : jusqu'à 20 h 45 en semaine, 22 h 30 le vendredi et le samedi (`quand(hm, js)`) ; le manège tourne toujours jusqu'à 23 h, la foraine à sa caisse. Banc `manege` (un mercredi à 22 h, un vendredi à 21 h 30).
