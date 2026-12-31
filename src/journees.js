@@ -72,6 +72,11 @@ export class Journees {
   }
   // la consigne du jour (le jeu qui parle), quand il n'y a pas de livraisons : d'après la mission en cours
   get consigne() {
+    const c = this.consigneMission, t = this.taches;
+    // (« Rien de prévu au bureau » ne se dit que si rien n'attend)
+    return c === JX.consignes.libre && (t.rappels || t.visites || t.livraisons || t.travaux) ? '' : c;
+  }
+  get consigneMission() {
     const P = this.j.portes, id = this.j.enCoursId, C = JX.consignes;
     if (id === 'traitement' || id === 'habillage') return C[id];
     if (id === 'mise') { const M = this.j.mise; return M && M.etape === 'jour' && !M.posee ? MISE.consigne : C.libre; } // (la mission 6)
@@ -85,12 +90,20 @@ export class Journees {
     }
     return C.libre;
   }
-  // le sous-titre de Ma journée
+  // Ce qui attend aujourd'hui, tout compris (31/12/2026 : l'écran disait « Pas de rappel aujourd'hui », « 0 rappel du jour »,
+  // « Rien de prévu » au-dessus d'un prospect à rappeler et de travaux ajoutés) : les rappels (les clients du jour, les
+  // prospects), les visites (à aller voir, à repasser voir), les livraisons (du jour et hors tournée), les travaux du domaine
+  // ajoutés à sa journée et pas encore faits.
+  get taches() {
+    const m = this.j.mission, D = this.duJour, R = this.j.restos, T = this.j.travaux;
+    return { rappels: (D ? m.compter('a_traiter') + m.compter('proposee') : 0) + (R ? R.aRappeler : 0), visites: R ? R.aVisiter : 0,
+      livraisons: (D ? m.clients.filter(c => !m.fait(c)).length : 0) + m.horsALivrer.length, travaux: T ? T.aFaireBureau : 0 };
+  }
+  // le sous-titre de Ma journée : ce qui attend, sinon « les livraisons sont faites » ou « pas de rappel »
   get resume() {
-    const m = this.j.mission;
-    if (!this.duJour) return JX.resume.rien;
-    const appels = m.compter('a_traiter') + m.compter('proposee'), liv = m.clients.filter(c => !m.fait(c)).length;
-    return liv ? JX.resume.jour(appels, liv) : JX.resume.fini;
+    const t = this.taches;
+    if (t.rappels || t.visites || t.livraisons || t.travaux) return JX.resume.jour(t.rappels, t.livraisons, t.visites, t.travaux);
+    return this.duJour ? JX.resume.fini : JX.resume.rien;
   }
 
   /* ------------------------------------------------------------ les livraisons du jour des invitations (mission 4) */

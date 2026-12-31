@@ -552,6 +552,27 @@ if (scenario === 'libre') {
     return { etape: M.etape, stable: T.c.stable(), o, pris: pris === null, fini, n: (T.E.f.ouillage || 0) - av };
   }, process.env.DEFAUT || '');
   ok(t.etape === 'libre' && t.o === 'Ouiller les barriques' && t.pris && t.fini && t.n === 1, `en jeu libre, à 10 h, les travaux du domaine sont proposés (« ${t.o} »), pas pendant un appel (${t.pris}), et le geste fini est compté (${t.fini}, ${t.n}) (${JSON.stringify(t)})`);
+  // (31/12/2026, ANX-3) Ma journée dit vrai : rien n'attend, « Pas de rappel aujourd'hui » ; un prospect à rappeler et un travail
+  // ajouté, elle les compte (le sous-titre, la tuile) et ne dit plus « Rien de prévu ». DEFAUT=journee : les tâches à zéro.
+  const mj = await ev(D => {
+    const J = CL.jeu, R = CL.restos, T = J.tel, TV = CL.travaux, q = () => document.querySelector('#app'), lire = () => { T.ouvrir('bureau'); CL.step(4); const e = q(); const r = { sous: e.querySelector('.ap-sous').textContent, tuile: e.querySelector('.tuiles .tu').textContent, txt: e.textContent }; T.fermer(); CL.step(4); return r; };
+    if (D === 'journee') Object.defineProperty(J.journees, 'taches', { get: () => ({ rappels: 0, visites: 0, livraisons: 0, travaux: 0 }) });
+    CL.hud.vider(); for (const id of Object.keys(TV.E.a)) TV.action('tv-retirer', id);
+    const vide = lire();
+    // un prospect rencontré par le vrai chemin (Enzo, à 15 h), puis l'heure de sa relance ; un travail ajouté au tableau
+    const r = R.get('bellavigna'); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 15 * 60; CL.step(2);
+    CL.teleporter(r.L.x + Math.sin(r.L.h) * 1.8, r.L.z + Math.cos(r.L.h) * 1.8, r.L.h + Math.PI); CL.step(90);
+    CL.agir(); for (let i = 0; i < 2400 && r.visite === 'parle'; i++) CL.step(1); CL.step(2);
+    CL.agir(); for (let i = 0; i < 3000 && (r.statut === 'inconnu' || r.statut === 'repasser'); i++) CL.step(1);
+    let m = Math.max(J.minutes, r.tRel) + 1; const h = m % 1440; if (h < 540 || h >= 1170) m = (Math.floor(m / 1440) + (h >= 1170 ? 1 : 0)) * 1440 + 541;
+    J.minutes = m; CL.step(60 * 4); TV.action('tv-ajouter', 'palissage');
+    const plein = lire();
+    return { vide, st: r.statut, plein: { sous: plein.sous, tuile: plein.tuile, carte: plein.txt.includes('À rappeler'), rien: /Pas de rappel aujourd|Rien de prévu au bureau/.test(plein.txt) } };
+  }, process.env.DEFAUT || '');
+  ok(mj.vide.sous === 'Pas de rappel aujourd\'hui.' && mj.vide.tuile.startsWith('0') && mj.vide.txt.includes('Rien de prévu au bureau aujourd\'hui.'), `Ma journée, rien n'attend : « ${mj.vide.sous} », « ${mj.vide.tuile} », « Rien de prévu au bureau aujourd'hui. »`);
+  ok(mj.st === 'a_rappeler' && mj.plein.carte && mj.plein.sous === 'Aujourd\'hui : 1 rappel et 1 travail au domaine.' && mj.plein.tuile === '1Rappel du jour' && !mj.plein.rien,
+    `Ma journée, un prospect à rappeler et un travail ajouté : « ${mj.plein.sous} », « ${mj.plein.tuile} », plus de « Pas de rappel » ni de « Rien de prévu » (${!mj.plein.rien}) (${mj.st})`);
+  await ev(() => { CL.jeu.tel.ouvrir('bureau'); CL.step(4); }); await capture('libre-journee'); await ev(() => { CL.jeu.tel.fermer(); CL.step(4); });
 }
 if (scenario === 'livraisons-caves') {
   // Les livraisons des Caves (souterrain-livraisons.js, 28/12/2026) : quatre voyages (bouteilles, fûts ; apportés, repris), ni

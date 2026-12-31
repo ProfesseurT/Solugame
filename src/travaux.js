@@ -1432,6 +1432,7 @@ export class Travaux {
   }
   // la rubrique de Ma journée (telephone.js bureau, bureauJours ; l'ordinateur la montre aussi) : rien tant qu'on n'a pas lu
   // le tableau ni rien ajouté
+  get aFaireBureau() { let n = 0; for (const W of this.liste) if (this.ajoute(W) && this.etatDe(W) !== 'fait') n++; return n; }
   tachesBureau() {
     const X = TX.bureau, L = this.liste.filter(W => this.ajoute(W));
     if (!L.length) return this.E.t ? `<p class="ap-h">${esc(X.titre)}</p><p class="ap-note">${esc(X.vide)}</p>` : '';

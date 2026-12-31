@@ -3114,7 +3114,8 @@ export const JOURNEES = {
   // le sous-titre de Ma journée
   resume: {
     rien: 'Pas de rappel aujourd\'hui.',
-    jour: (appels, liv) => `Aujourd'hui : ${liste([...(appels ? [`${appels} rappel${s(appels)}`] : []), `${liv} livraison${s(liv)}`])}.`,
+    // (31/12/2026 : les prospects à rappeler ou à aller voir et les travaux du domaine ajoutés comptent aussi ; chaque part omise à zéro)
+    jour: (appels, liv, visites = 0, travaux = 0) => `Aujourd'hui : ${liste([...(appels ? [`${appels} rappel${s(appels)}`] : []), ...(visites ? [`${visites} visite${s(visites)}`] : []), ...(liv ? [`${liv} livraison${s(liv)}`] : []), ...(travaux ? [travaux > 1 ? `${travaux} travaux au domaine` : '1 travail au domaine'] : [])])}.`,
     fini: 'Les livraisons du jour sont faites.',
   },
   // le jour des invitations : les trois livraisons, dans l'ordre de la tournée (mission.js les mène comme celles de la
