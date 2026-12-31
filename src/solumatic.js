@@ -1586,7 +1586,7 @@ export class Solumatic {
     const h = c.hud;
     this.etq = { entrer: h.action('Entrer chez Solumatic'), sortir: h.action('Sortir') };
     // (31/12/2026) ce qu'on fait dedans : la borne, l'écran qui montre le jeu, la visite (solumatic-visite.js)
-    this.accueil = new AccueilSolu(this, { borne: VIE.borne, ecran: VIE.ecranJeu });
+    this.accueil = new AccueilSolu(this, { borne: VIE.borne, ecran: VIE.ecranJeu, babyfoot: VIE.babyfoot, accueil: { x: VIE.borne.x + 0.55, z: VIE.borne.z + 1.0 }, arrets: VIE.cibles });
     this.etiquettes = [...Object.values(this.etq), ...this.accueil.etiquettes];
     this.porte = c.monde.porteSolu;
     // l'ordre de création : Romane d'abord (dehors, on la voit avant d'entrer), puis le plan
@@ -1687,6 +1687,8 @@ export class Solumatic {
   pres(p, d) { const j = this.c.jeu.joueur.pos; return Math.hypot(j.x - p.x, j.z - p.z) < d; }
   get dedans() { return this.c.jeu.dedans === 'solumatic'; }
   get borneOuverte() { return this.accueil.ouverte; }
+  // (la visite) g reste-t-il à son poste pendant les `duree` minutes du jeu qui viennent ? (ni déjeuner, ni pause, ni départ)
+  tient(g, duree) { const m = this.c.jeu.minutes; for (let k = 0; k <= 4; k++) if (etatVoulu(g.e, m + duree * k / 4) !== 'poste') return false; return true; }
   get porteDehors() { const j = this.c.jeu; return !j.dedans && !j.auVolant && this.pres(this.L.dehors, 2.4); }
   get porteDedans() { return this.dedans && this.pres(this.L.dedans, 1.6); }
   // la porte s'ouvre à toute heure (Teddy, 18/12/2026 : « on peut rentrer n'importe quand dans la maison, eglise et
@@ -1767,7 +1769,7 @@ export class Solumatic {
     const { s, e, o } = C, p = new Pieton(r.value);
     const g = { p, s, e, id: e.id, role: e.role, etq: this.c.hud.etiquette('', 'bulle'), tParle: 0, i: this.n, ph: this.n * 1.7, t: this.rnd() * 8, vu: true, dtA: 0,
       mode: 'cache', etat: 'absent', dehors: false, casque: o.casque, home: { x: s.x, z: s.z, h: s.h, clavier: s.clavier, lever: VIE.postes[e.id].lever }, tApp: 5 + this.rnd() * 20, parle: false,
-      siege: null, tache: null, trajet: null, tr: null, ecran: -1, ap: o }; // (ap : son apparence, pour les essais)
+      siege: null, tache: null, trajet: null, tr: null, ecran: -1, ap: o, pause: false, mains: null, cote: 0, rg: null }; // (pause : la guide de la visite attend qu'on la rejoigne) // (ap : son apparence, pour les essais)
     p.m.groupe.visible = false; this.c.scene.add(p.m.groupe); this.c.garder(p.m.groupe); this.gens.push(g); this.n++;
     if (e.id === 'romane') this.romane = g;
     this.placerSelon(g, etatVoulu(e, this.c.jeu.minutes));
@@ -2125,6 +2127,7 @@ export class Solumatic {
   pas(g, dt, t, j) {
     const p = g.p, T_ = g.trajet;
     if (!T_) { g.mode = 'debout'; return; }
+    if (g.pause) { p.regard = this.vers(g, j.x, 1.6, j.z); if (g.vu) p.update(dt, 0, 0, 0, false, LIBRE, t + g.ph); return; } // (la visite : elle attend)
     // (le chemin n'est pas encore là : on attend, debout ; redemandé s'il a été oublié, en entrant ou en sortant)
     if (!T_.ch) { if (!this.cherche || this.cherche.g !== g) this.demander(g); if (g.vu) p.sync(dt, t + g.ph); return; }
     if (T_.k >= T_.ch.length) { g.trajet = null; g.mode = 'debout'; T_.apres(); return; }

@@ -13323,6 +13323,70 @@ if (scenario === 'solumatic') {
     ok(r.cibles >= 44 && r.dans, `la carte tient dans l'écran (${r.large} px de large), ses boutons font au moins 44 px de haut (${r.cibles.toFixed(0)})`);
     ok(/Regarder l'écran/.test(r.e2) && /mon domaine/.test(r.moi) && r.moiVu && r.kevinLa && /^Kevin : Chut\. On teste\./.test(r.dev), `à Jupiter, « ${r.e2} » : le joueur (« ${r.moi} »), puis Kevin (« ${r.dev} »)`);
   }
+  // 7 e. (31/12/2026, la visite guidée) près d'Alice à son poste, « Faire le tour des bureaux » : elle se lève, marche devant,
+  // attend qu'on la rejoigne, s'arrête cinq fois (deux répliques chacune), fait jouer un coup de baby-foot, finit devant la
+  // borne (la réplique de Soluphyto : PHYTO.titre), retourne s'asseoir ; le succès du carnet ; pendant la visite, personne
+  // d'autre ne parle ; si l'on traîne, elle attend ; l'objectif dit qui suivre, puis revient. Appelée depuis la borne :
+  // elle vient à l'entrée ; « Arrêter la visite » : elle rentre. DEFAUT=arret (un arrêt sauté)
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, A = S.accueil, J = CL.jeu, j = CL.joueur, H = J.hud, etq = () => [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent).join(' | ');
+    J.minutes = 2 * 1440 + 9 * 60 + 30; S.horaires(true); // (9 h 30 : la visite dure une heure du jeu, loin du déjeuner)
+    for (const g of S.gens) S.placerSelon(g, 'poste'); S.joueursBF = null; S.tAct = 1e9; CL.step(5);
+    const al = S.gens.find(g => g.id === 'alice'), obj0 = H.objTxt, niv0 = CL.succes.niveau('visite');
+    const pres = (x, z, r = 1.3) => { for (let a = 0; a < 16; a++) { const px = x + Math.sin(a * 0.8) * r, pz = z + Math.cos(a * 0.8) * r; if (S.grille.libre(px, pz) && S.libre(px, pz, x, z)) { CL.teleporter(px, pz, Math.atan2(x - px, z - pz)); return true; } } return false; };
+    pres(al.home.x, al.home.z, 1.5); CL.step(20);
+    const e1 = etq(); CL.agir(); CL.step(2);
+    const T = A.tour; if (!T) return { e1, lancee: false };
+    if (DEFAUT === 'arret') T.ordre = T.ordre.slice(1);
+    const guide = T.g.id, objVisite = H.objTxt, autres = new Set(), phases = [], dits = [];
+    let pauseTenue = null, n = 0, tPrec = new Map(S.gens.map(g => [g, g.etq.t])), dernier = null;
+    for (; n < 60 * 600 && A.tour; n++) {
+      const g = T.g, ph = T.phase; if (phases[phases.length - 1] !== ph) phases.push(ph);
+      if (T.derniere !== dernier) { dernier = T.derniere; dits.push(dernier); }
+      // la première marche : on reste en arrière, elle doit s'arrêter et attendre
+      if (ph === 'marche' && pauseTenue == null && T.i >= 1) { if (g.pause) { const x0 = g.p.pos.x, z0 = g.p.pos.z; CL.step(120); pauseTenue = Math.hypot(g.p.pos.x - x0, g.p.pos.z - z0); pres(g.p.pos.x, g.p.pos.z, 1.6); } CL.step(1); continue; }
+      if ((ph === 'marche' && n % 45 === 0 && pauseTenue != null) || (ph === 'attend' && n % 20 === 0)) pres(g.p.pos.x, g.p.pos.z, 1.6);
+      if (ph === 'jeu' && A.tTir <= 0 && A.tirs === T.tirs) { CL.teleporter(S.V.babyfoot.x + 1.2, S.V.babyfoot.z + 0.3, -Math.PI / 2); CL.step(10); T.etqCoup = etq(); CL.agir(); }
+      CL.step(1);
+      for (const o of S.gens) { if (o !== g && o.etq.t > (tPrec.get(o) || 0) + 0.5) autres.add(o.id); tPrec.set(o, o.etq.t); }
+    }
+    const fini = !A.tour, objApres = H.objTxt;
+    for (let i = 0; i < 60 * 90 && !(al.mode === 'assis' && al.siege === al.home); i++) CL.step(1);
+    const res = { e1, lancee: true, guide, objVisite, obj0, objApres, faits: T.faits, lignes: T.lignes, dits, coup: !!T.coup, etqCoup: T.etqCoup, pauseTenue, pauses: T.pauses || 0, fini, n, autres: [...autres], phases: [...new Set(phases)], rassise: al.mode === 'assis' && al.siege === al.home, niv0, niv1: CL.succes.niveau('visite'), faites: A.faites, phyto: S.txt.visite.phyto, finDevantBorne: Math.hypot(j.pos.x - S.V.borne.x, j.pos.z - S.V.borne.z) };
+    // depuis la borne : elle vient ; « Arrêter la visite »
+    const B = S.V.borne, D = document.getElementById('borne-solu'); CL.teleporter(B.x + 0.4, B.z + 0.1, -Math.PI / 2); CL.step(30); CL.agir(); CL.step(3);
+    const bouton = D.querySelector('[data-a^="bs-visite"]'); if (bouton) bouton.click(); CL.step(3);
+    const T2 = A.tour; res.borne = { bouton: !!bouton, lancee: !!T2, sens: T2 && T2.sens, ferme: !D.open };
+    if (T2) {
+      let vient = false; for (let i = 0; i < 60 * 120 && A.tour && !(T2.phase === 'dit' && T2.g.mode === 'debout' && Math.hypot(T2.g.p.pos.x - B.x, T2.g.p.pos.z - B.z) < 3); i++) { CL.step(1); if (T2.g.mode === 'marche') vient = true; }
+      res.borne.vient = vient; res.borne.arrivee = Math.hypot(T2.g.p.pos.x - B.x, T2.g.p.pos.z - B.z);
+      // (on la regarde : une étiquette hors de l'écran ne se montre pas)
+      for (let i = 0; i < 60 * 30 && !/Arrêter la visite/.test(etq()); i++) { if (i % 60 === 0) { pres(T2.g.p.pos.x, T2.g.p.pos.z, 1.9); CL.cam.pret = false; CL.cam.yaw = j.h; } CL.step(1); }
+      res.borne.etq = etq(); CL.agir(); CL.step(5); res.borne.arretee = !A.tour; res.borne.mot = T2.g.etq.el.textContent; res.borne.niv = CL.succes.niveau('visite'); res.borne.faites = A.faites;
+      for (let i = 0; i < 60 * 90 && !(al.mode === 'assis' && al.siege === al.home); i++) CL.step(1);
+      res.borne.rassise = al.mode === 'assis' && al.siege === al.home;
+    }
+    // à 11 h 45, Alice déjeune bientôt : elle ne guide pas (une autre, ou personne)
+    J.minutes = 2 * 1440 + 11 * 60 + 45; S.horaires(true); for (const g of S.gens) if (g.etat === 'poste') S.placerSelon(g, 'poste'); CL.step(5);
+    const gm = A.guide(); res.midi = gm ? gm.id : null; res.midiTient = !gm || S.tient(gm, 80);
+    J.minutes = 2 * 1440 + 10 * 60; S.horaires(true); CL.step(5);
+    S.tAct = 10;
+    return res;
+  }, process.env.DEFAUT || '');
+  ok(r.lancee && /Faire le tour des bureaux/.test(r.e1) && r.guide === 'alice', `près d'Alice à son poste, « ${r.e1} » : la visite part (guide : ${r.guide})`);
+  if (r.lancee) {
+    ok(r.fini && r.faits.join(' ') === 'saturne jupiter atlas atelier soleil' && r.lignes === 14, `cinq arrêts dans l'ordre (${r.faits.join(', ')}), ${r.lignes} répliques (14 : le départ, deux par arrêt, le but, Soluphyto, la borne), finie en ${(r.n / 60).toFixed(0)} s`);
+    ok(r.pauses >= 1 && r.pauseTenue != null && r.pauseTenue < 0.05, `on traîne : elle s'arrête et attend (${r.pauses} fois ; ${r.pauseTenue == null ? 'jamais' : (r.pauseTenue * 100).toFixed(0) + ' cm en deux secondes'})`);
+    ok(r.coup && /Jouer un coup/.test(r.etqCoup), `à Atlas, « ${r.etqCoup} » : le coup de baby-foot joué (${r.coup})`);
+    ok(r.dits.includes(r.phyto) && /Soluphyto/.test(r.phyto) && r.finDevantBorne < 5, `la dernière réplique dit Soluphyto (« ${r.phyto} »), devant la borne (${r.finDevantBorne.toFixed(1)} m)`);
+    ok(r.autres.length === 0, `pendant la visite, personne d'autre ne parle (${r.autres.join(', ') || 'aucune autre bulle'})`);
+    ok(/suivez Alice/.test(r.objVisite) && r.objApres === r.obj0, `l'objectif pendant la visite (« ${r.objVisite} »), rendu ensuite (« ${r.objApres} »)`);
+    ok(r.niv0 === 0 && r.niv1 >= 1 && r.faites === 1 && r.rassise, `le succès « visite » gagné (${r.niv0} -> ${r.niv1}) ; Alice retourne s'asseoir (${r.rassise})`);
+    const b = r.borne;
+    ok(b.bouton && b.lancee && b.sens === 1 && b.ferme && b.vient && b.arrivee < 3, `depuis la borne, « Faire le tour des bureaux » : la carte se ferme, Alice vient à l'entrée (à ${b.arrivee == null ? '?' : b.arrivee.toFixed(1)} m de la borne)`);
+    ok(r.midiTient, `à 11 h 45, ne guide que qui reste encore une heure à son poste (${r.midi || 'personne'})`);
+    ok(/Arrêter la visite/.test(b.etq || '') && b.arretee && /prochaine fois/.test(b.mot || '') && b.faites === 1 && b.rassise, `« Arrêter la visite » : elle dit « ${b.mot} », rentre s'asseoir (${b.rassise}) ; pas de second succès (${b.faites} visite faite ; étiquette « ${b.etq} »)`);
+  }
   // 8. les captures de chaque pièce, à hauteur d'homme ; ce que ça coûte
   const pieces = {
     entree: ['hall', 0.5, 0.5, -1.9], support: ['atelier', 0.18, 0.15, 2.4], soleil: ['soleil', 0.75, 0.82, -2.2], atlas: ['atlas', 0.15, 0.85, 1.6],

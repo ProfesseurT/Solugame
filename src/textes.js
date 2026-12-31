@@ -1429,6 +1429,27 @@ export const SOLUMATIC = {
   },
   // l'écran d'un développeur montre le jeu lui-même : un clin d'œil, rien de promis
   ecran: { etiquette: 'Regarder l\'écran', moi: 'Attendez. C\'est mon domaine, là, sur l\'écran ?', dev: 'Chut. On teste.' },
+  // La visite guidée (solumatic-visite.js) : une commerciale (Alice, sinon Camila, Romane, puis Teddy : personne d'inventé)
+  // fait le tour des bureaux, cinq arrêts, deux répliques chacun. Des mots de la maison, aucun chiffre, aucune promesse
+  // produit : Le bureau dit qui rappeler et quoi proposer (CLAUDE.md) ; le support décroche, la formation se fait en visio,
+  // écran partagé (déjà dits par l'équipe, plus haut) ; « s'écrivent ici » : Jupiter est la pièce du développement (à faire
+  // relire par Teddy). Jamais « il » ni « elle » d'un collègue. La dernière réplique : PHYTO.titre, tel quel, puis le nom de
+  // l'appli (elle « ouvre ce jour-là » tant que la prévente court, rien de plus ensuite).
+  visite: {
+    etiquette: 'Faire le tour des bureaux', arreter: 'Arrêter la visite', objectif: p => `Visite des bureaux : suivez ${p}`,
+    depart: 'Une visite ? Avec plaisir. Suivez-moi, on en a pour deux minutes.', jArrive: 'Une visite ? J\'arrive, attendez-moi près de la borne.',
+    attend: 'Je vous attends.', arret: 'À une prochaine fois !', parti: 'Excusez-moi, on m\'attend. La borne de l\'entrée vous dira la suite.',
+    arrets: {
+      saturne: ['Saturne, le commerce. Chaque matin, Le bureau nous dit qui rappeler et quoi proposer. Comme le vôtre, au domaine.', 'Au poste du bout, Vanessa tient la facturation.'],
+      jupiter: ['Jupiter, le développement. Vitisoft, Le bureau, Viticode et Soluphyto s\'écrivent ici.', 'En passant, regardez l\'écran de Kevin : vous allez reconnaître quelque chose.'],
+      atlas: ['Atlas, la grande salle. On s\'y réunit, et on y règle nos comptes au baby-foot.', 'À vous : approchez du baby-foot et jouez un coup.'],
+      atelier: ['Le plateau du support. Quand un domaine appelle, c\'est Ophélie et son équipe qui décrochent.', 'Le grand écran, au mur, c\'est la file d\'appels.'],
+      soleil: ['Soleil, la formation à distance. Emma et Emilie forment les domaines en visio, écran partagé.', 'Le voyant au-dessus de la porte : une session est en cours.'],
+    },
+    coup: 'Jouer un coup', but: 'But ! Vous êtes des nôtres.', sansCoup: 'On continue ? Le baby-foot ne bouge pas de là.',
+    phyto: `Une dernière chose. ${PHYTO.titre} Notre appli s'appelle Soluphyto${EN_PREVENTE ? ', elle ouvre ce jour-là' : ''}.`,
+    finBorne: 'La borne, là, vous montre nos quatre outils. Bonne tournée !', finLoin: 'La borne de l\'entrée vous montre nos quatre outils. Bonne tournée !',
+  },
 };
 
 // Le parvis de la tonnellerie (tonnellerie.js) : le tonnelier qui cercle, le chauffeur, le rouleur
@@ -2403,6 +2424,7 @@ export const CARNET = {
     eglise: { titre: 'Saint-Vincent, patron des vignerons', texte: 'Pousser la porte de l\'église.' },
     lumignon: { titre: 'Une flamme pour le millésime', texte: 'Allumer un lumignon à l\'église.', indice: 'Une petite pièce dans le tronc, près de la Vierge.' },
     solumatic: { titre: 'Chez les gens du logiciel', texte: 'Entrer dans les bureaux de Solumatic.' },
+    visite: { titre: 'La visite guidée', texte: 'Faire le tour des bureaux de Solumatic avec l\'équipe.' },
     chateau: { titre: 'La vie de château', texte: 'Monter jusqu\'au château.' },
     tunnel: { titre: 'Au bout du tunnel', texte: 'Traverser le tunnel de la Garenne.' },
     manege: { titre: 'Les chevaux de bois', texte: 'Faire un tour sur le manège de la place.' },
