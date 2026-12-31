@@ -840,6 +840,13 @@ hud.minutesJeu = () => jeu.minutes; // (« Bonsoir » le soir dans les réplique
 // la carte de fin d'une mission : son lien (la prévente du registre après la 2, viticode.fr après la 3)
 let finQuand = 0; // (l'heure du jeu où la carte de fin s'est montrée : la carte à partager, partagerFin)
 let finDe = null; // la mission de la carte de fin (la question d'après : inscription.js)
+// un outil de Solumatic, en ligne à toucher : son nom, une phrase, son lien sourcé (la dernière carte, « À propos »)
+function lienOutil(o, texte) {
+  const a = document.createElement('a'), b = document.createElement('b'), t = document.createElement('span');
+  a.className = 'outil ' + o.id; a.href = o.url; a.target = '_blank'; a.rel = 'noopener';
+  b.textContent = o.nom; t.textContent = texte; a.append(b, t);
+  return a;
+}
 function montrerFin(F, phyto, id) {
   finDe = id;
   $('fin-sur').textContent = F.sur; $('fin-titre').textContent = F.titre; $('fin-texte').textContent = F.texte; $('fin-h').textContent = F.h;
@@ -849,6 +856,11 @@ function montrerFin(F, phyto, id) {
   if (lien) { cta.textContent = lien.t; cta.href = lien.u; cta.className = lien.c; cta.style.setProperty('--f', F.fond || ''); cta.style.color = F.fond ? 'var(--encre)' : ''; } // (fond : la couleur de l'appli, Vitisoft pour la mission 4)
   if (phyto) $('fin-phyto').textContent = PHYTO.titre + ' ' + (PHYTO.court || PHYTO.texte);
   $('fin-phyto').hidden = !phyto;
+  // la dernière carte du jeu (F.bilan, F.apres : textes.js MISE.finCarte) : les quatre outils, ce qu'on en a fait, leur
+  // lien ; puis ce qui reste à faire au domaine
+  $('fin-bilan').hidden = !F.bilan; $('fin-apres').hidden = !F.apres;
+  if (F.bilan) { $('fin-bilan-h').textContent = F.bilan.h; $('fin-bilan-pied').textContent = F.bilan.pied; $('fin-outils').replaceChildren(...OUTILS.map(o => lienOutil(o, o.vecu))); }
+  if (F.apres) { $('fin-apres-h').textContent = F.apres.h; $('fin-apres-l').replaceChildren(...F.apres.suite.map(s => { const li = document.createElement('li'); li.textContent = s; return li; })); }
   $('continuer').textContent = F.bouton;
   $('fin-partage').textContent = PARTAGE.mission.bouton; $('fin-partage').hidden = !PARTAGE.mission.textes[id];
   finQuand = jeu.minutes;
