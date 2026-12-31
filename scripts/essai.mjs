@@ -13387,6 +13387,25 @@ if (scenario === 'solumatic') {
     ok(r.midiTient, `à 11 h 45, ne guide que qui reste encore une heure à son poste (${r.midi || 'personne'})`);
     ok(/Arrêter la visite/.test(b.etq || '') && b.arretee && /prochaine fois/.test(b.mot || '') && b.faites === 1 && b.rassise, `« Arrêter la visite » : elle dit « ${b.mot} », rentre s'asseoir (${b.rassise}) ; pas de second succès (${b.faites} visite faite ; étiquette « ${b.etq} »)`);
   }
+  // 7 f. (31/12/2026, la journée qui se voit) à 12 h 40, le déjeuner servi devant ceux qui sont à table à Mars, plus rien à
+  // 15 h ; à 9 h 30 un jeudi, le point d'équipe à Mercure, pas le samedi ; le sapin d'Atlas ; huit voitures au parking,
+  // les cinq nouvelles au bout de la liste (les numéros de sauvegarde des autres ne bougent pas). DEFAUT=repas
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, J = CL.jeu, j0 = 2 * 1440, aTable = () => S.gens.filter(g => g.etat === 'repas' && g.mode === 'assis' && S.V.repas.includes(g.siege)).length;
+    const plats = () => { const m = S.plats, e = m.instanceMatrix.array; let n = 0; for (let i = 0; i < m.count; i += 2) if (Math.abs(e[i * 16]) + Math.abs(e[i * 16 + 2]) > 0.01) n++; return m.visible ? n : 0; };
+    J.minutes = j0 + 12 * 60 + 40; S.horaires(true); CL.step(40); if (DEFAUT === 'repas') S.plats.visible = false;
+    const midi = { table: aTable(), plats: plats() };
+    J.minutes = j0 + 15 * 60; S.horaires(true); CL.step(40); const apm = plats();
+    const point = jour => { J.minutes = jour * 1440 + 9 * 60 + 29; S.horaires(true); S.pointJour = -1; S.tAct = 0.2; let n = 0; for (let i = 0; i < 60 * 70; i++) { CL.step(1); n = Math.max(n, S.gens.filter(g => g.tache && g.tache.type === 'reunion' && g.tache.arrive && g.mode === 'assis').length); } return n; };
+    const jeudi = point(2), samedi = point(4);
+    J.minutes = j0 + 10 * 60; S.horaires(true); S.tAct = 10; CL.step(10);
+    const P = CL.monde.lieux.solumatic, pk = P.site.park, G = CL.GAREES, sur = G.filter(g => g.z > pk[0] && g.z < pk[1] && g.x > S.bords.x0 - 2 && g.x < S.bords.x1 + 6);
+    return { midi, apm, jeudi, samedi, sapin: !!S.V.sapin && S.V.boites.some(b => S.V.sapin[0] > b[0] && S.V.sapin[0] < b[2] && S.V.sapin[1] > b[1] && S.V.sapin[1] < b[3]), parking: sur.length, ids: sur.map(g => +g.id.slice(1)).sort((a, b) => a - b), total: G.length };
+  }, process.env.DEFAUT || '');
+  ok(r.midi.table >= 3 && r.midi.plats === r.midi.table && r.apm === 0, `12 h 40 : ${r.midi.table} à table à Mars, ${r.midi.plats} repas servis devant eux ; à 15 h, la table débarrassée (${r.apm})`);
+  ok(r.jeudi >= 3 && r.samedi === 0, `9 h 30, jeudi : le point d'équipe à Mercure (${r.jeudi} assis) ; samedi : personne (${r.samedi})`);
+  ok(r.sapin, 'le sapin de décembre à Atlas, qu\'on ne traverse pas');
+  ok(r.parking === 8 && r.ids.slice(3).every(i => i >= r.total - 5), `huit voitures sur le parking (${r.parking}) ; les cinq nouvelles au bout de la liste (${r.ids.join(', ')} sur ${r.total})`);
   // 8. les captures de chaque pièce, à hauteur d'homme ; ce que ça coûte
   const pieces = {
     entree: ['hall', 0.5, 0.5, -1.9], support: ['atelier', 0.18, 0.15, 2.4], soleil: ['soleil', 0.75, 0.82, -2.2], atlas: ['atlas', 0.15, 0.85, 1.6],

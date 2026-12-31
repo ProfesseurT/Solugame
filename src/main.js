@@ -582,6 +582,7 @@ for (const [x, z, r, c, y = 0] of L.croix.garees) lod.ajouter(voitureGaree(x, z,
 for (const [x, z, r, c, y = 0] of L.ilot.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 90 });
 for (const [x, z, r, c, y = 0] of L.loire.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 90 }); // (la levée : loire.js ; à la suite)
 for (const [x, z, r, c, y = 0] of L.nationale.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 110 }); // (29/12/2026 : devant les maisons de la nationale, nationale.js ; à la suite)
+for (const [x, z, r, c, y = 0] of L.solumatic.garees) lod.ajouter(voitureGaree(x, z, r, c, y).m, { portee: 110 }); // (31/12/2026 : cinq de plus sur le parking de Solumatic ; à la suite)
 // (celles du démarrage, chacune son nom : la sauvegarde dit lesquelles ont quitté leur place, instantaneMonde ; de même les
 // figées du quartier, les camions et la Vrille, plus bas)
 const GAREES0 = GAREES.slice();

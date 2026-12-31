@@ -5989,6 +5989,9 @@ export function* construireMonde(scene, col, opts) {
   // (essais : le site et sa route, tourSolu ; la devanture d'ouest en est ; la place où Romane fume, devant l'entrée)
   lieux.solumatic = { dehors: { x: SOLU.x1 + 1.75, z: ENTREE.z }, seuil: { x: SOLU.x1 + 0.15, z: ENTREE.z }, dedans: { x: SOLU.x1 - 1.3, z: ENTREE.z }, cap: -Math.PI / 2, battant: { obj: za.porteSolu, a: 1.45 }, gens: za.gens, murs: za.murs, portes: za.portes, babyfoot: za.babyfoot,
     site: SITE, tour: tourSolu, devanture: za.devanture, fumeur: { x: SOLU.x1 + 1.9, z: ENTREE.z - 2.0 }, cendrier: { x: SOLU.x1 + 1.3, z: ENTREE.z - 2.4 },
+    // (31/12/2026, l'audit : trois voitures pour vingt-deux personnes) cinq de plus sur le parking, posées par main.js à la
+    // suite de toutes les autres (leurs numéros de sauvegarde ne bougent pas) ; elles ne partent pas le soir
+    garees: [[-25.45, '#7a2230'], [-22.95, '#e9e6de'], [-17.1, '#3f5a48'], [-11.25, '#8a8f96'], [-3.75, '#2f4a6b']].map(([dx, c]) => [SOLU.x1 + dx, (SITE.park[0] + SITE.park[1]) / 2, Math.PI, c, 0.03]),
     reperes: [{ id: 'rue-coteaux', nom: 'Allée des Coteaux', genre: 'rue', x: SITE.ax, z: 23, a: -Math.PI / 2 }] }; // (le GPS, gps.js : l'allée, 27/12/2026)
   lieux.jardin = za.jardin; // (le jardin du Presbytère : jardin.js)
   // les collisions qui attendaient que les herbes soient semées : la devanture du laboratoire, l'entrepôt et sa cour

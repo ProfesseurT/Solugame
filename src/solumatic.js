@@ -154,7 +154,7 @@ const TAILLES = {
 for (const e of EQUIPE) TAILLES['nom:' + e.id] = [192, 40];
 for (const k in PLAQUES) TAILLES['p:' + k] = [176, 44];
 // (31/12/2026) les quatre grandes affiches de l'entrée, une par outil (textes.js : SOLUMATIC.affiches)
-const L_GA = [256, 368];
+const L_GA = [192, 276]; // (dessinée dans un repère de 256 x 368, réduit : à 256 x 368, la texture prenait 3,6 Mo de plus et le banc budget dépassait son plafond de textures)
 for (const k in TXT.affiches) TAILLES['aff:' + k] = L_GA;
 const TEX_L = 1024, CASES = {};
 let TEX_H = 0;
@@ -237,18 +237,21 @@ function peindre(c) {
     },
     // (31/12/2026) une grande affiche de l'entrée : le pictogramme, le nom de l'outil, ce qu'il fait (textes.js : rien
     // d'autre que ce que dit CLAUDE.md, VITICODE ou PHYTO), son chiffre en pied quand il en a un
-    aff(x, y, w, h, k) {
+    aff(x0, y0, w0, h0, k) {
+      const x = 0, y = 0, w = 256, h = 368, long = TXT.affiches[k].lignes.length > 1; // (long : Soluphyto, deux phrases ; le pictogramme plus petit, tout le texte tient)
+      c.save(); c.translate(x0, y0); c.scale(w0 / w, h0 / h);
       const A = TXT.affiches[k], [fond, encre, bande] = { vitisoft: ['#2b2d31', '#ffffff', '#8e2c48'], lebureau: [ORANGE, '#ffffff', '#c85a1f'], viticode: ['#ffffff', '#2b2d31', '#2b2d31'], soluphyto: [VERT_P, '#ffffff', '#174536'] }[k];
       R(x, y, w, h, fond); if (k === 'viticode') cadre(x, y, w, h, '#2b2d31', 6);
       const cx = x + w / 2;
-      if (k === 'vitisoft') grappe(cx, y + 92, 46); else if (k === 'lebureau') mobile(cx, y + 86, 56, ORANGE); else if (k === 'viticode') qr(cx, y + 86, 54, '#2b2d31'); else feuille(cx, y + 88, 58);
-      T(A.titre, cx, y + 178, 34, encre);
-      R(cx - 22, y + 202, 44, 4, k === 'viticode' ? ORANGE : 'rgba(255,255,255,0.7)');
-      let yy = y + 228;
+      if (k === 'vitisoft') grappe(cx, y + 92, 46); else if (k === 'lebureau') mobile(cx, y + 86, 56, ORANGE); else if (k === 'viticode') qr(cx, y + 86, 54, '#2b2d31'); else feuille(cx, y + 62, 40);
+      T(A.titre, cx, y + (long ? 130 : 178), 34, encre);
+      R(cx - 22, y + (long ? 154 : 202), 44, 4, k === 'viticode' ? ORANGE : 'rgba(255,255,255,0.7)');
+      let yy = y + (long ? 180 : 228);
       A.lignes.forEach((l, i) => { yy = para(l, cx, yy, w - 32, 15, encre, !i && A.lignes.length > 1, 19) + 7; });
       if (A.pied) { R(x, y + h - 46, w, 46, bande); T(A.pied, cx, y + h - 23, 16, '#ffffff'); }
       else if (k === 'soluphyto') { R(x, y + h - 14, w, 14, bande); }
       { const yl = y + (A.pied ? h - 46 - 30 : h - 44); if (yy < yl) arr(x + w - 86, yl - 4, 78, 25, 4, '#ffffff'); if (yy < yl) logoSolumatic(c, x + w - 82, yl, 70); } // (le logo, s'il reste de la place sous le texte)
+      c.restore();
     },
     // le plan d'évacuation : les pièces du plan, les sorties en vert, « Vous êtes ici » en rouge
     plan(x0, y0, w, h) {
@@ -1149,6 +1152,15 @@ export function interieurSolumatic() {
     canape(q.x0 + 0.6, q.z0 + 2.4, EST, 2.0, TISSU[3]); tableBasse(q.x0 + 1.75, q.z0 + 2.4, 0.9, 0.6);
     G.push(C(0.12, 0.1, 0.06, 10, '#d8d2c6', q.x0 + 1.75, 0.45, q.z0 + 2.3));
     auMur(q, 'o', q.z1 - 6.0, 1.6, (x, z, h) => tableau(x, z, h, 1.45, 0.9, null)); // (au mur ouest, entre la baie coulissante et le canapé)
+    // (31/12/2026) décembre : le sapin de l'équipe contre le mur du sud (le pot, trois étages, les boules, l'étoile), ses
+    // paquets au pied ; fondu dans le décor, rien d'animé
+    { const sx = q.x1 - 2.1, sz = q.z1 - 0.75, rb = hasard(1225);
+      G.push(C(0.2, 0.24, 0.3, 10, '#8a3a2e', sx, 0.15, sz), C(0.05, 0.05, 0.3, 6, '#5a3d28', sx, 0.42, sz));
+      for (const [ra, y0, hh] of [[0.62, 0.5, 0.75], [0.46, 1.0, 0.65], [0.3, 1.45, 0.6]]) G.push(C(0.02, ra, hh, 9, '#2f5a36', sx, y0 + hh / 2, sz));
+      for (let i = 0; i < 16; i++) { const a = rb() * 6.28, yy = 0.6 + rb() * 1.2, ra = 0.6 * (1 - (yy - 0.45) / 1.75) + 0.03; G.push(S(0.045, ['#c0392b', '#e0b13a', '#f4f3ef', ORANGE][i % 4], sx + Math.sin(a) * ra, yy, sz + Math.cos(a) * ra)); }
+      G.push(S(0.07, '#f2c94c', sx, 2.1, sz, 1, 1.3, 0.5));
+      for (const [dx, dz, w, c_] of [[-0.55, 0.1, 0.3, '#c0392b'], [0.5, 0.2, 0.24, '#2e86de'], [0.2, -0.45, 0.2, '#f4f3ef']]) G.push(B(w, w * 0.7, w, c_, sx + dx, w * 0.35, sz + dz), B(w + 0.004, 0.03, 0.05, '#e0b13a', sx + dx, w * 0.7, sz + dz));
+      col(sx - 0.45, sz - 0.45, sx + 0.45, sz + 0.45); VIE.sapin = [sx, sz]; VIE.plantes.push([sx, sz, 0.55]); }
     plante(q.x1 - 0.5, q.z1 - 0.5, 'ficus', 1.3); plante(q.x0 + 0.5, q.z0 + 0.5, 'strelitzia', 1.2); plante(q.x0 + 0.5, q.z1 - 0.5, 'kentia', 1.25);
     auMur(q, 'n', bxf, 0.5, (x, z, h) => cadre(x, z, h, 0.36, 0.5, 'vitisoft', 1.7));
     auMur(q, 'n', q.x0 + 1.3, 0.5, (x, z, h) => cadre(x, z, h, 0.36, 0.5, 'viticode', 1.7));
@@ -1573,6 +1585,8 @@ const CLAVIER = { dev: 1, donnees: 1, devweb: 1, support: 0.6, manager: 0.5, com
 const FUME = { x: SOLU.x1 + 1.9, z: ENTREE.z - 2.0, h: 1.0 };
 // (31/12/2026) le rayon du corps de qui est debout (le joueur ne le traverse plus) ; le regard de la caméra, plus bas sur un
 // téléphone tenu debout (camera.js : interieur, visee)
+// le point d'équipe de 9 h 30 (planifier) : qui y va
+const POINT = ['thomas', 'teddy', 'ophelie', 'dylan', 'vincent', 'romane'];
 const CORPS = 0.24, VISEE = { debout: 0.5, couche: 0 };
 
 export class Solumatic {
@@ -1597,7 +1611,7 @@ export class Solumatic {
     this.balle.visible = false; c.scene.add(this.balle); c.garder(this.balle);
     this.bf = { s: 0, t: 0, vs: 0.9, vt: 0.4, tBut: 0, tToc: 0 };
     this.rnd = hasard(31);
-    this.aiguilles(); this.eteints();
+    this.aiguilles(); this.eteints(); this.repasTable(); this.pointJour = -1;
   }
   /* -- les écrans et les lampes (Teddy, 28/11/2026 : la nuit, le bureau vide restait allumé). L'écran d'un poste s'éteint
      quand son occupant n'est pas dans le bâtiment : un voile sombre posé devant (un seul maillage pour tous ; replié, un
@@ -1666,6 +1680,26 @@ export class Solumatic {
   // le chemin d'un point à un autre (essais : marge, la largeur de qui marche ; pas, la finesse de la grille)
   chemin(ax, az, bx, bz, marge, pas) { if (marge == null) return this.grille.chemin(ax, az, bx, bz); const k = marge + ':' + pas; this._gs = this._gs || {}; return (this._gs[k] = this._gs[k] || new Grille(VIE.boites, VIE.tournees, marge, pas)).chemin(ax, az, bx, bz); }
 
+  /* -- (31/12/2026) le déjeuner sur la table de Mars : devant chaque place prise, de 12 h à 14 h, une boîte-repas et un
+     gobelet (une instance chacun, un seul appel de dessin, la matière des aiguilles : aucun programme de plus) */
+  repasTable() {
+    const n = VIE.repas.length * 2, g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const m = this.plats = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#e3d2ad' }), n); m.name = 'repas Solumatic'; m.frustumCulled = false; m.visible = false;
+    m.material.onBeforeCompile = sh => { sh.uniforms.uLampes = UNI.uLampes; }; m.material.customProgramCacheKey = () => 'lampes';
+    this.c.monde.interieurSolu.add(m); this.nPlats = -1;
+  }
+  majRepas() {
+    const m = this.plats, h = heureDe(this.c.jeu.minutes), midi = h >= 720 && h < 840, R_ = this.reserve || {};
+    let cle = 0; if (midi) VIE.repas.forEach((l, i) => { const g = R_['repas' + i]; if (g && g.mode === 'assis' && g.siege === l) cle |= 1 << i; });
+    if (cle === this.nPlats) return; this.nPlats = cle; m.visible = this.dedans && cle > 0;
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), Sc = new THREE.Vector3(), Pv = new THREE.Vector3();
+    VIE.repas.forEach((l, i) => {
+      const on = cle >> i & 1, sx = Math.sin(l.h), sz = Math.cos(l.h); E.set(0, l.h, 0); Q.setFromEuler(E);
+      m.setMatrixAt(i * 2, M.compose(Pv.set(l.x + sx * 0.52, 0.745, l.z + sz * 0.52), Q, Sc.set(on ? 0.24 : 0, 0.055, 0.17)));
+      m.setMatrixAt(i * 2 + 1, M.compose(Pv.set(l.x + sx * 0.6 + sz * 0.2, 0.745, l.z + sz * 0.6 - sx * 0.2), Q, Sc.set(on ? 0.065 : 0, 0.1, 0.065)));
+    });
+    m.instanceMatrix.needsUpdate = true;
+  }
   /* -- les aiguilles des horloges (elles marquent l'heure du jeu) */
   aiguilles() {
     const n = VIE.horloges.length * 2, g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0.5);
@@ -1938,13 +1972,20 @@ export class Solumatic {
       } else if (v === 'repas') { const l = this.prendre('repas', VIE.repas, g); if (l) this.aller(g, l, true, 1e9, null, 'repas'); }
       else this.rentrer(g);
     }
-    this.voir(); this.majEcrans();
+    this.voir(); this.majEcrans(); this.majRepas(); if (this.plats) this.plats.visible = this.dedans && this.nPlats > 0;
   }
 
   /* -- la vie : qui part de son poste, pour faire quoi (trois ou quatre au plus loin de leur poste) */
   planifier(dt) {
     this.tAct -= dt; if (this.tAct > 0) return;
     this.tAct = 6 + this.rnd() * 10;
+    // (31/12/2026) le point d'équipe du matin à Mercure, à 9 h 30 les jours ouvrés : ceux qui encadrent, s'ils sont à leur poste
+    { const m = this.c.jeu.minutes, h = heureDe(m), jour = jourDe(m);
+      if (h >= 570 && h < 590 && this.pointJour !== jour) {
+        this.pointJour = jour; const t = 80 + this.rnd() * 20;
+        for (const id of POINT) { const g = this.gens.find(o => o.id === id); if (!g || g.etat !== 'poste' || g.mode !== 'assis' || g.siege !== g.home || g.tache) continue; const l = this.prendre('reunion', VIE.reunion, g); if (l) this.aller(g, l, true, t, () => { this.liberer(g); this.rentrer(g); }, 'reunion'); }
+        return;
+      } }
     const loin = this.gens.filter(g => g.tache && g.tache.type !== 'repas' || g.mode === 'marche').length;
     if (loin >= 3) return;
     const libres = this.gens.filter(g => g.etat === 'poste' && g.mode === 'assis' && g.siege === g.home && !g.tache && !g.parle && (!['support', 'formation'].includes(g.role) || this.rnd() < 0.35));
