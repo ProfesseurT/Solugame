@@ -311,6 +311,9 @@ vec3 cl_brume(vec3 base, vec3 d) {
 }`;
 {
   const C = THREE.ShaderChunk;
+  // (31/12/2026 ; les maillages à peau : la position par la matrice déjà faite pour la normale, le même calcul une fois au lieu de
+  // deux ; la compilation en prenait un tiers de plus)
+  { const l = THREE.ShaderLib.lambert, a = '#include <skinning_vertex>'; if (!l.vertexShader.includes(a)) throw new Error('lambert : skinning_vertex'); l.vertexShader = l.vertexShader.replace(a, '#ifdef USE_SKINNING\ntransformed = ( skinMatrix * vec4( transformed, 1.0 ) ).xyz;\n#endif'); }
   // le décalage caméra vers point est passé dans le repère du monde dès le sommet (interpolation exacte)
   C.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth;\n varying vec3 vFogMonde;\n#endif';
   C.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z;\n vFogMonde = mvPosition.xyz * mat3( viewMatrix );\n#endif';
@@ -394,6 +397,16 @@ vec3 CustomToneMapping( vec3 color ) {
   // est comparée à la hauteur du sol à cet endroit (sinon il se croirait à l'ombre de lui-même). shadowRadius : 1 / la
   // largeur du cadre d'ombre (qualite.js).
   C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)\n[\s\S]*?(?=#elif defined\( SHADOWMAP_TYPE_VSM \))/, `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+			if ( shadowRadius < 0.0 ) {
+				// (31/12/2026 ; le palier moyen, sur ordinateur : quatre lectures, un réglage et plus un autre type d'ombre. Descendre
+				// de haut à moyen refaisait 67 programmes, un gel de 10 à 15 s en pleine partie ; cl_epais : rien ne passe au travers)
+				vec2 texelSize = vec2( 1.0 ) / shadowMapSize, st = shadowCoord.xy * shadowMapSize - 0.5, f = fract( st ), uv = ( floor( st ) + 0.5 ) * texelSize;
+				cl_epais = 1e3;
+				shadow = mix(
+					mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( texelSize.x, 0.0 ), shadowCoord.z ), f.x ),
+					mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ),
+					f.y );
+			} else {
 			float cadre = 1.0 / shadowRadius;
 			vec2 metre = vec2( shadowRadius, 1.0 / ( cadre * ${SOLEIL.y.toFixed(4)} + 6.0 ) );
 			float tour = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853;
@@ -417,6 +430,7 @@ vec3 CustomToneMapping( vec3 color ) {
 					shadow += texture2DCompare( shadowMap, shadowCoord.xy + q, shadowCoord.z + dot( cl_plan, q ) );
 				}
 				shadow *= 0.0625;
+			}
 			}
 		`).replace('float getShadow(', 'vec2 cl_plan = vec2( 0.0 ); float cl_epais = 0.0;\n\tfloat getShadow(');
   // La carte d'ombre n'est lue que là où le soleil compte : à 4 lectures (16 en ombres douces) par pixel, c'est le plus
@@ -1322,11 +1336,7 @@ vec3 cl_salle(vec3 p, vec3 r, float f) {
   return c + uCielH * (1.3 * jour * h * fe);
 }
 vec3 cl_chaiEmis(int me, vec3 dc, vec3 nv) {
-  #ifdef FLAT_SHADED
-  vec3 n = normaleMonde();
-  #else
   vec3 n = normalize((vec4(nv, 0.0) * viewMatrix).xyz);
-  #endif
   vec3 vd = normalize(cameraPosition - vPosM);
   if (dot(n, vd) < 0.0) n = -n;
   // (une arête ronde plus petite que quelques pixels : son éclat clignotait d'une image à l'autre ; plus la normale tourne d'un
@@ -1373,7 +1383,7 @@ vec3 cl_chaiEmis(int me, vec3 dc, vec3 nv) {
 }`;
 const GLSL_EMISSIF = `
 float cl_lampeJ = 0.0;
-{
+if (uCm.y > 0.5) {
   int me = int(vMat + 0.5);
 #ifdef CL_CHAI
   if (me == 14) { float jl = mix(0.06, 1.1, uDore); cl_lampeJ = 1.1 - jl; totalEmissiveRadiance += vec3(1.0, 0.82, 0.5) * (jl + 1.2 * uNuit); }
@@ -1412,11 +1422,7 @@ float cl_lampeJ = 0.0;
     // surtout en incidence rasante ; l'éclat du soleil est dans l'éclairage (cl_brille : ombré comme le reste) ; de même le
     // fil zingué du grillage des chariots (41 à 43)
     // (une matière lissée, MAT_LISSE : la normale du sommet, les carrosseries galbées reflètent le ciel sans facettes)
-    #ifdef FLAT_SHADED
-    vec3 nW = normaleMonde();
-    #else
-    vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
-    #endif
+    vec3 nW = uCl.x > 0.5 ? normaleMonde() : normalize((vec4(normal, 0.0) * viewMatrix).xyz);
     vec3 vd = normalize(cameraPosition - vPosM);
     vec3 r = reflect(-vd, nW);
     vec3 ciel = r.y > 0.0 ? cl_reflet(r, 1.5) * vec3(1.06, 1.07, 1.06)
@@ -1479,19 +1485,18 @@ if ( uFin > 0.5 && dot( cl_bosse, cl_bosse ) > 0.0 ) {
 /* Le niveau des effets (qualite.js : niveauRelief), une variante des shaders du décor : 0 au palier faible (ni relief, ni
    reflets), 1 sur téléphone aux paliers moyen et haut (le relief dessiné : joints, biseaux, pierres bombées, galets ; sans
    les pentes calculées d'un pixel à l'autre, ni l'éclat du soleil, ni le ciel reflété), 2 sur ordinateur (tout). Le coût
-   tient surtout à la taille du programme (la carte graphique fait tourner moins de pixels à la fois), pas à ce que
-   calcule chaque pixel : un uniforme n'y changerait rien. Le changement de niveau suit celui du type d'ombre (le palier
-   faible n'en a pas ; sur ordinateur, moyen et haut ont chacun le sien), qui recompile déjà tout : jamais entre moyen et
-   haut sur un téléphone. */
+   tient beaucoup à la taille du programme (la carte graphique fait tourner moins de pixels à la fois), pas à ce que
+   calcule chaque pixel. Le changement de niveau suit celui du type d'ombre (le palier faible n'en a pas), qui recompile déjà
+   tout : jamais entre moyen, haut et ultra. */
 let NIVEAU = 2;
 export const niveauRelief = n => { NIVEAU = n; };
 // Vitres qu'on traverse du regard (matière MAT_VITRE) : plus opaques en incidence rasante, comme une vraie vitre
-// (a0 : opacité de face ; une vitrine de boutique est plus claire qu'une vitre de voiture)
-const GLSL_ALPHA = a0 => `
-{
+// (uCl.z : opacité de face, 0 ailleurs ; une vitrine de boutique est plus claire qu'une vitre de voiture)
+const GLSL_ALPHA = `
+if (uCl.z > 0.0) {
   vec3 nT = normaleMonde(), vT = normalize(cameraPosition - vPosM);
   float cT = 1.0 - abs(dot(nT, vT));
-  diffuseColor.a = ${a0.toFixed(2)} + ${(0.95 - a0).toFixed(2)} * cT * cT;
+  diffuseColor.a = uCl.z + (0.95 - uCl.z) * cT * cT;
   // (une vitre teintée, celles des voitures, engins.js GLACE_V : sa couleur très sombre ; plus opaque, l'habitacle deviné)
   if (vColor.r + vColor.g + vColor.b < 0.07) diffuseColor.a = max(diffuseColor.a, 0.66);
   if (int(vMat + 0.5) == 29) diffuseColor.a = cl_translucide(nT, vT); // (Solumatic : grillage, polyester)
@@ -1606,11 +1611,18 @@ if (aCep > 0.5) {
 // taille (les rangs de vigne : GLSL_TAILLE, plus haut).
 export function detailler(m, typeFixe, o = {}) {
   const attr = typeFixe === undefined, vent = o.vent, vs0 = !vent && attr && o.ventSommets;
+  /* (31/12/2026) Un seul texte de fragment pour le terrain, le décor, les vignes, les instances, les vitres, les arbres, l'herbe
+     et les cailloux : ce qui les distingue (facettes, arrondi, opacité, deux faces) est un réglage, uCl et uCm, plus un #define.
+     La carte graphique ne compile un fragment qu'une fois : le premier coûte 400 ms au premier dessin, les suivants 40, au lieu de
+     400 chacun. Ne jamais y remettre un #define ni un nombre propre à une matière. La roche, la cire, le chai, la falaise et le
+     grillage, qui ont leur propre texte, restent à part. flatShading passe donc à facettes (three.js en ferait un #define). */
+  const plat = m.facettes = m.flatShading; m.flatShading = false;
+  const uCl = { value: new THREE.Vector4(plat ? 1 : 0, o.adoucir || 0, o.transparente === true ? 0.42 : o.transparente || 0, m.side === THREE.DoubleSide ? 1 : 0) }, uCm = { value: new THREE.Vector2(m.transparent ? 0 : 1, attr ? 1 : 0) };
   m.onBeforeCompile = sh => {
     sh.uniforms.tBruit = { value: BRUIT }; sh.uniforms.tCailloux = { value: CAILLOUX }; sh.uniforms.tGrain = { value: GRAIN }; sh.uniforms.uNuit = UNI.uNuit;
     sh.uniforms.uTemps = UNI.uTemps; sh.uniforms.uLoin = UNI.uLoin; sh.uniforms.uLampes = UNI.uLampes;
     sh.uniforms.uDore = UNI.uDore; sh.uniforms.uCielH = UNI.uCielH; sh.uniforms.uCielZ = UNI.uCielZ; sh.uniforms.tCiel = UNI.tCiel; sh.uniforms.uPano = UNI.uPano; sh.uniforms.uHerbe = UNI.uHerbe; sh.uniforms.uFin = UNI.uFin;
-    sh.uniforms.uNeige = UNI.uNeige; sh.uniforms.uGivre = UNI.uGivre;
+    sh.uniforms.uNeige = UNI.uNeige; sh.uniforms.uGivre = UNI.uGivre; sh.uniforms.uCl = uCl; sh.uniforms.uCm = uCm;
     if (o.cire) Object.assign(sh.uniforms, o.cire); // (cire : un sol poli, son miroir, miroir.js : la piste des Caves)
     if (o.tuf) Object.assign(sh.uniforms, o.tuf.uniformes); // (tuf : la roche des falaises, tuffeau.js : cl_detail n'est plus que cl_tuf)
     if (vent) sh.uniforms.uVent = { value: new THREE.Vector4(...vent) };
@@ -1672,20 +1684,28 @@ ${poids ? `{
 #endif`);
     sh.vertexShader = vs;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (o.chai ? '#define CL_CHAI\n' : '') + '#define CL_NIVEAU ' + NIVEAU + '\n' + (o.cire ? 'uniform sampler2D tMiroir; uniform float uMiroir; uniform mat4 uMatMiroir;\n' : '') + (o.roche ? '#define CL_ROCHE\n' : '') + CL_TRANS + (m.flatShading || o.adoucir ? '#define CL_LU && ( dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' : '') + (o.tuf ? GLSL.slice(0, GLSL.indexOf('vec3 cl_detail(')) + o.tuf.glsl + '\nvec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) { return cl_tuf(col, cl_bosse, cl_brille); }\n' + GLSL.slice(GLSL.indexOf('float cl_fil(')) : GLSL) + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
+      .replace('#include <common>', '#include <common>\n' + (o.chai ? '#define CL_CHAI\n' : '') + '#define CL_NIVEAU ' + NIVEAU + '\n' + (o.cire ? 'uniform sampler2D tMiroir; uniform float uMiroir; uniform mat4 uMatMiroir;\n' : '') + (o.roche ? '#define CL_ROCHE\n' : '') + CL_TRANS + 'uniform vec4 uCl; uniform vec2 uCm; // (facettes, arrondi, opacité de face, deux faces ; opaque, type au sommet)\n#define CL_LU && ( uCl.x + uCl.y < 0.001 || dot( geometryNormal, directLight.direction ) > 0.0 || CL_TRANS > 0.0 )\n' + (o.tuf ? GLSL.slice(0, GLSL.indexOf('vec3 cl_detail(')) + o.tuf.glsl + '\nvec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) { return cl_tuf(col, cl_bosse, cl_brille); }\n' + GLSL.slice(GLSL.indexOf('float cl_fil(')) : GLSL) + glslHiver() + (o.grille ? GLSL_FIL_G : ''))
       .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + GLSL_BRILLE + (o.chai ? GLSL_SALLE : ''))
       // (adoucir : les houppiers des arbres, des boules à facettes, éclairés presque comme des boules lisses : la normale du
       // sommet, moyenne de ses faces, mêlée à celle de la facette ; de même l'écorce, les troncs et les branches ronds ;
       // tout le reste à facettes)
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + (o.adoucir ? `{
-  vec3 nPlat = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
-  if ( ( vMat > 7.5 && vMat < 8.5 ) || ( vMat > 39.5 && vMat < 40.5 ) ) { if ( dot( normal, nPlat ) < 0.0 ) normal = - normal; normal = normalize( mix( nPlat, normal, ${o.adoucir.toFixed(2)} ) ); }
-  else normal = nPlat;
-}` : '') + GLSL_BOSSE)
+      .replace('#include <normal_fragment_begin>', `float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
+vec3 normal, nPlat = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+if ( uCl.x > 0.5 ) normal = nPlat;
+else {
+  normal = normalize( vNormal ); if ( uCl.w > 0.5 ) normal *= faceDirection;
+  if ( uCl.y > 0.0 ) {
+    if ( ( vMat > 7.5 && vMat < 8.5 ) || ( vMat > 39.5 && vMat < 40.5 ) ) { if ( dot( normal, nPlat ) < 0.0 ) normal = - normal; normal = normalize( mix( nPlat, normal, uCl.y ) ); }
+    else normal = nPlat;
+  }
+}
+vec3 nonPerturbedNormal = normal;
+` + GLSL_BOSSE)
+      .replace('#include <opaque_fragment>', 'if ( uCm.x > 0.5 ) diffuseColor.a = 1.0;\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );')
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 cl_bosse = vec3( 0.0 ); float cl_brille = 0.0;\ndiffuseColor.rgb = cl_detail( diffuseColor.rgb, cl_bosse, cl_brille );\ndiffuseColor.rgb = cl_hiver( diffuseColor.rgb, cl_bosse, cl_brille );')
       // (le brillant passe à l'éclairage par la matière de Lambert, RE_Direct_CL)
       .replace('#include <lights_lambert_fragment>', '#include <lights_lambert_fragment>\nmaterial.specularStrength = cl_brille;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (attr ? GLSL_EMISSIF : '') + (o.transparente ? GLSL_ALPHA(o.transparente === true ? 0.42 : o.transparente) : ''))
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GLSL_EMISSIF + GLSL_ALPHA)
       // (la lumière du ciel, d'après son panorama : une face regardant le ciel clair du couchant n'est pas éclairée comme celle
       // qui regarde le bleu du nord ; la réduction la plus floue, comparée à la moyenne du ciel ; dehors seulement, cl_ton)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
@@ -1721,9 +1741,9 @@ if ( uMiroir > 0.5 ) {
       // (la grille des chariots : au tout début, juste après diffuseColor)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (o.grille ? GLSL_GRILLE : ''))
       // (les lampes des intérieurs, allumées le jour : là où le soleil n'entre pas, definirInterieur)
-      .replace('#include <aomap_fragment>', (attr ? '#ifdef CL_INTERIEUR\ntotalEmissiveRadiance += vec3( 1.0, 0.82, 0.5 ) * cl_lampeJ * ( 1.0 - cl_dehors );\n#endif\n' : '') + '#include <aomap_fragment>');
+      .replace('#include <aomap_fragment>', '#ifdef CL_INTERIEUR\ntotalEmissiveRadiance += vec3( 1.0, 0.82, 0.5 ) * cl_lampeJ * ( 1.0 - cl_dehors );\n#endif\n' + '#include <aomap_fragment>');
   };
-  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.transparente ? '-tr' + o.transparente : '') + (o.chai ? '-chai' : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '') + (o.roche ? '-r' : '') + (o.tuf ? '-tuf' : '') + (o.cire ? '-cire' : '') + (o.taille ? '-ta' : '');
+  const cle = 'cl-' + (attr ? 'attr' : typeFixe) + (vent ? '-v' : '') + (vs0 ? '-s' : '') + (o.teinteFeuillage ? '-t' : '') + (o.ondule ? '-o' : '') + (o.chai ? '-chai' : '') + (o.adoucir ? '-a' : '') + (o.fondu ? '-f' : '') + (o.grille ? '-g' : '') + (o.roche ? '-r' : '') + (o.tuf ? '-tuf' : '') + (o.cire ? '-cire' : '') + (o.taille ? '-ta' : '');
   m.customProgramCacheKey = () => cle + '-n' + NIVEAU;
   return m;
 }
@@ -1991,11 +2011,35 @@ export function definirInterieur(toutes) {
   // seulement dans la boîte ; le tunnel de la Garenne et son virage : tunnel.js)
   // (b.nuit : une pièce que le jour éclaire par sa porte et sa fenêtre, et sa lampe la nuit seulement, le bureau du chai :
   // la boîte n'existe qu'avec la nuit, cl_nuitL)
-  const fin = (b, i) => `${b.simple && b.simple.nuit ? `\n#ifndef CL_CHAI\n cl_k${i} = mix( 1.0, cl_k${i}, cl_nuitL );\n#endif\n` : ''}${b.nuit ? ` cl_k${i} = mix( 1.0, cl_k${i}, cl_nuitL );` : ''} cl_dehors = min( cl_dehors, cl_k${i} );`;
+  const fin = (b, i) => `${b.simple && b.simple.nuit ? `\n#ifndef CL_CHAI\n cl_k${i} = mix( 1.0, cl_k${i}, cl_nuitL );\n#endif\n` : ''}${b.nuit ? ` cl_k${i} = mix( 1.0, cl_k${i}, cl_nuitL );` : ''} cl_dehors = min( cl_dehors, cl_k${i} ); if ( cl_k${i} < 1.0 ) cl_km |= ${1 << i};`;
+  if (boites.length > 31) throw new Error('definirInterieur : 31 boîtes au plus (cl_km)');
   const dans = boites.map((b, i) => (b.forme
     ? `float cl_k${i} = 1.0; if ( all( greaterThan( cl_pm, ${v(b.min)} ) ) && all( lessThan( cl_pm, ${v(b.max)} ) ) ) cl_k${i} = smoothstep( -0.12, 0.12, ${b.forme} );`
     : `vec3 cl_d${i} = max( ${v(b.min)} - cl_pm, cl_pm - ${v(b.max)} ); float cl_k${i} = smoothstep( -0.12, 0.12, max( cl_d${i}.x, max( cl_d${i}.y, cl_d${i}.z ) ) );`) + fin(b, i));
-  const somme = (L, b) => L.map(p => `{ vec3 d = cl_pm - ${v(p)}; cl_b += ${f(b.force ?? 1.5)} / ( 1.0 + dot( d, d ) * ${f(b.portee ?? 0.05)} ); }`).join(' ');
+  /* (31/12/2026) Les lampes de toutes les pièces, dans une petite table (tPieces) qu'une seule boucle lit. Écrites une à une dans
+     le texte du shader, elles faisaient 46 Ko sur 165 dans chaque matière du jeu, et quatre cinquièmes de sa compilation au
+     premier dessin : 1,8 s par matière sur un M1, 0,35 s sans elles (la première visite attendait 40 s). Mêmes nombres, mêmes
+     arrondis : la même image. La table, en vec4 : les boîtes (4 chacune), les pièces (2), les lumières (3).
+       boîte : [première pièce, nombre, vie, relief] [fond, allumage] [couleur, rebond] [fondNuit, 0]
+       pièce : [x0, x1, z0, z1] [première lumière, nombre, 2^bit de l'interrupteur, part des lampes qui suit l'allumage]
+       lumière : [x, y, z, force] [couleur, portée] [sorte (0 : lampe, 1 : jour, 2 : feu), 2^bit, 0, 0] */
+  const T_B = [], T_P = [], T_L = [], n2 = L => L.map(n => +n.toFixed(2)), n3 = n => +n.toFixed(3); let maxP = 1, maxL = 1;
+  const lampe = (p, k, col, por, sorte = 0, bit = 1) => T_L.push([...n2(p.slice(0, 3)), n3(k)], [...n2(col), n3(por)], [sorte, bit, 0, 0]);
+  const enTable = b => {
+    const p0 = T_P.length / 2, coul = b.couleur || [1.0, 0.86, 0.68];
+    for (const q of [...(b.pieces || []), b]) {
+      const def = q === b, l0 = T_L.length / 3, bit = b.vie ? 2 ** q.bit : 1;
+      if (b.vie) {
+        for (const p of q.lampes || []) lampe(p, p[3] ?? b.force ?? 1.2, coul, b.portee ?? 0.4, 0, p[4] === undefined ? bit : 2 ** p[4]);
+        for (const p of q.jours || []) lampe(p, p[3] ?? 1, b.jour, b.porteeJ ?? 0.22, 1);
+        if (q.feu) lampe(q.feu, q.feu[3] ?? 1.6, [1.0, 0.5, 0.2], 0.3, 2);
+      } else for (const p of q.lampes) lampe(p, b.force ?? 1.5, coul, b.portee ?? 0.05);
+      const nl = T_L.length / 3 - l0; maxL = Math.max(maxL, nl);
+      T_P.push(def ? [-1e6, 1e6, -1e6, 1e6] : [q.x0, q.x1, q.z0, q.z1].map(n3), [l0, nl, bit, def ? 0.15 : 0]);
+    }
+    const np = T_P.length / 2 - p0; maxP = Math.max(maxP, np);
+    T_B.push([p0, np, b.vie ? 1 : 0, b.relief ? 1 : 0], [...n2(b.fond || [0.5, 0.49, 0.47]), b.allumage ? 1 : 0], [...n2(coul), n3(b.rebond && !Array.isArray(b.rebond) ? b.rebond : 0.1)], [...n2(b.fondNuit || [0, 0, 0]), 0]);
+  };
   // (b.allumage : les lampes de cette boîte suivent UNI.uLampes ; éteintes, les pièces dans la pénombre, des veilleuses
   // dans les couloirs : les lampes hors des pièces, à 15 %)
   // (b.vie : une maison habitée, maison.js. La lumière y a du modelé (chaque source éclaire les faces tournées vers elle), le
@@ -2003,19 +2047,35 @@ export function definirInterieur(toutes) {
   // a son interrupteur (bit : son rang dans la partie entière de uLampes, que maison.js écrit tant qu'on voit l'intérieur) et
   // (une lampe de la pièce d'à côté, vue par une grande baie : son propre interrupteur en cinquième valeur)
   // le feu de la cheminée danse (feu : [x, y, z], sa force dans la partie décimale de uLampes). Aucun uniforme de plus.)
-  const vie = b => {
-    const src = (p, col, k, por) => `{ vec3 d = ${v(p.slice(0, 3))} - cl_pm; float q = dot( d, d ); cl_a += ${col} * ( ${k} / ( 1.0 + q * ${f(por)} ) * ( 0.4 + 0.6 * max( dot( cl_n, d ) * inversesqrt( q + 0.0001 ), 0.0 ) ) ); }`;
-    const de = q => `float cl_on = step( 0.5, mod( floor( uLampes / ${(2 ** q.bit).toFixed(1)} ), 2.0 ) ); `
-      + (q.lampes || []).map(p => src(p, v(b.couleur), `${p[4] === undefined ? 'cl_on' : `step( 0.5, mod( floor( uLampes / ${(2 ** p[4]).toFixed(1)} ), 2.0 ) )`} * ${f(p[3] ?? b.force ?? 1.2)}`, b.portee ?? 0.4)).join(' ')
-      + (q.jours || []).map(p => src(p, v(b.jour), `cl_j * ${f(p[3] ?? 1)}`, b.porteeJ ?? 0.22)).join(' ')
-      + (q.feu ? src(q.feu, 'vec3( 1.0, 0.5, 0.2 )', `fract( uLampes ) * ${f(q.feu[3] ?? 1.6)}`, 0.3) : '')
-      + ` cl_a += ${v(b.couleur)} * ( cl_on * ${f(b.rebond ?? 0.1)} );`;
-    const pieces = b.pieces.map(q => `if ( cl_pm.x > ${f(q.x0)} && cl_pm.x < ${f(q.x1)} && cl_pm.z > ${f(q.z0)} && cl_pm.z < ${f(q.z1)} ) { ${de(q)} }`);
-    pieces.push(`{ ${de(b)} }`);
-    return `vec3 cl_a = vec3( 0.0 ); float cl_j = 1.0 - cl_nuitL;
-    ${pieces.join('\n    else ')}
-    cl_l += mix( ${v(b.fond)}, ${v(b.fondNuit)}, cl_nuitL ) * cl_r + cl_a;`;
-  };
+  // La lumière d'une boîte : sa pièce (la première qui contient le point, la dernière est tout le reste), puis ses lumières.
+  const pieces = () => `
+#ifndef CL_CHAI
+  // (cl_km : un bit par boîte où l'on est. Un tableau des cl_k les gardait tous en mémoire à chaque pixel, dehors compris :
+  // 2,5 ms de carte graphique par image)
+  for ( int i = 0; i < ${boites.length}; i ++ ) if ( ( cl_km >> i & 1 ) == 1 ) {
+    vec4 B = cl_tp( i * 4 ), Bf = cl_tp( i * 4 + 1 ), Bc = cl_tp( i * 4 + 2 );
+    int r = int( B.x ), r1 = r + int( B.y ) - 1;
+    for ( int j = 0; j < ${maxP}; j ++ ) { if ( r >= r1 ) break; vec4 q = cl_tp( ${T_B.length} + r * 2 ); if ( cl_pm.x > q.x && cl_pm.x < q.y && cl_pm.z > q.z && cl_pm.z < q.w ) break; r ++; }
+    vec4 P = cl_tp( ${T_B.length} + r * 2 + 1 ); int l = ${T_B.length + T_P.length} + int( P.x ) * 3, l1 = l + int( P.y ) * 3;
+    bool vie = B.z > 0.5; float cl_b = 0.0; vec3 cl_a = vec3( 0.0 );
+    for ( int j = 0; j < ${maxL}; j ++ ) {
+      if ( l >= l1 ) break;
+      vec4 L = cl_tp( l ), C = cl_tp( l + 1 ); vec3 d = L.xyz - cl_pm; float q = dot( d, d ), k = L.w / ( 1.0 + q * C.w );
+      if ( vie ) {
+        vec2 S = cl_tp( l + 2 ).xy;
+        k *= S.x < 0.5 ? step( 0.5, mod( floor( uLampes / S.y ), 2.0 ) ) : S.x < 1.5 ? 1.0 - cl_nuitL : fract( uLampes );
+        cl_a += C.rgb * ( k * ( 0.4 + 0.6 * max( dot( cl_n, d ) * inversesqrt( q + 0.0001 ), 0.0 ) ) );
+      } else cl_b += k;
+      l += 3;
+    }
+    if ( vie ) cl_l += mix( Bf.rgb, cl_tp( i * 4 + 3 ).rgb, cl_nuitL ) * cl_r + cl_a + Bc.rgb * ( step( 0.5, mod( floor( uLampes / P.z ), 2.0 ) ) * Bc.a );
+    else {
+      float u = Bf.a > 0.5 ? min( uLampes, 1.0 ) : 1.0; // (dans la maison, uLampes porte aussi ses interrupteurs : b.vie)
+      cl_l += ( Bf.rgb * ( Bf.a > 0.5 ? mix( 0.45, 1.0, u ) : 1.0 ) + Bc.rgb * ( cl_b * ( Bf.a > 0.5 ? mix( P.w, 1.0, u ) : 1.0 ) ) ) * ( B.w > 0.5 ? cl_r : 1.0 );
+    }
+  }
+#endif
+`;
   // (28/12/2026) chai : la halle du chai et son bureau (chai-interieur.js, qui donne ces nombres). Le jour y vient du dehors tel
   // qu'il est, d'après les lumières de la scène (l'heure, le temps qu'il fait, la nuit : aucun uniforme de plus).
   //   porte { x, y0, y1, z0, z1 } : une ouverture à l'ouest par où entre le vrai soleil : son rayon, au bord de plus en plus
@@ -2027,8 +2087,6 @@ export function definirInterieur(toutes) {
   // la tache de soleil d'une ouverture : le point remonté vers le soleil jusqu'au plan de l'ouverture (x = o.x)
   const rai = o => `{ float t = max( cl_pm.x - ${f(o.x)}, 0.0 ) * ${f(n0)}, w = 0.015 + 0.016 * t; vec2 q = cl_pm.yz + t * vec2( ${f(S0.y)}, ${f(S0.z)} ); float m = smoothstep( ${f(o.z0)} - w, ${f(o.z0)} + w, q.y ) * ( 1.0 - smoothstep( ${f(o.z1)} - w, ${f(o.z1)} + w, q.y ) ) * smoothstep( ${f(o.y0)} - w, ${f(o.y0)} + w, q.x ) * ( 1.0 - smoothstep( ${f(o.y1)} - w, ${f(o.y1)} + w, q.x ) );${o.meneau ? ` m *= 1.0 - clamp( 0.05 / ( w + 0.03 ), 0.0, 1.0 ) * ( 1.0 - smoothstep( 0.02, 0.03 + w, abs( q.y - ${f((o.z0 + o.z1) / 2)} ) ) );` : ''}`;
   const rais = boites.map((b, i) => (b.chai ? `if ( cl_k${i} < 1.0 ) { ${b.porte ? rai(b.porte) + ` cl_rai = 1.7 * m * ( 1.0 - cl_k${i} ); }` : ''} ${(b.rais || []).map(o => rai(o) + ' cl_fen = max( cl_fen, m ); }').join(' ')} }` : '')).join('');
-  // (des boucles bornées, une ligne par sorte de source : ce texte est dans toutes les matières, chaque ligne se paie à la
-  // compilation, au démarrage, surtout au téléphone)
   const tab = (n, L) => `vec3 ${n}[ ${L.length} ] = vec3[ ${L.length} ]( ${L.map(v).join(', ')} );`;
   const chai = b => `vec3 cl_a = vec3( 0.0 ), cl_ci = vec3( 0.0 ), cl_so = vec3( 0.0 );
     #if NUM_HEMI_LIGHTS > 0
@@ -2046,22 +2104,16 @@ ${tab('cl_cL', b.lampes)}
     cl_a += cl_so * ( cl_fen * max( dot( geometryNormal, directionalLights[ 0 ].direction ), 0.0 ) );
     #endif
     cl_l += mix( ${v(b.fond)}, ${v(b.fondNuit)}, cl_nuitL ) * ( 0.82 + 0.18 * cl_n.y + 0.08 * cl_n.x ) + cl_a;`;
-  const pieceDe = (b, i) => {
-    const u = b.allumage ? 'min( uLampes, 1.0 )' : ''; // (dans la maison, uLampes porte aussi ses interrupteurs : b.vie)
-    const pieces = (b.pieces || []).map(q => `if ( cl_pm.x > ${f(q.x0)} && cl_pm.x < ${f(q.x1)} && cl_pm.z > ${f(q.z0)} && cl_pm.z < ${f(q.z1)} ) { ${somme(q.lampes, b)}${u ? ` cl_b *= ${u};` : ''} }`);
-    pieces.push(`{ ${somme(b.lampes, b)}${u ? ` cl_b *= mix( 0.15, 1.0, ${u} );` : ''} }`);
-    return `if ( cl_k${i} < 1.0 ) {
-    float cl_b = 0.0;
-    ${pieces.join('\n    else ')}
-    cl_l += ( ${v(b.fond || [0.5, 0.49, 0.47])}${u ? ` * mix( 0.45, 1.0, ${u} )` : ''} + ${v(b.couleur || [1.0, 0.86, 0.68])} * cl_b )${b.relief ? ' * cl_r' : ''};
-  }`;
-  };
-  const corps = boites.map((b, i) => {
-    // (le modelé, le jour et les rais : la matière du chai seule. Ce qui y entre, les gens, les véhicules, garde l'éclairage
-    // simple d'avant, b.simple : le pixel des matières communes ne change pas, il se paie à la compilation de chacune)
-    if (b.chai) return `\n#ifdef CL_CHAI\n  if ( cl_k${i} < 1.0 ) {\n    ${chai(b)}\n  }\n#else\n  ${pieceDe(b.simple, i)}\n#endif\n`;
-    return `\n#ifndef CL_CHAI\n  ${b.vie ? `if ( cl_k${i} < 1.0 ) {\n    ${vie(b)}\n  }` : pieceDe(b, i)}\n#endif\n`; // (la matière du chai n'est que dans le chai)
-  });
+  // (le modelé, le jour et les rais : la matière du chai seule. Ce qui y entre, les gens, les véhicules, garde l'éclairage
+  // simple d'avant, b.simple ; et la matière du chai n'est que dans le chai)
+  for (const b of boites) enTable(b.chai ? b.simple : b);
+  const corps = [pieces(), ...boites.map((b, i) => (b.chai ? `\n#ifdef CL_CHAI\n  if ( cl_k${i} < 1.0 ) {\n    ${chai(b)}\n  }\n#endif\n` : ''))];
+  {
+    const T = [...T_B, ...T_P, ...T_L], h = Math.ceil(T.length / 64), D = new Float32Array(64 * h * 4); T.forEach((q, i) => D.set(q, i * 4));
+    const t = new THREE.DataTexture(D, 64, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; t.clone = () => t; // (une seule pour toutes les matières)
+    THREE.ShaderLib.lambert.uniforms.tPieces = { value: t };
+    C.lights_pars_begin = 'uniform highp sampler2D tPieces;\nvec4 cl_tp( int i ) { return texelFetch( tPieces, ivec2( i & 63, i >> 6 ), 0 ); }\n' + C.lights_pars_begin;
+  }
   // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
   ABRIS = toutes.filter(b => !b.forme).map(b => `if ( all( greaterThan( vPosM, ${v(b.min)} ) ) && all( lessThan( vPosM, ${v(b.max)} ) ) ) return col;`).join('\n  ');
   if (boites.some(b => b.allumage || b.vie)) C.lights_pars_begin = 'uniform float uLampes;\n' + C.lights_pars_begin;
@@ -2078,6 +2130,7 @@ float cl_nuitL = clamp( toneMappingExposure - ${EXPOSITION.toFixed(2)}, 0.0, 1.0
 #else
 float cl_nuitL = 0.0;
 #endif
+int cl_km = 0;
 ${dans.join('\n')}
 #ifdef CL_CHAI
 float cl_rai = 0.0, cl_fen = 0.0; // (le soleil qui entre au chai)

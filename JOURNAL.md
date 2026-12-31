@@ -2015,3 +2015,13 @@ Corrigé après la deuxième (3 échecs sur 104) : les cyclistes finissent dans 
 
 - La pierre taillée des Caves se couvrait de points noirs à quelques mètres : l'entaille des coups de pic, plus fine qu'un pixel, était dessinée en tout ou rien. Elle s'adoucit maintenant selon sa taille à l'écran. Jugé sur captures, avant et après ; bancs rive, scintille, souterrain (pied, facades, cout) au vert.
 - Le premier projet Cloudflare d'essai (`tournee-generale`, suffixe b07) est supprimé, à la demande de Teddy (29/12/2026).
+
+## 31/12/2026 · La première visite, bien plus courte
+
+**Demande de Teddy** : calculer le temps de chargement jusqu'à un jeu fluide, à la première utilisation, puis « on optimise tout ça ».
+
+- Mesuré (Chrome neuf, shaders neufs, de l'ouverture à 3 s sans image de plus de 50 ms) : Mac M1, 66 s avant, 11,7 après (deux passages) ; téléphone simulé (processeur ralenti quatre fois), 64 avant, 22,6 après. « Jouer » prêt : 43 et 50 s avant, 10,1 et 18,8 après. Avant, la page venait du site ; après, d'un fichier du Mac : ajouter une demi-seconde environ.
+- Causes : l'éclairage de toutes les pièces écrit dans chaque matière, les salles des Caves dans chaque shader de sommets, un texte par matière, et 67 programmes refaits en pleine partie en passant de haut à moyen (un gel de 15 s).
+- Corrections : deux tables lues par une boucle, un texte commun, un seul type d'ombre sur ordinateur, les Caves préparées après « Jouer ».
+- L'image n'a pas changé (21 cadrages dehors et dedans, aux paliers haut et faible : les écarts sont le vent et les lumières animées). Une image coûte 4 à 8 % de moins à la carte graphique sur ordinateur, autant qu'avant au téléphone.
+- Vérifié : banc neuf `premiere` (deux défauts remis, vus), post, scintille, rive, souterrain (quatre parties), caves, maison, solumatic, eglise, noel, tunnel, gravite, libre, budget, ouverture, essai-allege. caves et noel ont chacun échoué une fois, machine chargée, puis passé six fois sur six. Pas essayé sur un vrai téléphone.

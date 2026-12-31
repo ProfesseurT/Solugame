@@ -19,15 +19,15 @@ const bois = (g, c = BOIS) => teinter(g, c, T.bois), pierre = (g, c = PIERRE) =>
 /* ---------------------------------------------------------------- les deux textures : les culs de bouteilles, les panneaux */
 const lampees = m => { m.onBeforeCompile = sh => { sh.uniforms.uLampes = UNI.uLampes; }; m.customProgramCacheKey = () => 'souterrain'; return m; };
 let MATS = null;
-// la même matière, sur un point blanc, dès le démarrage : son programme naît avec les autres, pas en arrivant sur le quai
+// les matières des Caves et de la falaise, chacune sur un point sous la terre : leurs programmes naissent avant qu'on arrive sur le quai
 export function temoin(leger) { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const g = new THREE.Group(); g.name = 'souterrain : témoins'; g.position.set(0, -60, 0); g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), lampees(new THREE.MeshLambertMaterial({ map: t })))); { const o = new THREE.Mesh(teinter(new THREE.PlaneGeometry(0.01, 0.01), '#e2d3ba', T.roche), MAT_ROCHE); o.receiveShadow = false; g.add(o); } 
-  // (créé ne suffit pas : le pilote ne finit un programme qu'à son premier dessin ; à cache vide, le quai gelait de 2 à 6 s. Dessinés
-  // quelques images derrière l'accueil, sous la terre, puis retirés)
+  // (créé ne suffit pas : le pilote ne finit un programme qu'à son premier dessin ; à cache vide, le quai gelait de 2 à 6 s.
+  // 31/12/2026 : hors de la scène, dessinés un par un une fois « Jouer » allumé, main.js preparerCaves ; « Jouer » n'attend plus)
   // (29/12/2026 : la roche des falaises, les feuillages, la piste cirée, les faisceaux et les poussières : leurs programmes aussi)
   const f = new THREE.PlaneGeometry(0.01, 0.01), n4 = f.attributes.position.count; f.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n4 * 3).fill(0.5), 3)); f.setAttribute('aRoche', new THREE.BufferAttribute(new Float32Array(n4 * 2), 2)); f.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n4).fill(1), 1)); f.setAttribute('aSouple', new THREE.BufferAttribute(new Float32Array(n4), 1));
   for (const mat of [MAT_FALAISE, matiereFeuillages(), ...(leger ? [] : [MAT_CIRE])]) { const o = new THREE.Mesh(f, mat); o.receiveShadow = true; g.add(o); }
   g.add(creerFaisceaux([{ x: 0, y: -60, z: 0, r0: 0.01, r1: 0.01, h: 0.01, c: '#ffffff', f: 0.1 }], 'témoin'), creerPoussieres(1));
-  let n = 0; for (const o of g.children) { o.frustumCulled = false; o.castShadow = false; } g.children[1].onAfterRender = () => { if (++n > 8) g.visible = false; };
+  for (const o of g.children) { o.frustumCulled = false; o.castShadow = false; o.visible = false; }
   return g; }
 // la piste cirée : MAT, et le reflet que lui donne son miroir, d'autant plus qu'on la regarde en rasant ; les lames le brisent un peu
 const CIRE = { tMiroir: { value: null }, uMiroir: { value: 0 }, uMatMiroir: { value: new THREE.Matrix4() } };

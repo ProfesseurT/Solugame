@@ -125,9 +125,12 @@ const TRANCHES = (() => { let n = 0; const ids = [], P = PIECES.map(p => { const
 // couleur et le genre) : écrites en tableaux dans le code, elles allongeaient la compilation de tous les programmes du jeu.
 // clone : three.js copie les uniformes de chaque matière, celle-ci reste la même pour toutes.
 function table() {
-  const n = TRANCHES.ids.length, D = new Float32Array(n * 8);
+  const n = Math.max(TRANCHES.ids.length, TRANCHES.P.length), D = new Float32Array(n * 20);
   TRANCHES.ids.forEach((k, i) => { const l = LAMPES[k]; D.set([l[0], YS + l[1], l[2], l[3] * l[3]], i * 4); D.set([...l[4].map(v => v * l[5] * 3.6), GENRES.indexOf(l[6] || '')], (n + i) * 4); });
-  const t = new THREE.DataTexture(D, n, 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; t.clone = () => t; return t;
+  // (31/12/2026 : les salles aussi, [x0, x1, z0, z1], ses lampes, son fond. Écrites en tests l'un après l'autre dans le shader de
+  // sommets, elles coûtaient 0,3 s de compilation à chaque programme du jeu, 0,7 à ceux des personnages)
+  TRANCHES.P.forEach(({ p, a, b }, i) => { D.set([p[1], p[3], p[2], p[4]].map(v => +f2(v)), (2 * n + i) * 4); D.set([a, b], (3 * n + i) * 4); D.set((p[5] || [0.02, 0.022, 0.03]).map(v => +v.toFixed(3)), (4 * n + i) * 4); });
+  const t = new THREE.DataTexture(D, n, 5, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; t.clone = () => t; return t;
 }
 // boites : [[min, max], ...] ; decl : dans les deux shaders ; sommetPars, sommet : le shader de sommets ; pixel : cl_l
 export function glsl(boites) {
@@ -141,7 +144,7 @@ uniform highp sampler2D tCaves;`,
 { vec3 p = ( vec4( mvPosition.xyz - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz;
   if ( ${boites.map(b => `( all( greaterThan( p, ${v3(b[0])} ) ) && all( lessThan( p, ${v3(b[1])} ) ) )`).join(' || ')} ) {
     vec3 f = vec3( 0.42, 0.36, 0.29 ); int i0 = 0, i1 = 0;
-    ${TRANCHES.P.map(({ p, a, b }) => `if ( p.x > ${f2(p[1])} && p.x < ${f2(p[3])} && p.z > ${f2(p[2])} && p.z < ${f2(p[4])} ) { i0 = ${a}; i1 = ${b}; f = vec3( ${(p[5] || [0.02, 0.022, 0.03]).map(v => v.toFixed(3)).join(', ')} ); }`).join('\n    else ')}
+for ( int j = 0; j < ${TRANCHES.P.length}; j ++ ) { vec4 b = texelFetch( tCaves, ivec2( j, 2 ), 0 ); if ( p.x > b.x && p.x < b.y && p.z > b.z && p.z < b.w ) { vec4 t = texelFetch( tCaves, ivec2( j, 3 ), 0 ); i0 = int( t.x ); i1 = int( t.y ); f = texelFetch( tCaves, ivec2( j, 4 ), 0 ).rgb; break; } }
     float u = uLampes, fe = p.x > 35.0 ? fract( u ) : 0.0, s = 0.0; vec3 a = vec3( 0.0 ), D = vec3( 0.0 );
     vec4 g = vec4( ( 0.45 + 0.55 * step( 0.5, mod( floor( u ), 2.0 ) ) ) * ( 1.0 - 0.5 * fe ), 1.0 - 0.94 * clamp( toneMappingExposure - ${expo}, 0.0, 1.0 ), fract( u ), step( 0.5, mod( floor( u / 2.0 ), 2.0 ) ) );
     for ( int i = i0; i < i1; i ++ ) {

@@ -74,7 +74,9 @@ export class Paliers {
     sm.enabled = !!q.ombres;
     // ombres douces à 16 lectures sur ordinateur seulement ; sur téléphone, « haut » garde le filtre à 4 lectures du
     // palier moyen : moins de calcul par pixel, et pas de recompilation de tous les shaders quand la sonde monte d'un palier
-    sm.type = q.ombres === 'soft' && !tactile ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    // (31/12/2026) sur ordinateur, « moyen » garde le programme des ombres douces, à 4 lectures (un rayon négatif, modeles.js) :
+    // descendre d'un palier ne recompile plus rien
+    sm.type = tactile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     S.castShadow = !!q.ombres;
     if (q.ombres) {
       if (S.shadow.mapSize.x !== q.ombreTaille) { S.shadow.mapSize.set(q.ombreTaille, q.ombreTaille); if (S.shadow.map) { S.shadow.map.dispose(); S.shadow.map = null; } }
@@ -82,7 +84,7 @@ export class Paliers {
       // longue dans l'axe du soleil. On le resserre en hauteur : emprise au sol à peu près carrée,
       // texels plus fins et moins d'objets à dessiner dans la carte d'ombre.
       const c = S.shadow.camera, b = q.boite / 2, bh = b * SOLEIL.y + 3;
-      S.shadow.radius = 1 / q.boite; // (la largeur du cadre : les ombres douces de modeles.js comptent en mètres)
+      S.shadow.radius = (q.ombres === 'soft' ? 1 : -1) / q.boite; // (la largeur du cadre : les ombres douces de modeles.js comptent en mètres)
       c.left = -b; c.right = b; c.top = bh; c.bottom = -bh; c.updateProjectionMatrix();
       sm.needsUpdate = true;
     } else if (S.shadow.map) { S.shadow.map.dispose(); S.shadow.map = null; } // (au palier faible, la carte d'ombre rendue à la carte graphique ; three.js la refait si l'on remonte)

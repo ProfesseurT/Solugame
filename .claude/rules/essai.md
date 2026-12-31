@@ -63,3 +63,5 @@ Le lot 47 (02/12/2026) : `tunnel` (65 contrôles : la colline traversée à pied
 Les bancs du 2 au 12/12/2026 : `.claude/rules/essai-anciens.md`.
 
 (28/12/2026) Trois bancs neufs : `ouverture` (390x844, seul : il mesure le temps réel), `libre`, `livraisons-caves` ; leurs défauts dans main.md et souterrain.md.
+
+(31/12/2026) `premiere` : la première visite, comptée et non chronométrée (8 grands textes de fragment au plus, aucun programme refait de haut à moyen). Un temps à froid se mesure avec un Chrome neuf et des shaders rendus uniques : le Mac garde ceux des visites d'avant, `ouverture` en profite.

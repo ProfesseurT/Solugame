@@ -35,7 +35,7 @@ export function* construireSouterrain(K) {
   const B0 = [[[XP - 3.95, YS - 0.6, ZF + 1.5], [XP + 3.95, YS + 6.5, 364.4]], [[-116, YS - 0.6, 364], [201, 16.6, 481]]], S0 = glsl(B0);
   for (const [min, max] of B0) interieurs.push({ min, max, lampes: [], sommet: S0 });
   // le portail
-  const portail = portique(), groupe = new THREE.Group(); groupe.name = 'souterrain'; groupe.visible = false; scene.add(temoin(K.leger));
+  const portail = portique(), groupe = new THREE.Group(); groupe.name = 'souterrain'; groupe.visible = false;
   scene.add(portail.gr, portail.vantaux[0], portail.vantaux[1], groupe);
   lod.ajouter(portail.gr, { taille: QUARTIER.taille, boite: new THREE.Box3(new THREE.Vector3(XP - 4, YS, ZF - 1), new THREE.Vector3(XP + 4, YS + 7, ZF + 2)) });
   // les deux boutons du portail (28/12/2026, Teddy : « il faut un bouton pour l'ouvrir ») : une borne sur le quai, un boîtier au
@@ -116,6 +116,7 @@ for (const n of BLOCS[7]) if (!VUES[n]) VUES[n] = 'voie gare';
 export class Souterrain {
   versVoie(n) { return versVoie(n); } // (le banc : ses captures des scènes du train)
   constructor(c) {
+    this.temoins = temoin(c.leger); // (hors de la scène : main.js, preparerCaves)
     this.c = c; const M = c.monde.souterrain; this.M = M; this.L = M.lieux; this.g = M.groupe; this.v = M.portail.vantaux; this.bPorte = M.bPorte;
     this.k = 0; this.force = 0; this.isole = false; this.blocs = new Map(); this.pret = 0; this.lampes0 = 1; this.fete = 0; this.obstacles = []; this.quand = []; this.sols = SOLS; this.plan = { trous: TROUS, creux, voute, salleDe, SALLES, YS, HAUT, ZF, XP }; // (plan : pour le banc)
     c.garder(this.g); for (const o of [...this.v, M.portail.gr, M.boutons.gr, ...M.boutons.voyants]) c.garder(o);

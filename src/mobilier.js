@@ -981,7 +981,7 @@ export class Mobilier {
   // qu'on puisse la prendre (elle reste un modèle de voiture(), son nom et sa couleur dans userData)
   camionnette() {
     const m = voiture(BLANC, 'utilitaire');
-    m.traverse(o => { if (!o.geometry) return; if (!o.geometry.index && o.material && o.material.flatShading) indexer(o.geometry, true); compacter(o.geometry); });
+    m.traverse(o => { if (!o.geometry) return; if (!o.geometry.index && o.material && (o.material.flatShading || o.material.facettes)) indexer(o.geometry, true); compacter(o.geometry); });
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
     // (le toit : le plus haut près de l'axe, sans l'antenne)
     const bb = m.geometry.boundingBox, pa = m.geometry.attributes.position.array, zc = bb.min.z + (bb.max.z - bb.min.z) * 0.62;

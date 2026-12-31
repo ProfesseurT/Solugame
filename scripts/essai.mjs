@@ -475,6 +475,19 @@ if (scenario === 'ouverture') {
   }
   await page.emulateCPUThrottling(1);
 }
+if (scenario === 'premiere') {
+  // La première visite (31/12/2026, Teddy : « on optimise tout ça ») : ce que la carte graphique doit compiler à froid, compté et
+  // non chronométré (un pilote garde ses programmes d'une visite à l'autre) : les textes de fragment différents, leur taille,
+  // celle des sommets ; aucun programme refait quand la qualité passe de haut à moyen, et retour, en pleine partie. Le défaut
+  // remis : HTML=<une page d'avant le 31/12/2026> (les textes), DEFAUT=ombre (un type d'ombre par palier).
+  const p = await navigateur.newPage(); await p.setViewport({ width: 1280, height: 720 });
+  await p.evaluateOnNewDocument(() => { const G = WebGL2RenderingContext.prototype, o = G.shaderSource, S = window.__s = { f: new Set(), v: 0, n: 0 }; G.shaderSource = function (h, t) { S.n++; if (this.getShaderParameter(h, this.SHADER_TYPE) === this.FRAGMENT_SHADER) S.f.add(t); else S.v = Math.max(S.v, t.length); return o.call(this, h, t); }; });
+  await p.goto(page.url().split('?')[0] + '?meteo=beau&qualite=haut'); await p.waitForFunction(() => window.CL && CL.mesures.ouvert, { timeout: 90000 });
+  const q = await p.evaluate(D => { CL.jouer(); CL.step(3); CL.bench(2); const L = [...__s.f].map(t => t.length), r = { gros: L.filter(n => n > 80000).length, somme: Math.round(L.reduce((a, n) => a + n, 0) / 1000), n: __s.n }; if (!CL.palier) return r; CL.palier('moyen'); if (D === 'ombre') { CL.renderer.shadowMap.type = 1; CL.scene.traverse(o => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; }); } CL.step(2); CL.bench(2); r.moyen = __s.n - r.n; CL.palier('haut'); CL.step(2); CL.bench(2); r.haut = __s.n - r.n - r.moyen; return r; }, process.env.DEFAUT || '');
+  ok(q.gros <= 8 && q.somme < 2000, `peu de grands textes de fragment à compiler (${q.gros} de plus de 80 Ko, ${q.somme} Ko en tout)`);
+  ok(q.moyen === 0 && q.haut === 0, `de haut à moyen, et retour : aucun programme refait (${q.moyen}, ${q.haut})`);
+  await p.close();
+}
 if (scenario === 'libre') {
   // « Rejoindre mon domaine » (28/12/2026) : le jeu libre depuis l'accueil, la mission choisie dans le téléphone ; la mission en
   // cours n'est jamais touchée. DEFAUT=ecrase : le jeu libre enregistré à la place de la mission.

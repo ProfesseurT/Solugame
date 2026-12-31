@@ -736,7 +736,7 @@ function finir(racine) {
   racine.traverse(o => {
     if (!o.geometry || FINIES.has(o.geometry)) return;
     FINIES.add(o.geometry);
-    if (!o.geometry.index && !o.isSkinnedMesh && o.geometry.drawRange.count === Infinity && o.material && o.material.flatShading) indexer(o.geometry, true);
+    if (!o.geometry.index && !o.isSkinnedMesh && o.geometry.drawRange.count === Infinity && o.material && (o.material.flatShading || o.material.facettes)) indexer(o.geometry, true);
     compacter(o.geometry);
   });
 }
@@ -3708,6 +3708,8 @@ function boucle(maintenant) {
   // téléphone, PC ou carte de fin : monde voilé, dessiné à cadence réduite (voir plus haut), sans mesure
   // (derrière la carte de fin, la maquette couvre tout : le monde n'est pas dessiné)
   if (enJeu && (tel.ouvert || voile)) { if (!(jeu.finVue && maquette)) rendre(); return; }
+  // (les matières des Caves, si la partie est partie avant : en descendant vers la Loire)
+  if (souterrain.temoins && !(caves0.reste && !caves0.reste.length && !souterrain.temoins.parent) && ego.z > 120 && (caves0.t -= dt) < 0) { caves0.t = 2; if (caves0.lie) caveSuivante(); else if (!caves0.demande) { caves0.demande = true; lierCaves(); } }
   // les premières images compilent les shaders ; ensuite la sonde mesure le vrai coût d'une image (qualite.js)
   paliers.rendreImage(rendre, tDebut);
   // le programme d'ombre des vélos qui roulent (velos.js), compilé d'avance : une fois la carte d'ombre faite, et de nouveau
@@ -3818,6 +3820,23 @@ async function roder() {
     }
   } finally { rendreCaches(); }
 }
+/* Les matières des Caves et de la falaise (31/12/2026 ; souterrain-decor.js : temoin) : leurs cinq programmes, 2 s de premier
+   dessin, ne retardent plus « Jouer ». Compilés en tâche de fond puis dessinés un par un derrière l'accueil, la qualité mesurée ;
+   la partie commencée avant, ils attendent qu'on descende vers la Loire (boucle), un toutes les deux secondes. */
+const caves0 = { reste: null, lie: false, t: 0 };
+function caveSuivante() { // un témoin dessiné avec l'image : rend faux quand il n'y en a plus
+  const g = souterrain.temoins, L = caves0.reste ||= [...g.children]; for (const o of g.children) o.visible = false;
+  if (!L.length) { scene.remove(g); return false; }
+  if (!g.parent) scene.add(g);
+  L.shift().visible = true; g.updateMatrixWorld(true); return true;
+}
+const lierCaves = () => renderer.compileAsync(souterrain.temoins, camera, scene).then(() => { caves0.lie = true; }, () => { caves0.lie = true; });
+async function preparerCaves() {
+  while (!paliers.sonde.finie && !partie()) await pause(60);
+  if (partie()) return; await lierCaves();
+  while (!partie() && caveSuivante()) { rendre(); await carteLibre(); await pause(30); }
+  if (caves0.reste && !caves0.reste.length) { caveSuivante(); mesures.caves = Math.round(performance.now()); }
+}
 async function ouvrir() {
   try {
     await charge.etape('gens');
@@ -3829,7 +3848,7 @@ async function ouvrir() {
   } catch (e) { console.error(e); peupler(); }
   paliers.sonde.n = 16; ouverture = false; dernier = performance.now(); // (les shaders ont déjà servi : la sonde commence plus tôt)
   mesures.ouvert = Math.round(performance.now());
-  charge.finir(pretAJouer0);
+  charge.finir(pretAJouer0); preparerCaves();
 }
 
 /* ------------------------------------------------------------------ écrans */
