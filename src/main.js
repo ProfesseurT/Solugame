@@ -103,6 +103,7 @@ import { Envois } from './envois.js';
 import { Chargement, pause } from './chargement.js';
 import { creerMaquette, batirMaquette } from './maquette.js';
 import { peindreIcone, peindreNom } from './lettres.js';
+import { PANNE } from './panne.js'; // (le garde-fou : une erreur qui se répète, la carte graphique perdue, le stockage refusé)
 
 /* Tout ce qui suit se fait dans demarrer(), une fonction asynchrone (Teddy, 12/12/2026 : « barre de chargement au début pour
    éviter d'attendre pour rien ») : la construction du monde s'arrête de temps en temps (await charge.etape(...)) pour que le
@@ -3682,14 +3683,21 @@ const rendre = () => { const e = envoyer = etat === 'jeu' && !jeu.dedans && !iso
 // écran à 90 Hz (le seuil était à 12,5 ms : une image sur deux y passait, 45 images/s seulement), 30 sur l'accueil et derrière le téléphone, 15 derrière le PC et la carte de fin (monde voilé et
 // ralenti). Seuils en ms un peu sous l'intervalle visé : on reste calé sur la synchro de l'écran.
 let dernier = performance.now();
+// Le garde-fou (panne.js, 31/12/2026) : une erreur dans une image ne fige plus le jeu en silence. Une image ratée de temps
+// en temps ne coupe rien ; une erreur qui revient à chaque image (une trentaine de suite) arrête la boucle, la partie
+// enregistrée si le moment est sûr, et une carte propose de recharger. Une image sautée (uneImage rend false) ne compte pas.
 function boucle(maintenant) {
+  if (PANNE.arret) return;
   requestAnimationFrame(boucle);
+  try { if (uneImage(maintenant) !== false) PANNE.n = 0; } catch (e) { PANNE.rate(e); }
+}
+function uneImage(maintenant) {
   // (pas d'image : onglet caché, ou les shaders d'un nouveau palier qui compilent ; ce qui a été tapé pendant ce temps n'est pas rejoué d'un coup)
   const pasJeu = CADENCE.pas(maintenant); // (l'intervalle de l'écran, mesuré : outils.js)
-  if (document.hidden || !paliers.pret) { dernier = maintenant; if (etat === 'jeu') { ctrl.actions.length = 0; ctrl.touchers.length = 0; } return; }
+  if (document.hidden || !paliers.pret) { dernier = maintenant; if (etat === 'jeu') { ctrl.actions.length = 0; ctrl.touchers.length = 0; } return false; }
   const enJeu = etat === 'jeu', voile = enJeu && (pc.ouvert || jeu.finVue);
   const pas = voile ? 60 : !enJeu ? 45 : tel.ouvert ? 29 : pasJeu; // (l'accueil : la sonde seule, espacée, la maquette a ses propres images)
-  if (maintenant - dernier < pas) return;
+  if (maintenant - dernier < pas) return false;
   const tDebut = performance.now();
   const ms = maintenant - dernier;
   const dt = Math.min(voile ? 0.1 : 0.05, ms / 1000);
@@ -3747,6 +3755,7 @@ if (window.ResizeObserver) new ResizeObserver(retaille).observe($('jeu'));
 // peintes ont libéré leur copie (atlas.js, modeles.js), on ne peut pas les renvoyer. La partie est enregistrée, et la page
 // rechargée au retour du contexte : « Continuer » la reprend.
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); sauver(); });
+PANNE.sauver = () => sauver(); PANNE.taire = () => son.taire();
 renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 rendu.soleil = monde.soleil; // (ses rayons dans l'air : rendu.js)
 if (L.loire.eau && !tactile) rendu.miroirs.push(new Miroir(L.loire.eau, LEVEE.eau)); // (la Loire, un vrai miroir : miroir.js)
@@ -4445,7 +4454,7 @@ window.CL = {
   get ratio() { return paliers.ratio; },
   palier(nom) { paliers.forcer(nom); }, // impose un palier (essais)
   changerRatio(r) { paliers.changerRatio(r); }, // impose le rapport de pixels (essais : banc crenelage ; après palier, que rien ne le change)
-  get paliers() { return paliers; },
+  get paliers() { return paliers; }, panne: PANNE, // (le garde-fou : banc panne)
   get rendu() { return rendu; }, // (le post-traitement : rendu.js ; CL.rendu.voir coupe chaque effet)
   get etat() { return etat; },
   get joueur() { return joueur; },
@@ -4557,4 +4566,5 @@ window.CL.journees = journees; window.CL.livraisons = jeu.livraisonsMonde;
 Object.defineProperties(window.CL, { proprio: { get: () => proprio }, affiche: { get: () => affiche }, flyersPoses: { get: () => flyersPoses } });
 }
 // (une erreur du démarrage remonte comme avant, pas comme une promesse rejetée)
-demarrer().catch(e => setTimeout(() => { throw e; }));
+// (31/12/2026 : et une carte le dit, au lieu de « Chargement » pour toujours ; sans WebGL, le message de la page suffit)
+demarrer().catch(e => { if ($('erreur').hidden) PANNE.montrer('demarrage'); setTimeout(() => { throw e; }); });

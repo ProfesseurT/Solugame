@@ -695,6 +695,8 @@ export const son = {
   // une image arrêtée) et revient quand on range l'appareil
   figer(on) { fige = !!on; if (ctx && actif) maitre.gain.setTargetAtTime(fige ? ETOUFFE : 0.85, ctx.currentTime, fige ? 0.05 : 0.12); },
   get fige() { return fige; },
+  // le jeu arrêté sur une erreur (panne.js) : plus un son, plus aucun calcul
+  taire() { if (ctx) { maitre.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => ctx.suspend(), 300); } },
   get niveau() { return ctx && maitre ? maitre.gain.value : 0; }, // (ce que laisse passer la sortie : bancs)
   basculer() {
     actif = !actif;
