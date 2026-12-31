@@ -13062,6 +13062,21 @@ if (scenario === 'ecole') {
       log.push([`mode WTF, en tracteur droit sur un enfant qui rentre : il reste à ${dmin.toFixed(2)} m, jamais aplati`, !!k && dmin > 1.0 && !aplati]);
       J.wtf = false;
     }
+    // (31/12/2026, l'audit : CPT-1) l'arrivée du matin vue de la place : les foyers ne marchent plus les uns dans les autres
+    // (deux personnes de l'école qui marchent à moins de 30 cm l'une de l'autre trois secondes de suite ; 9 paires avant)
+    {
+      CL.photo(); J.minutes = 7 * 60 + 58; CL.teleporter(60, 40, 0); CL.step(40); CL.teleporter(118, -28, 0); CL.step(30);
+      const V = new Map(), qui = []; let paires = 0, marcheurs = 0, pire = 9;
+      for (let i = 0; i < 34 * 60; i++) {
+        CL.step(1, 1 / 30); if (i % 30) continue;
+        const G = E.gens.filter(e => e.m.groupe.visible && Math.abs(e.p.v) > 0.3 && (e.phase === 'aller' || e.phase === 'retour' || e.phase === 'entrer' || e.phase === 'attente')); marcheurs = Math.max(marcheurs, G.length); // (dans la cour, les enfants se pressent) marcheurs = Math.max(marcheurs, G.length);
+        for (let a = 0; a < G.length; a++) for (let b = a + 1; b < G.length; b++) {
+          const d = Math.hypot(G[a].p.pos.x - G[b].p.pos.x, G[a].p.pos.z - G[b].p.pos.z), k = E.gens.indexOf(G[a]) * 100 + E.gens.indexOf(G[b]);
+          if (d < 0.3) { const n = (V.get(k) || 0) + 1; V.set(k, n); if (n === 3) { paires++; pire = Math.min(pire, d); qui.push(G[a].genre + ' ' + G[a].phase + (G[a].leader ? '+' : '') + ' / ' + G[b].genre + ' ' + G[b].phase + (G[b].leader ? '+' : '') + ' ' + G[a].p.pos.x.toFixed(1) + ';' + G[a].p.pos.z.toFixed(1) + ' ' + J.heureTxt); } } else V.delete(k);
+        }
+      }
+      log.push([`de 7 h 58 à 8 h 32, vus de la place : jusqu'à ${marcheurs} personnes de l'école en chemin à la fois (plus de 8), ${paires} paire(s) fondue(s) l'une dans l'autre trois secondes de suite (aucune ; 12 avant)${qui.length ? ' : ' + qui.join(', ') : ''}`, marcheurs > 8 && paires === 0]);
+    }
     // des enfants divers : tous les âges, filles et garçons, tous les teints, des coiffures de toutes sortes
     {
       const D = E.enfants.map(e => e.def), peaux = new Set(D.map(d => d.peau)), coif = new Set(D.map(d => d.coiffure));

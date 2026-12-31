@@ -10,3 +10,5 @@ L'École des Tilleuls qui vit (Teddy, 26/11/2026 : « il manque une école dans 
 Créés à moins de 200 m (un par image), cachés à plus de 120 m, rien de calculé à plus de 215 m ; `CL.ecole.coupe` (l'école sans personne, pour mesurer).
 
 (09/12/2026) Les billes et les aiguilles de l'horloge sont à facettes (`flatShading`) et colorées par instance, comme les particules et les débris : leur programme est compilé au démarrage ; l'école, créée en approchant, en compilait deux en pleine image (28 à 40 ms). Rien ne change à l'image (des boîtes et des billes de 2 cm).
+
+(31/12/2026, l'audit) Sur le chemin, à l'entrée et vers sa place d'attente, qui marche ne rentre plus dans qui marche devant lui du même côté (`frein` : il ralentit, s'arrête 45 cm derrière, jamais plus de 8 s ; `tFrein`) ; les enfants d'un foyer se suivent à 45 cm. Dans la cour et à la sortie, rien de changé. Banc `ecole` : de 7 h 58 à 8 h 32, aucune paire fondue trois secondes (12 avant).
