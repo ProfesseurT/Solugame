@@ -19,7 +19,7 @@ import { nettoyerDomaine } from './outils.js';
 
 const ESSAI = (() => { try { const v = new URLSearchParams(location.search).get('fin'); return v === null ? null : v === 'tout' ? 'tout' : 'fin'; } catch (_) { return null; } })();
 const TOUTES = { tournee: true, traitement: true, habillage: true, portes: true, vrac: true, mise: true }; // (vrac : la mission 5, 12/12/2026)
-const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', CARNET = 'tournee-generale-carnet', TRAVAUX = 'tournee-generale-travaux', LIBRE = 'tournee-generale-libre', V = 1;
+const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTOS = 'tournee-generale-restos', CAISSE = 'tournee-generale-caisse', CARNET = 'tournee-generale-carnet', TRAVAUX = 'tournee-generale-travaux', LIBRE = 'tournee-generale-libre', ACQUIS = 'tournee-generale-domaine-etat', V = 1;
 
 // Ce qui est relu du navigateur est une donnée comme une autre (audit de sécurité, 24/12/2026) : quelqu'un a pu l'écrire à la
 // main, une vieille version, un import, une extension. Rien d'abîmé n'empêche le jeu de démarrer : la partie n'est rendue
@@ -104,6 +104,12 @@ const carnetSain = o => objet(o) && o.v === V && nombres(o.g, 9) && nombres(o.n,
 // les travaux du domaine (travaux.js) relus : { v, c: connus, f: fois faits, j: le jour, m: le meilleur bilan, e: l'étape, t: le
 // tableau lu, d: ce que les visiteurs du caveau ont déjà dit, leur commande en attente, a: ajoutés à sa journée (absents d'une sauvegarde d'avant) }, rien que des nombres sous des clés courtes
 const travauxSains = o => objet(o) && o.v === V && ['c', 'f', 'j', 'm', 'e', 'd', 'a'].every(k => o[k] === undefined || nombres(o[k], 1e6)) && (o.t === undefined || o.t === 0 || o.t === 1);
+// ce qui est acquis au domaine (31/12/2026 : la taille et la galerie murée, sorties du « monde » de la partie) relu :
+// { v, ta: { c, b, p: { parcelle: { rang: une lettre par travée, de « 0 » à « o » } } }, gl: { e, i: [indices lus] } }
+const acquisSains = o => objet(o) && o.v === V
+  && (o.ta == null || (objet(o.ta) && compte(o.ta.c) && compte(o.ta.b) && (o.ta.p == null || (objet(o.ta.p) && Object.keys(o.ta.p).length <= 64 && Object.entries(o.ta.p).every(([k, R]) => /^\d{1,3}$/.test(k) && objet(R) && Object.keys(R).length <= 400
+    && Object.entries(R).every(([r, s]) => /^\d{1,4}$/.test(r) && typeof s === 'string' && /^[0-o]{1,400}$/.test(s)))))))
+  && (o.gl == null || (objet(o.gl) && compte(o.gl.e) && (o.gl.i == null || (Array.isArray(o.gl.i) && o.gl.i.length <= 12 && o.gl.i.every(mot)))));
 // Écrire dans le navigateur (31/12/2026) : s'il refuse (navigation privée stricte, mémoire pleine, stockage interdit), le jeu
 // marche quand même, et SAUVE.refuse le retient : main.js prévient le joueur, une fois (panne.js : stockage).
 let refuse = false;
@@ -164,10 +170,16 @@ export const SAUVE = {
   // meilleur bilan, l'étape des colis. (un essai : en mémoire, le temps de la page)
   get travaux() { let o = null; if (ESSAI) o = this.travauxEssai || null; else try { const x = relu(TRAVAUX, 'travaux'); if (travauxSains(x)) o = x; } catch (_) { /* illisible, ou interdit */ } return o && { v: o.c, f: o.f, j: o.j, m: o.m, e: o.e, t: o.t, d: o.d, a: o.a }; },
   enregistrerTravaux(E) { if (this.clos) return; const o = { v: V, c: E.v, f: E.f, j: E.j, m: E.m, e: E.e, t: E.t ? 1 : 0, d: E.d, a: E.a || {} }; if (ESSAI) { this.travauxEssai = JSON.parse(JSON.stringify(o)); return; } garder(TRAVAUX, JSON.stringify(o)); },
+  // Ce qui est acquis au domaine (31/12/2026), à part comme le carnet et les travaux : les ceps taillés (taille.js) et la galerie
+  // murée (galerie.js). Avant, ils étaient dans le « monde » de la partie : rejouer une mission les effaçait, le jeu libre avait
+  // les siens. Ni une mission rejouée ni le passage au jeu libre ne les touchent ; « recommencer de zéro » oui. Une partie
+  // d'avant, sans cette clé : main.js les relit dans son « monde » (reprendreAcquis). (un essai : en mémoire, le temps de la page)
+  get acquis() { if (ESSAI) return this.acquisEssai || null; try { const o = JSON.parse(localStorage.getItem(ACQUIS)); if (acquisSains(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
+  enregistrerAcquis(o) { if (this.clos) return; if (ESSAI) { this.acquisEssai = JSON.parse(JSON.stringify({ ...o, v: V })); return; } garder(ACQUIS, JSON.stringify({ ...o, v: V })); },
   // « Ma partie » (partie.js) : y a-t-il quelque chose à exporter ou à effacer
-  get aGarder() { return !ESSAI && (!!this.partie || !!this.libre || Object.values(this.gagnees).some(Boolean) || !!brut(RESTOS) || !!brut(CAISSE) || !!brut(CARNET) || !!brut(TRAVAUX)); },
+  get aGarder() { return !ESSAI && (!!this.partie || !!this.libre || Object.values(this.gagnees).some(Boolean) || !!brut(RESTOS) || !!brut(CAISSE) || !!brut(CARNET) || !!brut(TRAVAUX) || !!brut(ACQUIS)); },
   exporter() {
-    const o = { v: V, jeu: lire(), libre: this.libre, restos: this.restos, caisse: brut(CAISSE) ? this.caisse : null, carnet: this.carnet, travaux: travauxBruts(), prefs: {} };
+    const o = { v: V, jeu: lire(), libre: this.libre, restos: this.restos, caisse: brut(CAISSE) ? this.caisse : null, carnet: this.carnet, travaux: travauxBruts(), acquis: this.acquis, prefs: {} };
     for (const k of PREFS) { const x = brut(k); if (x !== null) o.prefs[k] = x; }
     if (inscription()?.inscrit === true) o.inscrit = true;
     let b = ''; for (const c of new TextEncoder().encode(JSON.stringify(o))) b += String.fromCharCode(c);
@@ -181,7 +193,10 @@ export const SAUVE = {
       const [e, s, b, trop] = String(t).replace(/\s+/g, '').split('.');
       if (e !== ENTETE || trop !== undefined || somme(b) !== s) return null;
       const o0 = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
-      if (!objet(o0) || !sain(o0)) return null;
+      if (!objet(o0)) return null;
+      // (les rangs taillés s'écrivent de « 0 » à « o », « < » et « > » compris : relus par leur propre contrôle, jamais affichés)
+      if (o0.acquis != null && !acquisSains(o0.acquis)) return null;
+      if (!sain({ ...o0, acquis: null })) return null;
       const o = migrerExport(o0); // (un export d'une version d'avant : migré, une fois vérifié)
       if (o.v !== V || !objet(o.jeu) || o.jeu.v !== V || !objet(o.jeu.gagnees)) return null;
       const P = o.jeu.partie ?? null, gagnees = {};
@@ -199,7 +214,7 @@ export const SAUVE = {
         if (c === 'domaine') { const n = nettoyerDomaine(x); if (n) prefs[k] = n; } else if (PREF[c].test(x) && !(x in {})) prefs[k] = x; // (ni « constructor » ni « toString » : le jeu cherche ces valeurs dans ses tables)
       }
       // (un export d'avant le carnet n'en dit rien : undefined, le carnet de l'appareil reste tel quel ; null : un carnet vide)
-      return { gagnees, partie: P, libre: o.libre ?? null, restos: o.restos ?? null, caisse: o.caisse ?? null, carnet: Object.hasOwn(o, 'carnet') ? o.carnet ?? null : undefined, travaux: Object.hasOwn(o, 'travaux') ? o.travaux ?? null : undefined, prefs, inscrit: o.inscrit === true };
+      return { gagnees, partie: P, libre: o.libre ?? null, restos: o.restos ?? null, caisse: o.caisse ?? null, carnet: Object.hasOwn(o, 'carnet') ? o.carnet ?? null : undefined, travaux: Object.hasOwn(o, 'travaux') ? o.travaux ?? null : undefined, acquis: o.acquis ?? null, prefs, inscrit: o.inscrit === true };
     } catch (_) { return null; }
   },
   // remplace tout par un export relu ; faux si le navigateur refuse d'écrire (ce qu'il y avait est remis)
@@ -208,6 +223,7 @@ export const SAUVE = {
     const L = [[CLE, JSON.stringify({ v: V, gagnees: o.gagnees, partie: o.partie })], [LIBRE, o.libre && JSON.stringify(o.libre)], [RESTOS, o.restos && JSON.stringify(o.restos)], [CAISSE, o.caisse && JSON.stringify(o.caisse)], ...Object.entries(o.prefs)];
     if (o.carnet !== undefined) L.push([CARNET, o.carnet && JSON.stringify(o.carnet)]);
     if (o.travaux !== undefined) L.push([TRAVAUX, o.travaux && JSON.stringify(o.travaux)]); // (un export d'avant les travaux : ceux de l'appareil restent)
+    L.push([ACQUIS, o.acquis ? JSON.stringify(o.acquis) : null]); // (un export d'avant : la clé ôtée, la taille et la galerie relues dans le « monde » de sa partie)
     { const i = inscription(); if (o.inscrit && i?.inscrit !== true) L.push([INSCRIT, JSON.stringify({ ...i, v: 1, inscrit: true })]); }
     const avant = L.map(([k]) => [k, brut(k)]), poser = l => { for (const [k, x] of l) if (x == null) localStorage.removeItem(k); else localStorage.setItem(k, x); };
     try { poser(L); } catch (_) { try { poser(avant); } catch (_) { /* tant pis */ } return false; }
@@ -217,7 +233,7 @@ export const SAUVE = {
   // le jeu recommencé de zéro : missions, partie, prospects, caisse, carnet ; l'inscription et les réglages restent
   toutEffacer() {
     if (ESSAI) return;
-    for (const k of [CLE, LIBRE, RESTOS, CAISSE, CARNET, TRAVAUX, 'tournee-generale-rencontres', 'tournee-generale-maison']) try { localStorage.removeItem(k); } catch (_) { /* interdit : rien n'y était */ }
+    for (const k of [CLE, LIBRE, RESTOS, CAISSE, CARNET, TRAVAUX, ACQUIS, 'tournee-generale-rencontres', 'tournee-generale-maison']) try { localStorage.removeItem(k); } catch (_) { /* interdit : rien n'y était */ }
     this.fige = this.clos = true;
   },
 };

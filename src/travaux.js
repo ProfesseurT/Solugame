@@ -20,7 +20,7 @@
 // demande, une fois) ; loin du domaine, chercher et maj ne font que quelques comparaisons.
 import * as THREE from 'three';
 import { MAT, B, C, S, fusion, compacter } from './modeles.js';
-import { versAngle, hasard, borne, heureDe, jourDe, eur, esc, lisse } from './outils.js';
+import { versAngle, hasard, borne, heureDe, jourDe, eur, esc, lisse, ferie } from './outils.js';
 import { son } from './audio.js';
 import { TRAVAUX_DOMAINE as TX, TRAITEMENT, CAVEAU as CV } from './textes.js';
 import { SAUVE } from './sauvegarde.js';
@@ -31,8 +31,11 @@ import { geoCarton, geoBouteille } from './engins.js';
 import { pileCartons } from './gestes.js';
 import { modeleRepere, rangPalissage } from './taille.js';
 
-const HEURES = [7 * 60 + 30, 18 * 60 + 30], HEURES_CAVEAU = [10 * 60, 18 * 60];
-const IDS = TX.liste.map(t => t.id), FICHE = Object.fromEntries(TX.liste.map(t => [t.id, t]));
+const HEURES = [7 * 60 + 30, 18 * 60 + 30], HEURES_CAVEAU = [10 * 60, 18 * 60], FERME = [0, 0];
+// (31/12/2026) Noël passé : à partir du 24 décembre (le jour 16 : outils.js, le jour 0 est le mardi 8), les colis ne sont plus
+// « de Noël » (leur nom, ce qu'on en dit) et les visiteurs du caveau ne descendent plus « pour Noël » (CAVEAU.visites : noel)
+const NOEL_PASSE = 16;
+const IDS = TX.liste.map(t => t.id), FICHE = Object.fromEntries(TX.liste.map(t => [t.id, t])), COLIS_NOEL = { nom: FICHE.colis.nom, lieu: FICHE.colis.lieu };
 const REPOS = [-0.2, 1.0, 0.28, 0.2, 0.98, 0.24];
 const va = new THREE.Vector3(), vb = new THREE.Vector3(), vt = new THREE.Vector3(), PC = new THREE.Vector3(), PR = new THREE.Vector3(), QC = new THREE.Quaternion(), HAUT = new THREE.Vector3(0, 1, 0);
 const ht = ttc => Math.round(ttc / 1.2 * 100) / 100;
@@ -515,7 +518,9 @@ class Lavage extends Travail {
   surAire() { const v = this.tracteur; return !!v && Math.abs(v.p.pos.x + 86) < 0.75 && v.p.pos.z > -69.4 && v.p.pos.z < -64.6 && Math.abs(v.p.v) < 0.3 && Math.abs(Math.sin(v.p.h)) < 0.2; }
   offre(p) {
     if ((p.x - this.lieu.x) ** 2 + (p.z - this.lieu.z) ** 2 > this.portee * this.portee) return null;
-    return this.T.proposer(this, TX.etiquettes.lavage, LA.x, 1.6, LA.z, this.surAire() ? null : TX.lavage.ou);
+    // (31/12/2026 : ni la remorque ou la citerne attelée, ni des cartons sur le plateau sous le jet)
+    const v = this.tracteur, R = this.T.c.jeu.remorque, non = !this.surAire() ? TX.lavage.ou : R && R.attelee ? TX.lavage.attele : v && v.p.charge > 0 ? TX.lavage.charge : null;
+    return this.T.proposer(this, TX.etiquettes.lavage, LA.x, 1.6, LA.z, non);
   }
   // un point du repère du tracteur, dans le monde
   pt(x, y, z, v) { const o = this.o, co = Math.cos(o.h), si = Math.sin(o.h); return v.set(o.x + x * co + z * si, o.y + y, o.z - x * si + z * co); }
@@ -634,7 +639,8 @@ class Caveau extends Travail {
   get enAttente() { return this.etat === 'caisse'; }
   // (bureau.js : au tonneau, « Accueillir les visiteurs » passe devant « Entrer au bureau » ; jamais une fois la commande dite)
   cede(p) { return this.etat === 'la' && !!this.T.offre && this.T.offre.W === this && (p.x - CA.x) ** 2 + (p.z - CA.z) ** 2 < (p.x - CA.porte.x) ** 2 + (p.z - CA.porte.z) ** 2; }
-  heures() { return this.T.E.d.vn === this.T.jour + 1 ? [0, 0] : this.enAttente ? [HEURES_CAVEAU[0], HEURES_CAVEAU[1] + 30] : HEURES_CAVEAU; }
+  // (31/12/2026 : personne au caveau un jour férié, Noël, le jour de l'An)
+  heures() { return this.T.E.d.vn === this.T.jour + 1 || ferie(jourDe(this.T.c.jeu.minutes)) ? FERME : this.enAttente ? [HEURES_CAVEAU[0], HEURES_CAVEAU[1] + 30] : HEURES_CAVEAU; }
   site() { return this.enAttente ? CA.porte : this.lieu; }
 
   /* les réserves : n lignes parmi les moins servies (cle : la réserve, sauvée dans T.E.d), au hasard entre celles-là */
@@ -656,7 +662,8 @@ class Caveau extends Travail {
   dresser() { VINS_CV.forEach((id, i) => { const k = this.V.vins.indexOf(id), m = this.bts[i]; m.visible = k >= 0; if (k >= 0) { m.position.set(CA.x - 0.14 + k * 0.13, 0.965, CA.z + 0.13); m.updateMatrix(); } }); }
   // La visite du jour : qui vient, les trois vins (le Clos 2025 une fois habillé : la mission 3 gagnée)
   tirer() {
-    const r = this.hasard(), i = this.choisir('v', CV.visites.map((_, k) => k), 1, r)[0], ok = VINS_CV.map((_, k) => k).filter(k => VINS_CV[k] !== 'clos2025' || SAUVE.gagnees.habillage);
+    const apres = jourDe(this.T.c.jeu.minutes) >= NOEL_PASSE;
+    const r = this.hasard(), i = this.choisir('v', CV.visites.map((_, k) => k).filter(k => !(apres && CV.visites[k].noel)), 1, r)[0], ok = VINS_CV.map((_, k) => k).filter(k => VINS_CV[k] !== 'clos2025' || SAUVE.gagnees.habillage);
     this.V = { i, F: CV.visites[i], vins: this.choisir('w', ok, 3, r).sort((a, b) => a - b).map(k => VINS_CV[k]), compte: false };
   }
   // la commande de la visite : les produits, la remise due, le règlement (la caisse : comme un client de la mission 4)
@@ -971,14 +978,18 @@ class Colis extends Travail {
     const v = this.van, pres = !!v && Math.hypot(v.p.pos.x - tb.x, v.p.pos.z - tb.z) < 26 && Math.abs(v.p.v) < 0.3;
     return T.proposer(this, TX.etiquettes.deposer, tb.x, 2.2, tb.z - 0.9, !T.c.tabacOuvert() ? X.ferme2 : pres ? null : X.vanLoinRelais, () => this.deposer());
   }
+  // le lot du jour (31/12/2026) : trois clients et leurs bons parmi douze, d'après le jour où l'on prépare les colis (gardé :
+  // E.e.colisj, le jour + 1 ; une partie d'avant, des colis déjà prêts : le premier lot, celui d'alors)
+  get lot() { const j = (this.T.E.e.colisj || 1) - 1, n = Math.floor(TX.colis.clients.length / 3); return (((j % n) + n) % n) * 3; }
   debut() {
+    this.T.E.e.colisj = jourDe(this.T.c.jeu.minutes) + 1;
     this.groupe().visible = true; this.la = true; this.k = 0; this.fautes = 0; this.montrerPile(0);
-    this.T.c.hud.dire(TX.colis.debut);
+    this.T.c.hud.dire(this.T.apresNoel ? TX.colis.apres.debut : TX.colis.debut);
     this.aller('va');
   }
   colis() {
     const T = this.T, X = TX.colis;
-    this.reste = [...X.bons[this.k]]; this.n = 0;
+    this.reste = [...X.bons[this.lot + this.k]]; this.n = 0;
     for (const b of this.dedans) b.visible = false;
     this.ouvert.visible = true; this.ferme.visible = false;
     this.aller('choix'); this.afficher();
@@ -988,7 +999,7 @@ class Colis extends Travail {
   afficher() {
     const X = TX.colis, parts = [];
     for (const v of VINS) { const n = this.reste.filter(x => x === v).length; if (n) parts.push(n + ' ' + X.mots[v][n > 1 ? 1 : 0]); }
-    this.T.info(X.bon(X.clients[this.k], parts.join(', ')), CO.x + 0.2, CO.y + 1.62, CO.z);
+    this.T.info(X.bon(X.clients[this.lot + this.k], parts.join(', ')), CO.x + 0.2, CO.y + 1.62, CO.z);
   }
   mettre(v, i) {
     if (this.e !== 'choix') return;
@@ -1042,14 +1053,14 @@ class Colis extends Travail {
   // étape 2 : du van au tabac-presse ; la vente comptée
   deposer() {
     const T = this.T, G = T.c.gestes, v = this.van, tb = this.tabac, k = G.cote(v, tb.x, tb.z), sol = T.c.sol, P = TX.prix;
-    const e = ht(TX.colis.bons.flat().reduce((s, x) => s + P[x], 0)), f = T.E.e.colisf || 0, seuil = { x: tb.x, z: tb.z - 0.2 }, pose = { x: tb.x + 0.75, z: tb.z - 1.0 };
+    const e = ht(TX.colis.bons.slice(this.lot, this.lot + 3).flat().reduce((s, x) => s + P[x], 0)), f = T.E.e.colisf || 0, seuil = { x: tb.x, z: tb.z - 0.2 }, pose = { x: tb.x + 0.75, z: tb.z - 1.0 };
     T.c.ctrl.relacher?.();
     if (!this.depose) { this.depose = pileCartons(3); this.depose.visible = false; this.depose.matrixAutoUpdate = false; T.c.scene.add(this.depose); }
     G.lancer([...G.auVehicule(v, k), ...G.ouvrirCote(v),
       G.prendre(w => G.colonneMonde(v, 5, w), 3, () => {}, v.m.ridelle || 0), ...G.fermerCote(v),
       ...G.allerA(() => seuil, () => Math.atan2(pose.x - seuil.x, pose.z - seuil.z)),
       G.poser(w => w.set(pose.x, sol(pose.x, pose.z) + 0.14, pose.z), () => { const d = this.depose; d.position.set(pose.x, sol(pose.x, pose.z) + 0.14, pose.z); d.updateMatrix(); d.visible = true; this.tDepose = 40; }),
-      { action: () => { T.etape(this, 0); T.c.hud.dire(TX.colis.depot); T.terminer(this, f === 0 ? 3 : f <= 2 ? 2 : 1, TX.colis.fin(eur(e)), e, null); } }], () => {});
+      { action: () => { T.etape(this, 0); T.c.hud.dire(T.apresNoel ? TX.colis.apres.depot : TX.colis.depot); T.terminer(this, f === 0 ? 3 : f <= 2 ? 2 : 1, TX.colis.fin(eur(e)), e, null); } }], () => {});
   }
 }
 
@@ -1069,7 +1080,7 @@ export class Travaux {
     this.liste = [new Ouillage(this), new Soutirage(this), new Palissage(this), new Lavage(this), new Caveau(this), new Colis(this)];
     this.par = Object.fromEntries(this.liste.map(W => [W.id, W]));
     this.caveau = this.par.caveau;
-    this.actif = null; this.fin = false; this.jour = 0; this.minutes = 0;
+    this.actif = null; this.fin = false; this.jour = 0; this.minutes = 0; this.apresNoel = false;
     this.offre = null; this.prop = { W: null, txt: '', x: 0, y: 0, z: 0, non: null, fn: null, d: 0 };
     this.etq = c.hud.action('');                  // l'action proposée (main.js la touche : agir)
     this.etqBalise = c.hud.etiquette('', 'cible'); // la balise discrète du travail le plus proche
@@ -1395,6 +1406,8 @@ export class Travaux {
     if ((this.tMonde -= dt) > 0) return;
     this.tMonde = 0.5;
     const m = c.jeu.minutes; this.jour = jourDe(m);
+    // (Noël passé, les colis changent de nom : le tableau, Le bureau, le GPS, le bilan)
+    if ((this.jour >= NOEL_PASSE) !== this.apresNoel) { const N = (this.apresNoel = !this.apresNoel) ? TX.colis.apres : COLIS_NOEL, R = c.jeu.lieux.travaux.reperes.find(x => x.id === 'tv-colis'); FICHE.colis.nom = N.nom; FICHE.colis.lieu = N.lieu; if (R) R.nom = N.lieu; }
     const Z = this.zone, pres = cam.x > Z[0] - 110 && cam.x < Z[2] + 110 && cam.z > Z[1] - 110 && cam.z < Z[3] + 110;
     if (pres || this.caveau.present || this.par.colis.depose) {
       if (pres && !this.tableau && (cam.x - TABLEAU.x) ** 2 + (cam.z - TABLEAU.z) ** 2 < 130 * 130) this.construireTableau();
@@ -1432,13 +1445,14 @@ export class Travaux {
   }
   // la rubrique de Ma journée (telephone.js bureau, bureauJours ; l'ordinateur la montre aussi) : rien tant qu'on n'a pas lu
   // le tableau ni rien ajouté
+  get aFaireBureau() { let n = 0; for (const W of this.liste) if (this.ajoute(W) && this.etatDe(W) !== 'fait') n++; return n; }
   tachesBureau() {
     const X = TX.bureau, L = this.liste.filter(W => this.ajoute(W));
     if (!L.length) return this.E.t ? `<p class="ap-h">${esc(X.titre)}</p><p class="ap-note">${esc(X.vide)}</p>` : '';
     const m = this.c.jeu.minutes, lignes = L.map(W => {
-      const F = FICHE[W.id], etat = this.etatDe(W), et = this.E.e[W.id] || 0, ferme = etat !== 'fait' && !et && !dansHeures(m, W.heures());
+      const F = FICHE[W.id], etat = this.etatDe(W), et = this.E.e[W.id] || 0, ferme = etat !== 'fait' && !et && !dansHeures(m, W.heures()), fer = W === this.caveau && ferie(jourDe(m));
       const tag = `<span class="tag ${etat === 'fait' ? 'ok' : etat === 'cours' ? 'jour' : 'decroche'}">${esc(TX.etats[etat])}</span>`;
-      return `<div class="rappel" data-tv="${W.id}"><span class="av" style="background:#4d6b3f">${esc(F.ini)}</span><div class="rq"><b>${esc(F.nom)}</b><span>${esc(X.etapes[W.id]?.[et] || F.texte)}</span><span>${esc(ferme ? (W === this.caveau ? TX.heuresCaveau : TX.heures) : X.ous[W.id]?.[et] || F.ou)}</span>
+      return `<div class="rappel" data-tv="${W.id}"><span class="av" style="background:#4d6b3f">${esc(F.ini)}</span><div class="rq"><b>${esc(F.nom)}</b><span>${esc(X.etapes[W.id]?.[et] || F.texte)}</span><span>${esc(ferme ? (fer ? TX.ferie : W === this.caveau ? TX.heuresCaveau : TX.heures) : X.ous[W.id]?.[et] || F.ou)}</span>
         <div class="rl">${tag}${etat === 'fait' ? '' : `<button class="ap-bt plein" data-a="tv-aller:${W.id}">${esc(TX.yAller)}</button>`}<button class="ap-bt" data-a="tv-retirer:${W.id}">${esc(X.retirer)}</button></div></div></div>`;
     }).join('');
     const n = L.filter(W => this.etatDe(W) === 'fait').length;

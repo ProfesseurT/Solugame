@@ -401,8 +401,10 @@ export class Telephone {
     const V5 = this.jeu.vrac, V6 = this.jeu.mise, c5 = V6 && V6.actif ? V6.carteBureau() : V5 && V5.actif ? V5.carteBureau() : ''; // (V6 : le rendez-vous du camion, mission6.js)
     if (c5) carte = c5;
     // les compteurs du matin : rappels du jour, livraisons qui restent, règlements reçus aujourd'hui
-    const rappels = D ? m.compter('a_traiter') + m.compter('proposee') : 0, aLivrer = (D ? m.clients.filter(c => !m.fait(c)).length : 0) + m.horsALivrer.length, regles = duJour.filter(x => x.tag === 'Réglée').length;
-    const consigne = D ? '' : J.consigne;
+    // (31/12/2026 : les prospects à rappeler ou à aller voir comptent aussi, journees.js taches ; « Aujourd'hui » ne dit plus
+    // « rien » au-dessus des travaux et des prospects qui attendent)
+    const TJ = J.taches, rappels = TJ.rappels + TJ.visites, aLivrer = TJ.livraisons, regles = duJour.filter(x => x.tag === 'Réglée').length;
+    const consigne = D ? '' : J.consigne, attend = TJ.rappels || TJ.visites || TJ.livraisons || TJ.travaux;
     // ce qui a été fait, jour par jour (hier, avant-hier...), du plus récent au plus ancien
     let fait = '', jourVu = null;
     for (const x of avant) {
@@ -412,7 +414,7 @@ export class Telephone {
     return this.entete('Le bureau', 'bureau') + this.onglets('bureau') + `<div class="ap-corps">${carte}
       <p class="ap-sur">Ma journée · ${esc(dateJeu(auj))}</p><h3>${m.salut}.</h3><p class="ap-sous">${esc(J.resume)}</p>
       <div class="tuiles"><div class="tu ${rappels ? 'rouge' : 'bleu'}"><b>${rappels}</b>Rappel${rappels > 1 ? 's' : ''} du jour</div><div class="tu bleu"><b>${aLivrer}</b>Livraison${aLivrer > 1 ? 's' : ''} à faire</div><div class="tu bleu"><b>${regles}</b>Règlement${regles > 1 ? 's' : ''} reçu${regles > 1 ? 's' : ''}</div></div>
-      <p class="ap-h">Aujourd'hui</p>${consigne ? `<p class="consigne">${esc(consigne)}</p>` : ''}${livraisons}${duJour.map(ligneFait).join('')}${!consigne && !livraisons && !duJour.length ? `<p class="ap-note">${esc(JX.rienAujourdhui)}</p>` : ''}
+      ${consigne || livraisons || duJour.length || !attend ? `<p class="ap-h">Aujourd'hui</p>${consigne ? `<p class="consigne">${esc(consigne)}</p>` : ''}${livraisons}${duJour.map(ligneFait).join('')}${!consigne && !livraisons && !duJour.length ? `<p class="ap-note">${esc(JX.rienAujourdhui)}</p>` : ''}` : ''}
       ${this.jeu.travaux ? this.jeu.travaux.tachesBureau() : ''}${RR ? RR.rubrique() : ''}${fait ? `<p class="ap-h">Fait</p>${fait}` : ''}</div>`;
   }
   // Commandes : le formulaire du client en cours, la confirmation d'envoi, ou la liste
@@ -806,7 +808,8 @@ export class Telephone {
     const oui = (id, t) => `<div class="reg-choix"><button class="ap-bt plein" data-a="rejouerOk:${id}">${esc(t)}</button><button class="ap-bt" data-a="rejouerNon">Annuler</button></div>`;
     const conf = this.confirme === 'caisse' ? `<div class="carte-a-faire ms-conf"><p>${esc(K.confirme)}</p>${oui('caisse', K.bouton)}</div>`
       : c ? `<div class="carte-a-faire ms-conf"><p>${esc(G[c.id] ? MISSIONS.confirme(c.titre) : MISSIONS.libre.confirme(c.titre))}</p>${oui(c.id, G[c.id] ? 'Rejouer' : 'Jouer')}</div>` : '';
-    const dom = SAUVE.essai ? '' : libre ? `<p class="ap-note">${esc(MISSIONS.libre.note)}</p>` : `<button class="ap-bt large" data-a="passer:domaine">${esc(MISSIONS.libre.bouton)}</button><p class="ap-note">${esc(MISSIONS.libre.aide)}</p>`;
+    // (le jeu fini : on est déjà au domaine, sans mission)
+    const dom = SAUVE.essai || (this.jeu.fini && this.jeu.fini()) ? '' : libre ? `<p class="ap-note">${esc(MISSIONS.libre.note)}</p>` : `<button class="ap-bt large" data-a="passer:domaine">${esc(MISSIONS.libre.bouton)}</button><p class="ap-note">${esc(MISSIONS.libre.aide)}</p>`;
     const lignes = MISSIONS.liste.map((M, i) => {
       const gagnee = !!G[M.id], etat = gagnee ? '<b class="ms-e ok">Gagnée ✓</b>' : M.id === cours ? '<b class="ms-e cours">En cours</b>' : '<b class="ms-e">À venir</b>';
       const caisse = M.id === 'portes' && gagnee;

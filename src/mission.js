@@ -788,7 +788,7 @@ export class Mission {
     son.jouer('carton'); succes.compter('cartons', c.cartons); if (c.hors) succes.compter('livres');
     j.hud.dire(c.livre || DIALOGUES.livre(c, this.soir));
     // (une commande hors tournée : livrée aujourd'hui ; son prospect rentre ses cartons, restaurateurs.js)
-    if (c.hors) { c.jourL = jourDe(j.minutes); c.livree(this.deposes.filter(x => x.userData.client === id && x.visible)); }
+    if (c.hors) { j.hud.dire(HORS.resteFacture); c.jourL = jourDe(j.minutes); c.livree(this.deposes.filter(x => x.userData.client === id && x.visible)); }
     // (un autre jour, mission 4 : au château, les flyers et l'affiche avant de repartir ; main.js s'en charge, puis fini)
     const veh = c.veh, fini = () => { this.apresId = null; this.arretFait(id); j.remonter(veh); }; // on retourne au volant
     if (!c.hors && this.jour && this.jour.apres && this.jour.apres(c, fini)) { this.apresId = id; return; }

@@ -515,6 +515,30 @@ if (scenario === 'premiere') {
   ok(q.moyen === 0 && q.haut === 0, `de haut à moyen, et retour : aucun programme refait (${q.moyen}, ${q.haut})`);
   await p.close();
 }
+if (scenario === 'verres') {
+  // « Servir un verre » : jamais à un enfant (audit du 31/12/2026, ANX-1 : ceux du square trinquaient). Un mercredi à 15 h au
+  // square du Clos du Bourg, puis à l'école et au manège : chaque enfant qui passe par les candidats (verres.js) est approché
+  // à le toucher, et n'est jamais celui qu'on peut servir ; un adulte, lui, l'est toujours (le contrôle mord).
+  // DEFAUT=enfant : la ligne de verres.js ôtée.
+  await ev(D => { CL.jouer(); CL.step(200);
+    if (D === 'enfant') { const V = CL.verres; V.essayer = (p, portee) => { if (p.verre > 0 || p.sautT > 0 || (p.servi && V.temps - p.servi < 60)) return; const j = CL.jeu.joueur, d = Math.hypot(p.pos.x - j.pos.x, p.pos.z - j.pos.z); if (d < portee && d < V.dmin) { V.dmin = d; V.servable = p; } }; } }, process.env.DEFAUT || '');
+  const r = await ev(() => {
+    const J = CL.jeu, V = CL.verres, vus = new Set(), servis = [], lieux = {}; let adulte = null;
+    const tour = nom => { const C = []; V.c.candidats(p => { if (!C.includes(p)) C.push(p); }); let n = 0;
+      for (const p of C) { if (!p.m) continue;
+        if (!p.m.enfant) { if (!adulte && p.m.groupe.visible && !(p.verre > 0)) { CL.teleporter(p.pos.x + 1.2, p.pos.z + 0.2, -1.57); V.chercher(true); if (V.servable === p) adulte = nom; } continue; }
+        n++; vus.add(p); CL.teleporter(p.pos.x + 1.2, p.pos.z + 0.2, -1.57); V.chercher(true); if (V.servable && V.servable.m && V.servable.m.enfant) servis.push(nom); }
+      lieux[nom] = n; };
+    const E = CL.monde.lieux.ecole.portail.dehors;
+    for (const [nom, x, z, h] of [['square', 97, 104, 15], ['square 16 h 40', 97, 104, 16.65], ['école', E.x, E.z, 16.6], ['manège', 94.6, -41, 15.2]]) {
+      J.minutes = 1440 + h * 60; CL.teleporter(x, z, 3.14); CL.step(420); tour(nom); }
+    return { lieux, enfants: vus.size, servis, adulte };
+  });
+  console.log(JSON.stringify(r));
+  ok(r.enfants >= 3, `des enfants passent bien par les candidats des verres (${r.enfants} ; ${JSON.stringify(r.lieux)})`);
+  ok(r.adulte, `un adulte approché de même est servable (${r.adulte})`);
+  ok(!r.servis.length, `aucun enfant n'est servable, au square, à l'école, au manège (${r.servis.length} servable(s) : ${r.servis.join(', ')})`);
+}
 if (scenario === 'libre') {
   // « Rejoindre mon domaine » (28/12/2026) : le jeu libre depuis l'accueil, la mission choisie dans le téléphone ; la mission en
   // cours n'est jamais touchée. DEFAUT=ecrase : le jeu libre enregistré à la place de la mission.
@@ -540,6 +564,63 @@ if (scenario === 'libre') {
   await page.waitForFunction(() => window.CL && CL.etat === 'jeu' && CL.jeu.libre, { timeout: 60000 }).catch(() => {});
   const d = await ev(() => { CL.step(20); return [CL.jeu.libre, Math.floor(CL.jeu.minutes / 1440), !!CL.SAUVE.partie]; });
   ok(d[0] && d[1] === 2 && d[2], `et le domaine se retrouve au jour où on l'a quitté (${JSON.stringify(d)})`);
+  // (31/12/2026, ANX-2) en jeu libre, les travaux du domaine sont proposés et se font : à 10 h, « Ouiller les barriques », le
+  // geste joué jusqu'au bout est compté ; un appel en cours les retient. DEFAUT=stable : main.js sans le cas du jeu libre.
+  const t = await ev(D => {
+    const T = CL.travaux, J = CL.jeu, ct = CL.ctrl, W = T.par.ouillage, M = CL.mission, att = (f, n = 4000) => { for (let i = 0; i < n && !f(); i++) CL.step(1); return !!f(); };
+    if (D === 'stable') { const s0 = T.c.stable; T.c.stable = () => { J.libre = false; const r = s0(); J.libre = true; return r; }; }
+    const toucher = el => { for (let i = 0; i < 180 && (el.hidden || !el.getBoundingClientRect().width); i++) CL.step(1); const r = el.getBoundingClientRect(); ct.touchers.push({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); CL.step(2); };
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 10 * 60; CL.teleporter(-71.2, -42.0, 0); CL.step(60);
+    const o = T.offre && T.offre.txt, av = T.E.f.ouillage || 0; let fini = false;
+    M.appelEnCours = true; CL.step(5); const pris = T.offre; M.appelEnCours = null; CL.step(5);
+    if (o) { toucher(T.etq.el);
+      for (let k = 0; k < 5; k++) { if (!att(() => W.e === 'bonde' && T.nChoix === 1)) break; toucher(T.etqs[0].el); att(() => W.e === 'pret' && T.nChoix === 1); toucher(T.etqs[0].el); att(() => W.niv >= 0.955); toucher(T.etqs[0].el); }
+      fini = att(() => !T.actif); CL.step(5); }
+    return { etape: M.etape, stable: T.c.stable(), o, pris: pris === null, fini, n: (T.E.f.ouillage || 0) - av };
+  }, process.env.DEFAUT || '');
+  ok(t.etape === 'libre' && t.o === 'Ouiller les barriques' && t.pris && t.fini && t.n === 1, `en jeu libre, à 10 h, les travaux du domaine sont proposés (« ${t.o} »), pas pendant un appel (${t.pris}), et le geste fini est compté (${t.fini}, ${t.n}) (${JSON.stringify(t)})`);
+  // (31/12/2026, ANX-3) Ma journée dit vrai : rien n'attend, « Pas de rappel aujourd'hui » ; un prospect à rappeler et un travail
+  // ajouté, elle les compte (le sous-titre, la tuile) et ne dit plus « Rien de prévu ». DEFAUT=journee : les tâches à zéro.
+  const mj = await ev(D => {
+    const J = CL.jeu, R = CL.restos, T = J.tel, TV = CL.travaux, q = () => document.querySelector('#app'), lire = () => { T.ouvrir('bureau'); CL.step(4); const e = q(); const r = { sous: e.querySelector('.ap-sous').textContent, tuile: e.querySelector('.tuiles .tu').textContent, txt: e.textContent }; T.fermer(); CL.step(4); return r; };
+    if (D === 'journee') Object.defineProperty(J.journees, 'taches', { get: () => ({ rappels: 0, visites: 0, livraisons: 0, travaux: 0 }) });
+    CL.hud.vider(); for (const id of Object.keys(TV.E.a)) TV.action('tv-retirer', id);
+    const vide = lire();
+    // un prospect rencontré par le vrai chemin (Enzo, à 15 h), puis l'heure de sa relance ; un travail ajouté au tableau
+    const r = R.get('bellavigna'); J.minutes = Math.floor(J.minutes / 1440) * 1440 + 15 * 60; CL.step(2);
+    CL.teleporter(r.L.x + Math.sin(r.L.h) * 1.8, r.L.z + Math.cos(r.L.h) * 1.8, r.L.h + Math.PI); CL.step(90);
+    CL.agir(); for (let i = 0; i < 2400 && r.visite === 'parle'; i++) CL.step(1); CL.step(2);
+    CL.agir(); for (let i = 0; i < 3000 && (r.statut === 'inconnu' || r.statut === 'repasser'); i++) CL.step(1);
+    let m = Math.max(J.minutes, r.tRel) + 1; const h = m % 1440; if (h < 540 || h >= 1170) m = (Math.floor(m / 1440) + (h >= 1170 ? 1 : 0)) * 1440 + 541;
+    J.minutes = m; CL.step(60 * 4); TV.action('tv-ajouter', 'palissage');
+    const plein = lire();
+    return { vide, st: r.statut, plein: { sous: plein.sous, tuile: plein.tuile, carte: plein.txt.includes('À rappeler'), rien: /Pas de rappel aujourd|Rien de prévu au bureau/.test(plein.txt) } };
+  }, process.env.DEFAUT || '');
+  ok(mj.vide.sous === 'Pas de rappel aujourd\'hui.' && mj.vide.tuile.startsWith('0') && mj.vide.txt.includes('Rien de prévu au bureau aujourd\'hui.'), `Ma journée, rien n'attend : « ${mj.vide.sous} », « ${mj.vide.tuile} », « Rien de prévu au bureau aujourd'hui. »`);
+  ok(mj.st === 'a_rappeler' && mj.plein.carte && mj.plein.sous === 'Aujourd\'hui : 1 rappel et 1 travail au domaine.' && mj.plein.tuile === '1Rappel du jour' && !mj.plein.rien,
+    `Ma journée, un prospect à rappeler et un travail ajouté : « ${mj.plein.sous} », « ${mj.plein.tuile} », plus de « Pas de rappel » ni de « Rien de prévu » (${!mj.plein.rien}) (${mj.st})`);
+  // (31/12/2026, ANX-8 et ANX-14) l'objectif n'est plus « Balade libre » pour toujours : il dit ce qui attend (le prospect à
+  // rappeler d'abord ; lui rappelé et le travail retiré, une piste) ; les étoiles de retard de la tournée sont cachées
+  const ob = await ev(() => { const J = CL.jeu, R = CL.restos, r = R.get('bellavigna'), h = Math.floor(J.minutes % 1440 / 60); CL.step(40); const o1 = CL.hud.objTxt, et = getComputedStyle(document.querySelector('#etoiles')).visibility;
+    const st = r.statut, t0 = r.tRel; r.statut = 'rencontre'; r.tRel = 1e9; CL.step(40); const o2 = CL.hud.objTxt; CL.travaux.action('tv-retirer', 'palissage'); CL.step(40); const o3 = CL.hud.objTxt; r.statut = st; r.tRel = t0; CL.travaux.action('tv-ajouter', 'palissage'); CL.step(40); return { h, o1, o2, o3, et }; });
+  ok(ob.o1 === 'Le bureau : Pizzeria Bella Vigna à rappeler' && ob.o2 === 'Au domaine : 1 travail dans votre journée' && ob.o3 && ob.o3 !== 'Balade libre' && ob.o3 !== ob.o2 && ob.et === 'hidden', `l'objectif du jeu libre dit ce qui attend : « ${ob.o1} », puis « ${ob.o2} », puis une piste « ${ob.o3} » ; les étoiles de la tournée cachées (${ob.et}) (${ob.h} h)`);
+  await ev(() => { CL.jeu.tel.ouvrir('bureau'); CL.step(4); }); await capture('libre-journee'); await ev(() => { CL.jeu.tel.fermer(); CL.step(4); });
+  // (31/12/2026, ANX-4) une partie d'avant : la taille et la galerie murée dans le « monde » de la partie, sans la clé à part ;
+  // elles se relisent, puis passent sous leur clé
+  await ev(() => { CL.SAUVE.fige = true; localStorage.removeItem('tournee-generale-domaine-etat'); localStorage.setItem('tournee-generale-libre', JSON.stringify({ mission: 'tournee', minutes: 1440 + 540, ventes: 0, etat: {}, quand: 1, monde: { ta: { c: 5, b: 4, p: { 0: { 4: 'o' } } }, gl: { e: 3, i: ['cave'] } } })); });
+  await page.reload(); await pret();
+  await page.click('#jouer-libre'); await page.waitForFunction(() => CL.etat === 'jeu', { timeout: 20000 });
+  const v = await ev(() => { CL.step(30); const T = CL.taille, Q = CL.souterrain.galerie; CL.sauver(); const A = CL.SAUVE.acquis, L = CL.SAUVE.libre; return [T.ceps, T.bons, Q.E.e, !!Q.E.i.cave, A && A.ta && A.ta.c, A && A.gl && A.gl.e, !!L && !(L.monde && (L.monde.gl || (L.monde.ta && L.monde.ta.p)))]; });
+  ok(String(v) === '5,4,3,true,5,3,true', `une partie d'avant (la taille et la galerie dans son monde) se relit, puis elles passent sous leur clé (${JSON.stringify(v)})`);
+  // (31/12/2026, ANX-6) le jeu fini : la partie enregistrée est déjà le domaine sans mission ; « Rejoindre mon domaine » la
+  // reprend (le 23 décembre ou après, les six missions derrière nous), au lieu d'un autre domaine au 9 décembre.
+  await ev(() => { localStorage.clear(); }); await page.reload(); await pret();
+  await ev(() => { for (const id of ['tournee', 'traitement', 'habillage', 'portes', 'vrac', 'mise']) CL.SAUVE.gagner(id); CL.lancer('fin'); CL.step(60); CL.sauver(); });
+  const f0 = await ev(() => { const P = CL.SAUVE.partie; return P && [P.mission, P.etat.etape, Math.floor(P.minutes / 1440)]; });
+  await page.reload(); await pret();
+  await page.click('#jouer-libre'); await page.waitForFunction(() => CL.etat === 'jeu', { timeout: 30000 });
+  const f1 = await ev(() => { CL.step(40); const J = CL.jeu; J.tel.ouvrir('missions'); CL.step(4); const r = [J.libre, J.enCoursId, CL.mise.etape, Math.floor(J.minutes / 1440), !!document.querySelector('[data-a="passer:domaine"]'), CL.hud.obj]; J.tel.fermer(); return r; });
+  ok(f0 && f0[0] === 'mise' && f0[1] === 'libre' && f1[0] === false && f1[1] === 'mise' && f1[2] === 'libre' && f1[3] >= 15 && !f1[4], `les six missions gagnées : « Rejoindre mon domaine » reprend la partie finie (${JSON.stringify(f0)} → ${JSON.stringify(f1)}), l'appli Missions n'envoie plus vers un autre domaine`);
 }
 if (scenario === 'livraisons-caves') {
   // Les livraisons des Caves (souterrain-livraisons.js, 28/12/2026) : quatre voyages (bouteilles, fûts ; apportés, repris), ni
@@ -3877,7 +3958,7 @@ if (scenario === 'partie') {
   const clic = id => ev(i => document.getElementById(i).click(), id);
   const recharge = id => Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }), clic(id)]).then(attendre);
   // (l'heure du jeu et celle de l'enregistrement ôtées : la partie s'enregistre toute seule toutes les 4 s derrière la fenêtre ; sous la charge de verifie, le banc tombait dessus)
-  const cles = () => ev(() => JSON.stringify(['partie', 'restos', 'caisse', 'inscription'].map(k => localStorage.getItem('tournee-generale-' + k))).replace(/(minutes|quand)\\?":[\d.]+/g, '$1'));
+  const cles = () => ev(() => JSON.stringify(['partie', 'restos', 'caisse', 'inscription', 'domaine-etat'].map(k => localStorage.getItem('tournee-generale-' + k))).replace(/(minutes|quand)\\?":[\d.]+/g, '$1'));
   const vue = () => ev(() => ({ ouvert: document.getElementById('ma-partie').open, conf: !document.getElementById('mp-conf').hidden, dit: document.getElementById('mp-dit').textContent, t: document.getElementById('mp-conf-t').textContent,
     etat: document.getElementById('mp-etat').textContent, zero: document.getElementById('mp-zero').disabled, bouton: document.getElementById('jouer-t').textContent, G: CL.SAUVE.gagnees, P: CL.SAUVE.partie }));
   await ev(() => localStorage.clear());
@@ -3890,7 +3971,8 @@ if (scenario === 'partie') {
     CL.jouer(); CL.step(120); CL.SAUVE.gagner('tournee'); CL.versMission2(); CL.step(400); CL.traitement.messageLu(); CL.traitement.prete = true;
     const r = CL.restos.get('paulette'); r.statut = 'envoyee'; r.gout = 'aime'; r.numero = 'C-1197'; r.cartons = r.demande = 2;
     CL.SAUVE.enregistrerCaisse({ parties: 3, meilleur: { medaille: 'or', corrections: 0, temps: 200, ca: 900 } });
-    CL.jeu.minutes = 1440 + 10 * 60; CL.step(5); CL.sauver(); CL.restos.sauver(); CL.jeu.tel.ouvrir('reglages');
+    CL.taille.reprendre({ c: 8, b: 7, p: { 0: { 3: 'o<' } } }); CL.souterrain.galerie.reprendre({ e: 2, i: ['quai'] }); // (31/12/2026 : un rang taillé, « < » compris, la galerie ouverte : à part de la partie)
+    CL.jeu.minutes = 1440 + 10 * 60; CL.step(5); CL.sauver(); CL.acquis.sauver(); CL.restos.sauver(); CL.jeu.tel.ouvrir('reglages');
   });
   await ev(() => document.querySelector('#app [data-a="partie"]').click()); v = await vue();
   ok(v.ouvert && /1 mission gagnée sur 6/.test(v.etat) && /en cours/.test(v.etat), `depuis les Réglages du téléphone : « ${v.etat} »`);
@@ -3917,14 +3999,14 @@ if (scenario === 'partie') {
   ok(conf && !v.conf && await cles() === avant, 'recommencer demande confirmation ; annuler ne change rien');
   await clic('mp-zero'); await recharge('mp-oui'); v = await vue();
   const k0 = JSON.parse(await cles());
-  ok(!v.P && !Object.keys(v.G).length && v.bouton === 'Jouer' && !k0[0] && !k0[1] && !k0[2] && /Camille/.test(k0[3]), 'recommencé : missions, partie, prospects et record effacés, « Jouer » ; l\'inscription reste');
+  ok(!v.P && !Object.keys(v.G).length && v.bouton === 'Jouer' && !k0[0] && !k0[1] && !k0[2] && /Camille/.test(k0[3]) && !k0[4], 'recommencé : missions, partie, prospects, record, taille et galerie effacés, « Jouer » ; l\'inscription reste');
   // importer à l'accueil, le texte coupé en lignes comme par un mail
   await clic('bt-partie'); await ev(t => { document.getElementById('mp-texte').value = t; document.getElementById('mp-coller').click(); }, ' ' + code.replace(/(.{76})/g, '$1\r\n') + '\n'); v = await vue(); await capture('partie-importer');
   ok(v.conf && /1 mission gagnée/.test(v.t) && !v.P, `l'import se confirme : « ${v.t} »`);
   await recharge('mp-oui'); v = await vue();
   ok(v.bouton === 'Continuer' && await cles() === avant, 'importé : tout est revenu à l\'identique, « Continuer »');
-  const rep = await ev(() => { document.querySelector('#jouer').click(); CL.step(60); return [CL.jeu.enCoursId, CL.traitement.prete, CL.restos.get('paulette').numero, CL.SAUVE.caisse.meilleur.medaille]; });
-  ok(String(rep) === 'traitement,true,C-1197,or', `la partie importée se joue (${rep.join(', ')})`);
+  const rep = await ev(() => { document.querySelector('#jouer').click(); CL.step(60); return [CL.jeu.enCoursId, CL.traitement.prete, CL.restos.get('paulette').numero, CL.SAUVE.caisse.meilleur.medaille, CL.taille.ceps, CL.souterrain.galerie.E.e]; });
+  ok(String(rep) === 'traitement,true,C-1197,or,8,2', `la partie importée se joue, sa taille et sa galerie avec (${rep.join(', ')})`);
   // chaque mission, sa partie : exportée, elle se relit (rien de ce que le jeu enregistre n'est refusé)
   const relues = await ev(() => ['versMission3', 'versMission4', 'versMission5'].map(f => { CL[f](); CL.step(300); CL.sauver(); const L = CL.SAUVE.lireExport(CL.SAUVE.exporter()); return L && JSON.stringify(L.partie) === JSON.stringify(CL.SAUVE.partie) ? L.partie.mission : 'refusée'; }));
   ok(String(relues) === 'habillage,portes,vrac', `les parties des missions 3, 4 et 5 se relisent : ${relues.join(', ')}`);
@@ -4732,6 +4814,8 @@ if (scenario === 'sauvegarde') {
     await ev(() => CL.photo());
   }
   // rejouer une mission : la page rechargée repart de zéro (rien de ce qui avait bougé)
+  // (31/12/2026, ANX-4 : sauf ce qui est acquis au domaine, comme le carnet : un rang taillé, la galerie murée ouverte)
+  await ev(() => { CL.taille.reprendre({ c: 8, b: 7, p: { 0: { 3: 'o<' } } }); CL.souterrain.galerie.reprendre({ e: 2, i: ['quai'] }); CL.acquis.sauver(); });
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), ev(() => CL.SAUVE.rejouer('tournee'))]);
   await attendre(); await new Promise(r => setTimeout(r, 300));
   const r9 = await ev(E => {
@@ -4742,6 +4826,9 @@ if (scenario === 'sauvegarde') {
       Math.hypot(g0.x - E.A0.x, g0.z - E.A0.z) < 0.01 && !g0.orig && !L.quartier.garees[0].pris && E.P.every(p => M.liste[p.k].etat === 'debout') && !CL.gares[E.V.src].pris && !CL.quartier.car18.pris
       && !L.sport.pris && !L.camions[2].pris && !CL.grange.tas
       && J.vehicules.length === 3 && (!P || !('monde' in P))]);
+    const T = CL.taille, Q = CL.souterrain.galerie, A = CL.SAUVE.acquis, t0 = T.parc[0] && T.parc[0].rangs[3][0];
+    log.push([`mais la taille et la galerie murée restent, comme le carnet : ${T.ceps} ceps, la première travée du rang taillée (${!!t0 && T.etat(t0, 0) > 0}), la galerie à l'étape ${Q.E.e}, un indice lu (${!!Q.E.i.quai}), la clé à part (${JSON.stringify(A && A.ta && A.ta.p)})`,
+      T.ceps === 8 && T.bons === 7 && !!t0 && T.etat(t0, 0) > 0 && Q.E.e === 2 && !!Q.E.i.quai && !!A && A.ta.p[0][3] === 'o<']);
     return log;
   }, E7);
   for (const [msg, c] of r9) ok(c, msg);
@@ -5924,8 +6011,24 @@ if (scenario === 'rencontres') {
       CL.meteo.forcer('givre'); a(1, 8, 45); CL.step(30); const sGivre = sujetDe(fA, () => {});
       CL.meteo.forcer('beau'); CL.step(10);
       const sSoir = sujetDe(fA, () => a(1, 18, 10)), sMesse = sujetDe(fA, () => a(5, 10, 20)), sEcole = sujetDe(fA, () => a(2, 16, 30));
-      R.G = { tournee: true }; const sTournee = sujetsDe(fA, () => a(1, 10, 30)); R.G = {};
+      // (31/12/2026, ANX-5 : « derrière nous » = gagnée et dépassée dans la partie en cours, main.js faite)
+      const faite0 = R.c.faite, portes0 = R.c.portes, MI = ['tournee', 'traitement', 'habillage', 'portes', 'vrac', 'mise'], TOUT = Object.fromEntries(MI.map(k => [k, true]));
+      R.G = { tournee: true }; R.c.faite = id => id === 'tournee'; const sTournee = sujetsDe(fA, () => a(1, 10, 30)); R.G = {}; R.c.faite = faite0;
       const sAvant = sujetsDe(fA, () => {});
+      // les six gagnées, la tournée rejouée (elle court, le mardi) : rien des missions pas encore arrivées dans cette partie
+      const vrais = () => { R.contexte(); return [...MI, 'avantPortes', 'tablesPortes'].filter(k => R.vrai(k, fA)); };
+      R.G = TOUT; a(0, 17, 45); const vRejoue = vrais(), enCours = CL.jeu.enCoursId + ' ' + CL.mission.etape;
+      // le jeu fini : tout est derrière nous ; le jeu libre : la tournée seule
+      R.c.faite = () => true; const vFini = vrais(); R.c.faite = faite0;
+      // avant les portes ouvertes : rien tant que les invitations ne sont pas parties ; parties, on en parle, au jour de la fête
+      // (décalée au dimanche : « dimanche ») ; les tables de la mairie une fois chargées
+      const PO = { actif: true, jourJ: 11, campagne: { email: false, sms: false, courrier: false }, materiel: 'aucun' }; R.c.portes = () => PO; R.c.faite = id => MI.indexOf(id) < 3; a(3, 10, 30);
+      const p0 = vrais(); PO.campagne.email = true; const p1 = vrais(), dit1 = R.ecrire(T.sujets.find(s => s[0] === 'avantPortes')[2][0], fA); PO.jourJ = 12; const dit2 = R.ecrire(T.sujets.find(s => s[0] === 'avantPortes')[2][1], fA);
+      PO.materiel = 'charge'; const p2 = vrais(); a(12, 10, 30); const p3 = vrais();
+      R.c.faite = faite0; R.c.portes = portes0; R.G = {}; a(1, 10, 30);
+      log.push([`les six missions gagnées, la tournée rejouée (${enCours}) : on ne parle d'aucune mission à venir (${vRejoue.join(', ') || 'rien'}) ; le jeu fini, de toutes (${vFini.filter(k => MI.includes(k)).length})`, vRejoue.length === 0 && MI.every(k => vFini.includes(k))]);
+      log.push([`avant les portes ouvertes : rien avant les invitations (${p0.filter(k => /Portes/.test(k)).join(', ') || 'rien'}), puis « ${dit1} », la fête décalée « ${dit2} », les tables une fois chargées (${p2.filter(k => /Portes/.test(k)).join(', ')}), plus rien le jour venu (${p3.filter(k => /Portes/.test(k)).join(', ') || 'rien'})`,
+        !p0.some(k => /Portes/.test(k)) && p1.includes('avantPortes') && !p1.includes('tablesPortes') && /^C'est bien samedi, vos portes ouvertes/.test(dit1) && /^Dimanche, on vient chez vous/.test(dit2) && p2.includes('tablesPortes') && !p3.some(k => /Portes/.test(k)) && !p1.includes('portes')]);
       log.push([`le contexte : sous la neige il parle de la neige (${sNeige}), ${para} parapluie(s) dehors ; au givre du matin (${sGivre}) ; à 18 h 10 de l'apéritif (${sSoir}) ; le dimanche à 10 h 20 de la messe (${sMesse}) ; un jeudi à 16 h 30 de la sortie de l'école (${sEcole}) ; la tournée gagnée, il en a entendu parler (${sTournee.join(', ')}), pas avant (${sAvant.join(', ')})`,
         /^neige/.test(sNeige) && para >= 1 && sGivre === 'givre' && sSoir === 'apero' && sMesse === 'messe' && sEcole === 'ecole' && sTournee.includes('tournee') && !sAvant.includes('tournee')]);
       // le véhicule dont on descend : le van, puis à pied devant lui
@@ -15876,7 +15979,7 @@ if (scenario === 'fin') {
     const jour = Math.floor(J.minutes / 1440), h = J.minutes % 1440, T = K.tickets, marc = T.filter(t => t.par === 'marc').length, S = Q.stats;
     const V5 = CL.vrac;
     log.push([`le ${Q.date}, ${J.heureTxt} (jour ${jour}) ; la mission 4 bouclée (${Q.etape}), le jour J le ${Q.dateJ} ; la mission 5 bouclée (${V5.etape}, ${V5.facture}) ; « ${q('#objectif').textContent} »`,
-      q('#accueil').hidden && jour === 15 && h >= 480 && h < 490 && Q.actif && Q.etape === 'libre' && Q.jourJ === 11 && q('#objectif').textContent.includes('finies') && J.enCoursId === 'mise' && CL.mise.etape === 'libre' && CL.mise.interv && CL.mise.posee && CL.souterrain.neufsN === 6 && !CL.camion6.groupe.visible
+      q('#accueil').hidden && jour === 15 && h >= 480 && h < 490 && Q.actif && Q.etape === 'libre' && Q.jourJ === 11 && /tableau du chai|sécateur|restaurateurs du coin|carnet du téléphone|rappeler|aller voir|travaux|commande/.test(q('#objectif').textContent) && J.enCoursId === 'mise' && CL.mise.etape === 'libre' && CL.mise.interv && CL.mise.posee && CL.souterrain.neufsN === 6 && !CL.camion6.groupe.visible
       && V5.etape === 'libre' && V5.livree && V5.transmise && V5.drm && V5.dae === 'fait' && V5.facture === 'F-2026-0169']);
     log.push([`comme une mission 4 jouée jusqu'au bout : ${T.length} tickets (dont ${marc} de Marc, F-2026-0134 à ${Q.numero(T.length)}), la dégustation facturée (${Q.degust.facture && Q.numero(Q.degust.facture.n)}, ${Q.nBouteilles} bouteilles), le matériel ${Q.materiel}, le merci parti, les invitations et les trois livraisons faites`,
       T.length === 34 && marc === 24 && T.slice(0, 10).every((t, k) => t.par === 'joueur' && t.client === CL.PORTES_CLIENTS[k]) && T.every((t, k) => t.n === k + 1) && Q.degust.facture?.n === 35 && Q.nBouteilles === 5
@@ -18515,8 +18618,9 @@ if (scenario === 'taille') {
       log.push([`une travée taillée se traite encore : ${nt} travée(s) traitée(s), son bleu ${g0.toFixed(3)} → ${g1.toFixed(3)}, la taille toujours dans sa couleur (${Math.floor(r)} puis ${Math.floor(r1)})`,
         nt >= 1 && t.b.traite[t.k] === 1 && g1 > g0 + 0.05 && Math.floor(r) === 0xfff && Math.floor(r1) === 0xfff && r1 - 0xfff < 0.999]);
       // 11. la sauvegarde
-      const S = CL.sauver(), ta = S && S.monde && S.monde.ta;
-      log.push([`la partie s'enregistre : ${ta ? ta.c : '?'} ceps, ${ta ? ta.b : '?'} réussis, le rang 3 des Perrières (« ${ta && ta.p[0] ? ta.p[0][3] : '?'} »), la brouette (${ta && ta.f ? ta.f.join(' ; ') : '?'})`, !!ta && ta.c === nc && ta.b === 5 && Object.keys(ta.p).join() === '0' && Object.keys(ta.p[0]).join() === '3' && ta.p[0][3] === 'o'.repeat(rang.length) && Array.isArray(ta.f) && ta.f.length === 4 && Math.abs(ta.f[0] - T.brouette.g.position.x) < 0.01 && Math.abs(ta.f[1] - T.brouette.g.position.z) < 0.01]);
+      // (31/12/2026 : les ceps taillés sont gardés à part de la partie, sauvegarde.js acquis ; la brouette reste avec le monde)
+      const S = CL.sauver(), A = CL.SAUVE.acquis, ta = A && A.ta && S && S.monde && S.monde.ta ? { ...A.ta, f: S.monde.ta.f } : null, seul = !!S && !!S.monde && !!S.monde.ta && !('p' in S.monde.ta);
+      log.push([`les ceps gardés à part de la partie (${seul}) : ${ta ? ta.c : '?'} ceps, ${ta ? ta.b : '?'} réussis, le rang 3 des Perrières (« ${ta && ta.p[0] ? ta.p[0][3] : '?'} »), la brouette (${ta && ta.f ? ta.f.join(' ; ') : '?'})`, !!ta && seul && ta.c === nc && ta.b === 5 && Object.keys(ta.p).join() === '0' && Object.keys(ta.p[0]).join() === '3' && ta.p[0][3] === 'o'.repeat(rang.length) && Array.isArray(ta.f) && ta.f.length === 4 && Math.abs(ta.f[0] - T.brouette.g.position.x) < 0.01 && Math.abs(ta.f[1] - T.brouette.g.position.z) < 0.01]);
       X.nc = nc;
       return log.concat([['', [nc, ta && ta.f]]]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
@@ -19060,6 +19164,28 @@ if (scenario === 'travaux') {
     await vue('bureau', () => { const X = window.TV; X.ferme(); X.bureau(); const e = document.querySelector('#app .rappel[data-tv]'); if (e) e.scrollIntoView({ block: 'center' }); });
     await vue('ordinateur', () => { const X = window.TV, pc = CL.jeu.pc; X.fermer(); pc.ouvrir('bureau'); pc.lancer('bureau'); pc.afficher(); X.step(4); const e = document.querySelector('#pc-ecran .rappel[data-tv]'); if (e) e.scrollIntoView({ block: 'center' }); });
   }
+  // 6. (31/12/2026, ANX-2) le jeu libre (« Rejoindre mon domaine ») : les travaux y sont proposés comme entre deux missions
+  await page.reload({ waitUntil: 'load' }); await attendre(); await prep();
+  await page.click('#jouer-libre'); await page.waitForFunction(() => CL.etat === 'jeu', { timeout: 30000 });
+  const r6 = await ev(() => {
+    const T = CL.travaux, X = window.TV, J = CL.jeu; X.step(200); J.minutes = 9 * 1440; X.heure(10); // (un jour où le banc n'a rien fait)
+    const R = {}; for (const [id, x, z, h] of [['soutirage', -69.2, -46.3, 1.5], ['ouillage', -71.2, -42.0, 0]]) { const W = T.par[id]; X.aller(x, z, h); const brut = W.offre(J.joueur.pos, J.minutes); R[id] = [T.aFaire(W, J.minutes), !!brut, T.offre && T.offre.txt]; }
+    return { libre: J.libre, etape: CL.mission.etape, stable: T.c.stable(), R };
+  });
+  ok(r6.libre && r6.etape === 'libre' && r6.stable && Object.values(r6.R).every(([af, brut, o]) => !af || !brut || !!o) && Object.values(r6.R).some(([af, , o]) => af && !!o),
+    `en jeu libre, un travail à faire est proposé sur place (${JSON.stringify(r6)})`);
+  // 7. (31/12/2026, ANX-7 et ANX-11) Noël passé : les colis ne sont plus « de Noël » dès le 24 ; le 25, personne au caveau, les
+  // tenanciers fermés ; les colis : un autre lot de clients le lendemain, le premier pour une partie d'avant
+  const r7 = await ev(() => {
+    const T = CL.travaux, X = window.TV, J = CL.jeu, W = T.par.colis, R = CL.restos, r = R.get('bellavigna'), nom = j => { J.minutes = j * 1440 + 11 * 60; X.step(40); T.dessinerTableau(); return X.dlg.querySelector('li[data-tv="colis"] h3').textContent; };
+    const n15 = nom(15), n16 = nom(16), c17 = [T.aFaire(T.caveau, (J.minutes = 17 * 1440 + 11 * 60)), R.ouvertR(r, 17 * 1440 + 15 * 60)], c18 = [T.aFaire(T.caveau, (J.minutes = 19 * 1440 + 11 * 60)), R.ouvertR(r, 19 * 1440 + 15 * 60)], n1 = nom(1);
+    // (ANX-12) le tracteur sur l'aire, des cartons sur le plateau : on ne lave pas ; déchargé : on lave
+    J.minutes = 19 * 1440 + 11 * 60; X.garer('tracteur', -86, -66.6, Math.PI); const tr = T.par.lavage.tracteur; X.aller(-87.7, -69.3, -1.5); const lv0 = T.offre && !T.offre.non; tr.p.charge = 3; X.step(5); const lv1 = T.offre && !!T.offre.non; tr.p.charge = 0; X.step(5);
+    const e0 = T.E.e.colisj; T.E.e.colisj = 2; const l1 = W.lot; T.E.e.colisj = 3; const l2 = W.lot; delete T.E.e.colisj; const l0 = W.lot; if (e0) T.E.e.colisj = e0;
+    return { n15, n16, n1, c17, c18, l: [l0, l1, l2], lv: [lv0, lv1] };
+  });
+  ok(r7.n15 === 'Les colis de Noël' && r7.n16 === 'Les colis à expédier' && r7.n1 === 'Les colis de Noël' && !r7.c17[0] && !r7.c17[1] && r7.c18[0] && r7.c18[1] && r7.l[0] === 0 && r7.l[1] !== r7.l[2] && r7.lv[0] && r7.lv[1],
+    `le lavage : proposé tracteur vide (${r7.lv[0]}), refusé avec des cartons dessus (${r7.lv[1]}) ; Noël passé : « ${r7.n15} » le 23, « ${r7.n16} » le 24 ; le 25, ni visiteurs ni tenanciers (${r7.c17}), le 26 oui (${r7.c18}) ; les colis : un autre lot le lendemain (${r7.l})`);
 }
 if (scenario === 'gps') {
   // Le GPS du téléphone (gps.js ; Teddy, 26/12/2026 : « quand on clique dessus il faut simuler le fait qu'on prenne son
@@ -20712,7 +20838,7 @@ if (scenario === 'souterrain') {
         const an = i => { la(L.ANNEAUX[i][0], L.ANNEAUX[i][1] - 1.1, 0); return faire(); }; const ta = an(0), e1 = Q.E.e; an(L.EAU); CL.step(150); o.push([`les anneaux (« ${ta} ») : le mauvais ne fait rien (${e1}), celui de l'eau lève la grille (${Q.E.e})`, e1 === 2 && Q.E.e === 3]);
         const m3 = __marche([[156, 386.4], [150, 384.6], [144, 383], [132, 378.6], [120, 381], [110, 389], [101, 392.4], [98.4, 393.9]]); const tc = faire(), [nx, nz, nc] = L.niche(L.NICHES - 1); const m4 = __marche([[96, 394], [nx + Math.sin(nc) * 1.1, nz + Math.cos(nc) * 1.1]]); const tp = faire(); o.push([`la salle des niches${m3.bloque ? ' ; BLOQUÉ ' + m3.bloque : ''}${m4.bloque ? ' ; BLOQUÉ ' + m4.bloque : ''} : « ${tc} », « ${tp} » ; la quête finie (${Q.E.e}), le succès (${CL.succes?.a?.('galerie') ?? 'sans objet'})`, Q.E.e === 5]);
         const m5 = __marche([[96, 392.8], [86, 391], [76, 385.6], [69, 383.6], [65, 383.4], [61.6, 383.6]]); o.push([`le panneau ouvre derrière la scène (${m5.x.toFixed(1)}, ${m5.z.toFixed(1)} ; ${P.salleDe(p.x, p.z)})${m5.bloque ? ' ; BLOQUÉ ' + m5.bloque : ''} ; la lampe rangée (${J.joueur.telephone})`, !m5.bloque && P.salleDe(p.x, p.z) === 'salle' && !J.joueur.telephone]);
-        const g = Q.instantane(); Q.E = { e: 0, i: {} }; Q.reprendre(JSON.parse(JSON.stringify(g || null))); const m = JSON.stringify(CL.mondeBouge.instantane() || {}); o.push([`gardée (${JSON.stringify(g)}) et reprise (${Q.E.e}), avec le monde`, Q.E.e === 5 && m.includes('"gl"')]);
+        const g = Q.instantane(); Q.E = { e: 0, i: {} }; Q.reprendre(JSON.parse(JSON.stringify(g || null))); CL.acquis.sauver(); const m = CL.SAUVE.acquis; o.push([`gardée (${JSON.stringify(g)}) et reprise (${Q.E.e}), à part de la partie (${JSON.stringify(m && m.gl)})`, Q.E.e === 5 && !!m && !!m.gl && m.gl.e === 5 && !JSON.stringify(CL.mondeBouge.instantane() || {}).includes('"gl"')]);
         for (const x of [null, 3, { e: 'x' }, { e: 99, i: 'non' }]) Q.reprendre(x); o.push([`une sauvegarde abîmée ne casse rien (${Q.E.e})`, Q.E.e >= 0 && Q.E.e <= 5]);
       } catch (e) { o.push(['interrompu : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
       return o;

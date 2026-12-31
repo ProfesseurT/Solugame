@@ -31,3 +31,4 @@ Les jours (02/12/2026) : `JOURS` (mairie et tonnellerie du lundi au vendredi ; s
 (28/12/2026) `HORAIRES.mediatheque` (de 10 h à 18 h 30) et `JOURS.mediatheque` (fermée le dimanche et le lundi) : la médiathèque de l'Échiquier (ilot.js).
 
 (31/12/2026) `CADENCE.pas(maintenant)` : l'intervalle minimal entre deux images du jeu d'après l'écran (le plus court intervalle entre deux rappels, qui remonte doucement ; un rappel sur k, k le plus petit qui laisse 9 ms) : 60 Hz 60, 90 Hz 90, 100 Hz 100, 120 Hz 60, 144 Hz 72 ; une mesure aberrante retombe sur l'ancien seuil de 10,5 ms. Banc `panne` (`PARTIE=cadence` : neuf écrans simulés, avec gigue et horloge à la milliseconde ; `DEFAUT=cadence` : le seuil fixe).
+(31/12/2026) `JOURS.tenancier` : les restaurateurs du coin ferment les jours fériés (`ouvertLe`).

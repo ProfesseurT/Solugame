@@ -423,6 +423,10 @@ export class Restaurateurs {
     this.notifier(dt);
     if (this.sale && (this.tSauve += dt) > 1) this.sauver();
   }
+  // ce que Ma journée compte (31/12/2026 : elle disait « Pas de rappel aujourd'hui » au-dessus d'un prospect à rappeler) :
+  // ceux qu'il faut rappeler ou dont la commande attend d'être préparée, ceux qu'il faut aller voir ou repasser voir
+  get aRappeler() { let n = 0; for (const r of this.liste) if ((r.statut === 'a_rappeler' && !this.aVoir(r)) || r.statut === 'commande') n++; return n; }
+  get aVisiter() { let n = 0; for (const r of this.liste) if (this.aVoir(r) || this.aRepasser(r)) n++; return n; }
   // les tâches de réassort ouvertes : à appeler, à aller voir, ou la commande laissée en plan
   get relances() { let n = 0; for (const r of this.liste) if (r.motif === 'reassort' && (r.statut === 'a_rappeler' || r.statut === 'commande')) n++; return n; }
   // La notification du bureau (une à la fois) : jamais par-dessus celle d'une mission, ni pendant un appel, un geste, la
