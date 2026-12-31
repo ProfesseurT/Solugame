@@ -101,7 +101,9 @@ export class Habillage {
   get vin() { return HX.vin; }
   get R() { return this.j.remorque; }
   get prete() { return this.echantillon === 'depose'; } // la remorque, préparée par Marc pendant qu'on est au labo
-  get attendNuit() { return this.decharge && !this.sms; } // l'habillage en cours : on rentre dormir (main.js : dormir)
+  // l'habillage en cours : on rentre dormir (main.js : dormir). (31/12/2026 : dès la remorque dételée, sans attendre que
+  // Julien ait rentré le dernier palox : 80 s où l'on ne pouvait rien faire ; on peut partir, il finit sans nous.)
+  get attendNuit() { return this.livre && !this.sms; }
   // l'œnologue a fait son affaire (clients.js : elle rentre) ; l'étiqueteur et le salarié, eux, restent dehors
   fait(id) { return id === 'labo' ? this.echantillon === 'depose' : false; }
   // Leurs heures d'ouverture (clients.js) : leur métier ; une affaire en cours avec eux (on ne rentre pas au milieu : un
@@ -192,11 +194,12 @@ export class Habillage {
   // Rien une fois dans le bureau du chai, ni tant qu'il reste à faire sur le téléphone avant de partir.
   get prochain() {
     const L = this.j.lieux, R = this.R;
-    if (this.marc) return null;
+    // (31/12/2026 : pendant que Marc rentre les palox, 85 s, le DAE du retour s'apure déjà : ils sont arrivés au domaine)
+    if (this.marc) return this.apure || this.j.dedans === 'bureau' || this.j.pc.ouvert ? null : { lieu: L.pc, nom: 'Bureau du chai' };
     if (this.rentree) return this.interv || this.j.dedans === 'bureau' || this.j.pc.ouvert ? null : { lieu: L.pc, nom: 'Bureau du chai' };
     if (this.nuit) return { lieu: L.maison, nom: 'Maison' }; // (la nuit, plus rien à faire seul : rentrer dormir)
     if (this.sms) return this.attelee ? { lieu: L.remorque.chai.arret, nom: 'Le chai' } : { lieu: L.entrepot.arrivee, nom: 'Imprimerie Saint-Vincent' };
-    if (this.livre) return this.decharge ? { lieu: L.maison, nom: 'Maison' } : null;
+    if (this.livre) return { lieu: L.maison, nom: 'Maison' }; // (dès la remorque dételée : Julien décharge sans nous)
     if (this.echantillon === 'aucun') return { lieu: this.j.carton, nom: 'Le chai' };
     if (this.echantillon === 'pris') return { lieu: L.arrets.labo, nom: 'Labo d\'œnologie' };
     // (le bulletin arrivé : Viticode, sur le téléphone, d'abord ; pas de balise tant que la fiche et le BAT ne sont pas faits,
@@ -252,7 +255,7 @@ export class Habillage {
     if (e === 'fin') return this.j.pc.ouvert ? O.finPC : O.fin; // (l'habillage noté : se lever du portable, puis la carte de fin)
     if (e === 'libre') return O.fin;
     if (e === 'dodo') return PM.dodo3;
-    if (this.marc) return O.marc;
+    if (this.marc) return this.apure ? O.marc : this.j.pc.ouvert ? O.apurerPC : O.marcApurer;
     // (les palox au chai : le DAE du retour à apurer dans Gamma 2, puis l'intervention dans Vitisoft)
     if (this.rentree) return this.apure ? (this.j.pc.ouvert ? O.intervPC : O.interv) : this.j.pc.ouvert ? O.apurerPC : O.apurer;
     const nuit = this.nuit;
@@ -315,7 +318,7 @@ export class Habillage {
     }
     // sans dormir : six heures de travail plus tard (la ligne ne tourne qu'aux heures d'ouverture), quand on est loin de
     // l'imprimerie (la remorque y est rechargée, sans qu'on le voie)
-    if (this.attendNuit && this.ouvertA('entrepot') && minutesOuvertes(this.minDecharge, j.minutes, 'imprimerie') >= HABILLER && j.distance(j.lieux.entrepot.depot) > 90) this.habille(false);
+    if (this.attendNuit && this.decharge && this.ouvertA('entrepot') && minutesOuvertes(this.minDecharge, j.minutes, 'imprimerie') >= HABILLER && j.distance(j.lieux.entrepot.depot) > 90) this.habille(false);
     // le message de l'imprimerie, un peu après (au réveil : le temps de sortir dans la cour)
     if (this.tSms > 0 && (this.tSms -= dt) <= 0) {
       this.notifier('messages', HX.messages.imprimerie.termine, 'imprimerie');
@@ -402,7 +405,7 @@ export class Habillage {
         else if (j.veh.genre !== 'tracteur') this.aider(HX.dialogues.pasTracteurRetour, 'retour');
         else { this.reprendreRemorque(); return; }
       }
-      if (this.attendNuit && arrete && (j.distance(E.depot) < 12 || dF < 4)) this.aider(HX.dialogues.patience, 'patience');
+      if (this.attendNuit && this.decharge && arrete && (j.distance(E.depot) < 12 || dF < 4)) this.aider(HX.dialogues.patience, 'patience');
     }
     // au chai : la poser (Marc rentre les palox ; la nuit, il est rentré chez lui : demain matin)
     if (this.sms && this.attelee && this.enTracteur && lent && j.distance(L.remorque.chai) < 12) {
@@ -504,6 +507,8 @@ export class Habillage {
   // jeu.remorque.habillee) ; le message de l'imprimerie arrive un peu après
   habille(reveil) {
     if (!this.attendNuit) return;
+    // (parti dormir avant le dernier palox : Julien a fini sans nous)
+    if (!this.decharge) { this.j.chariot.finir(); this.decharge = true; this.minDecharge = this.j.minutes; }
     this.sms = true; this.tSms = reveil ? 3.5 : 0.5; this.itin = null;
     this.R.habillee();
     if (reveil) setTimeout(() => this.j.hud.dire(HX.dialogues.reveilHabille(this.date)), 1200);
@@ -533,7 +538,7 @@ export class Habillage {
       j.hud.dire(HX.dialogues.marcDecharge);
       j.marc.decharger(() => {
         this.marc = false; this.rentree = true; this.itin = null;
-        son.jouer('succes'); j.hud.banniere(...HX.bannieres.auChai, 3); j.hud.dire(HX.dialogues.marcFini);
+        son.jouer('succes'); j.hud.banniere(...HX.bannieres.auChai, 3); j.hud.dire(this.apure ? HX.dialogues.marcFiniApure : HX.dialogues.marcFini);
       });
     });
   }
@@ -633,7 +638,7 @@ export class Habillage {
   get daeEnAttendant() { return this.envoye && this.bat !== 'recu' && this.bat !== 'ok' && !this.daeAller; }
   get daeAFaire() { return this.etape === 'jour' && this.prete && !this.daeAller && !this.livre && !this.sms; }
   // le DAE du retour à apurer : les palox rangés au chai par Marc
-  get apurerAFaire() { return this.etape === 'jour' && this.rentree && !this.apure; }
+  get apurerAFaire() { return this.etape === 'jour' && (this.rentree || this.marc) && !this.apure; } // (dès la remorque posée au chai)
   // (une partie des portes ouvertes reprise : la mission 3 est derrière, ses DAE aussi)
   get apureFait() { return this.apure || !!(this.j.portes && this.j.portes.actif); }
   get daeFait() { return this.daeAller || this.livre || this.sms || this.rentree || this.apureFait; }
@@ -699,7 +704,7 @@ export class Habillage {
     const R = HX.dae.refus;
     if (this.apureFait) return R.apure;
     if (!this.sms) return R.aucun;
-    if (this.etape !== 'jour' || !this.rentree) return R.pasArrive;
+    if (this.etape !== 'jour' || !(this.rentree || this.marc)) return R.pasArrive;
     return null;
   }
   apurerDae() {

@@ -984,13 +984,14 @@ export const HABILLAGE = {
     envoyer: 'Envoyez le QR code à l\'imprimerie',
     bat: 'Messages : validez le BAT de l\'imprimerie',
     entrepot: 'Emmenez les six palox à l\'imprimerie, dans la zone d\'activités après le bourg',
-    dechargement: 'Julien rentre les palox au chariot élévateur',
+    dechargement: 'Julien rentre les palox au chariot élévateur. Rien ne vous retient ici : l\'habillage prend six heures',
     attente: 'L\'habillage prend six heures : rentrez dormir au domaine, l\'imprimerie vous écrira',
     attenteJour: h => `L'habillage prend six heures : l'imprimerie vous écrit vers ${h}. Patientez loin de l'entrepôt (au domaine, au bourg), ou rentrez dormir`,
     reprendreTracteur: 'Prenez le tracteur et allez chercher la remorque à l\'imprimerie',
     reprendre: 'Allez chercher la remorque à l\'imprimerie : arrêtez-vous à l\'entrée de la cour',
     chai: 'Ramenez la remorque au chai, et dételez-la dans la cour',
     marc: 'Marc rentre les palox au chai, avec le transpalette',
+    marcApurer: 'Marc rentre les palox au chai. Pendant ce temps, au bureau du chai : accusez réception du DAE de l\'imprimerie dans Gamma 2',
     // (le DAE des palox dans Gamma 2, au portable du bureau du chai : avant de partir, puis au retour ; dae, plus bas)
     dae: 'Le DAE des palox pour l\'imprimerie : au bureau du chai, dans Gamma 2, sur le portable',
     daeRetour: 'Rentrez au domaine : Marc sort la remorque. Le DAE des palox se fait au bureau du chai, dans Gamma 2',
@@ -1092,6 +1093,8 @@ export const HABILLAGE = {
     marcDecharge: [{ qui: 'Marc', txt: 'Laisse, je m\'en occupe : je rentre les palox au chai avec le transpalette.' }],
     marcFini: [{ qui: 'Marc', txt: 'C\'est rangé : les six palox sont au chai. Elles sont belles, ces bouteilles !' }, { qui: 'Marc', txt: 'Reste les papiers, au bureau : le DAE de l\'imprimerie à apurer, et les 3 600 bouteilles habillées à noter dans Vitisoft.' },
       { qui: '', txt: 'Sur le portable du bureau du chai : accuser réception du DAE dans Gamma 2, puis une intervention, du Clos 2025 TB au Clos 2025 habillé.' }],
+    // (le DAE du retour déjà apuré pendant qu'il rangeait)
+    marcFiniApure: [{ qui: 'Marc', txt: 'C\'est rangé : les six palox sont au chai. Elles sont belles, ces bouteilles !' }, { qui: 'Marc', txt: 'Reste à noter les 3 600 bouteilles habillées dans Vitisoft, au bureau.' }],
     marcCri: 'Attention aux accidents du travail ! Ça va te coûter cher !',
   },
   // l'appli : ce que le jeu rappelle (consignes, pas Viticode) et les refus quand la fiche ne correspond pas au bulletin

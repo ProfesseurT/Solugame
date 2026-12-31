@@ -1055,6 +1055,7 @@ const moteurChariot = (x, z, roule, leve) => { const c = camera.position, k = Ma
 jeu.chariot = {
   get fini() { return !!dech && dech.fini; },
   get avancement() { return dech ? dech.avancement : 0; },
+  finir() { if (dech && !dech.fini) { dech.finir(); finDechargement(); } }, // (parti dormir avant le dernier palox : mission3.js habille)
   lancer() {
     const f = gens3.liste[1], G = f.gestes, C = L.entrepot.chariot, P = { x: C.x + 1.1, z: C.z };
     rendreEngin('eJ'); // (pris, il lui revient)

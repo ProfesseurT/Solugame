@@ -340,7 +340,7 @@ export class PC {
       return note(N.invitations, [[N.cibler, !!P4.selection || C.ouverte], [N.email, C.email], [N.sms, C.sms], [N.courrier, C.courrier], [N.relances, C.relances]]);
     }
     // (l'habillage : au retour, le DAE de l'imprimerie à apurer dans Gamma 2, puis l'intervention dans Vitisoft)
-    if (H && H.rentree && ['jour', 'fin'].includes(H.etape)) { const N = HX.interv.penseBete; return note(N.titre, [[N.apurer, H.apure], [N.ligne, H.interv]]); }
+    if (H && (H.rentree || H.marc) && ['jour', 'fin'].includes(H.etape)) { const N = HX.interv.penseBete; return note(N.titre, [[N.apurer, H.apure], [N.ligne, H.interv]]); }
     if (H && H.actif && H.bulletin && !H.envoye) return note('Dans Viticode', [['Créer la fiche du Clos 2025', H.publiee], ['La tester', H.testee], ['Télécharger le QR code', H.telecharge], ['L\'envoyer à l\'imprimerie', H.envoye]]);
     // (avant de partir à l'imprimerie : le DAE des palox, étape par étape)
     if (H && H.daeAFaire) { const N = HX.dae.penseBete, B = H.brouillonDae, e = B ? B.etape : 0; return note(N.titre, [[N.destinataire, e > 1], [N.mention, e > 2], [N.articles, H.daeAller]]); }

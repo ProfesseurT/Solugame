@@ -4943,7 +4943,7 @@ if (scenario === 'habillage') {
       log.push([`en conduite assistée jusqu'à l'imprimerie, dans la zone d'activités (${d.t} s) : aucun choc, la remorque ne bute pas (${d.chocs}, ${d.butees}) ; on dételle ; Marc, lui, est rentré à la maison${d.ok ? '' : autour()}`, d.ok && d.chocs === 0 && d.butees === 0 && marc.etat === 'dedans' && !marc.p.m.groupe.visible]);
       CL.finirGeste(4000); CL.step(10);
       { const D = L.entrepot.depot, p = R.ici;
-        log.push([`dételée dans la cour, à ${Math.hypot(p.x - D.x, p.z - D.z).toFixed(1)} m de sa place ; Julien va à son chariot ; il apure le DAE dans Gamma 2 (le dialogue)`, H.livre && !R.attelee && Math.hypot(p.x - D.x, p.z - D.z) < 2.5 && obj().includes('chariot')
+        log.push([`dételée dans la cour, à ${Math.hypot(p.x - D.x, p.z - D.z).toFixed(1)} m de sa place ; Julien va à son chariot ; il apure le DAE dans Gamma 2 (le dialogue)`, H.livre && !R.attelee && Math.hypot(p.x - D.x, p.z - D.z) < 2.5 && obj().includes('chariot') && obj().includes('Rien ne vous retient') && H.cible === L.maison /* (31/12/2026 : la suite tout de suite, sans attendre le dernier palox) */
           && apureDit]); }
       // (Julien monte sur son chariot par le marchepied, la pose debout mêlée à la pose assise ; le moteur du chariot tourne)
       const jul = CL.gens3.liste[1], chariot0 = CL.son.chariot; let monte = 0, sons = 0;
@@ -4979,7 +4979,7 @@ if (scenario === 'habillage') {
       log.push([`jusqu'au chai (${g.t} s) : aucun choc, la remorque ne bute pas (${g.chocs}, ${g.butees}${this.ouChoc || ''}) ; on la pose${g.ok ? '' : autour()}`, g.ok && g.chocs === 0 && g.butees === 0]);
       CL.finirGeste(5000); CL.step(10);
       { const C = L.remorque.chai, p = R.ici;
-        log.push([`posée au chai, à ${Math.hypot(p.x - C.x, p.z - C.z).toFixed(1)} m de sa place ; Marc rentre les palox au transpalette, la grande porte s'ouvre`, H.marc && !H.rentree && !R.attelee && Math.hypot(p.x - C.x, p.z - C.z) < 2.5 && H.etape === 'jour' && !!CL.dechChai && obj().includes('Marc')]); }
+        log.push([`posée au chai, à ${Math.hypot(p.x - C.x, p.z - C.z).toFixed(1)} m de sa place ; Marc rentre les palox au transpalette, la grande porte s'ouvre`, H.marc && !H.rentree && !R.attelee && Math.hypot(p.x - C.x, p.z - C.z) < 2.5 && H.etape === 'jour' && !!CL.dechChai && obj().includes('Marc') && obj().includes('Pendant ce temps') && H.cible === L.pc && H.apurerAFaire && H.peutApurer() === null /* (31/12/2026 : le DAE du retour s'apure pendant que Marc range) */]); }
       // Marc range les six palox au chai : sur le transpalette, les mains au timon ; reste l'intervention dans Vitisoft
       { let n = 0, haut = 0; const D = () => CL.dechChai;
         for (; n < 60 * 240 && !D().fini; n++) { CL.step(1); haut = Math.max(haut, CL.mTP.tablier.position.y); }
