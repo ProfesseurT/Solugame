@@ -31,6 +31,7 @@ import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habi
 import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
+import { CADENCE } from './outils.js'; // (la cadence d'après l'écran : boucle)
 import { hasard, lisse, $, ouvert, ouvertLe, dateJeu, jourDe, heureDe, majuscule, typographie, quandDomaine, nomDomaine, nommerDomaine, domaine } from './outils.js';
 import { Pilote, Secours, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
@@ -3675,6 +3676,8 @@ const envois = new Envois(renderer, scene, camera); // (ce qui approche part à 
 let envoyer = false; // (les envois étalés tournent : en jeu, dehors)
 const rendre = () => { const e = envoyer = etat === 'jeu' && !jeu.dedans && !isoles; if (e) envois.avant(paliers.q); renderer.render(scene, camera); if (e) envois.apres(); };
 
+// (31/12/2026) Le seuil de 10,5 ms en jeu est devenu une mesure de l'écran (outils.js : CADENCE) : mêmes cadences à 60, 90 et
+// 120 Hz, et 100 images/s au lieu de 50 sur un écran à 100 Hz.
 // Cadence : 60 images/s sur un écran à 60 ou 120 Hz (une image sur deux à 120 : le double chaufferait pour rien), 90 sur un
 // écran à 90 Hz (le seuil était à 12,5 ms : une image sur deux y passait, 45 images/s seulement), 30 sur l'accueil et derrière le téléphone, 15 derrière le PC et la carte de fin (monde voilé et
 // ralenti). Seuils en ms un peu sous l'intervalle visé : on reste calé sur la synchro de l'écran.
@@ -3682,9 +3685,10 @@ let dernier = performance.now();
 function boucle(maintenant) {
   requestAnimationFrame(boucle);
   // (pas d'image : onglet caché, ou les shaders d'un nouveau palier qui compilent ; ce qui a été tapé pendant ce temps n'est pas rejoué d'un coup)
+  const pasJeu = CADENCE.pas(maintenant); // (l'intervalle de l'écran, mesuré : outils.js)
   if (document.hidden || !paliers.pret) { dernier = maintenant; if (etat === 'jeu') { ctrl.actions.length = 0; ctrl.touchers.length = 0; } return; }
   const enJeu = etat === 'jeu', voile = enJeu && (pc.ouvert || jeu.finVue);
-  const pas = voile ? 60 : !enJeu ? 45 : tel.ouvert ? 29 : 10.5; // (l'accueil : la sonde seule, espacée, la maquette a ses propres images)
+  const pas = voile ? 60 : !enJeu ? 45 : tel.ouvert ? 29 : pasJeu; // (l'accueil : la sonde seule, espacée, la maquette a ses propres images)
   if (maintenant - dernier < pas) return;
   const tDebut = performance.now();
   const ms = maintenant - dernier;

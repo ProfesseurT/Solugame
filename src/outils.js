@@ -288,3 +288,21 @@ export function nommerDomaine(t, garder = true) {
   if (n !== DOMAINE_DEFAUT) try { window.dispatchEvent(new CustomEvent('tg-succes', { detail: 'domaine-nomme' })); } catch (_) { /* hors d'une page */ }
   return n;
 }
+
+// La cadence du jeu (main.js : boucle ; 31/12/2026). On vise 60 images/s sur un écran à 60 ou 120 Hz (une image sur deux à
+// 120 : le double chaufferait pour rien), 90 sur un écran à 90 Hz. Le seuil fixe de 10,5 ms entre deux images tombait juste
+// pour ces trois-là, mais donnait 50 images/s sur un écran à 100 Hz (un rappel sur deux). On mesure donc l'intervalle de
+// l'écran (le plus court entre deux rappels, qui remonte doucement si l'écran change) et l'on prend un rappel sur k, k le
+// plus petit qui laisse au moins 9 ms : 60 Hz 60, 75 Hz 75, 90 Hz 90, 100 Hz 100, 120 Hz 60, 144 Hz 72, 165 Hz 82, 240 Hz 80.
+// Le seuil rendu est placé entre deux rappels (plus de marge qu'avant à 90 et à 120 Hz) ; une mesure aberrante retombe sur
+// le seuil d'avant. Rien d'alloué. Banc `panne` (la cadence simulée, avec gigue et horloge arrondie à la milliseconde).
+export const CADENCE = {
+  ecran: 16.7, vu: 0,
+  // maintenant : l'heure du rappel d'image ; rend l'intervalle minimal, en ms, entre deux images du jeu
+  pas(maintenant) {
+    const d = maintenant - this.vu; this.vu = maintenant;
+    this.ecran = d > 3.5 && d < this.ecran ? d : Math.min(this.ecran * 1.002, 34);
+    const k = Math.ceil(9 / this.ecran);
+    return k < 2 ? 0.63 * this.ecran : Math.max(10.5, (k - 0.37) * this.ecran);
+  },
+};
