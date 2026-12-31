@@ -28,7 +28,7 @@ export const boutDeVue = q => q.brume[1] * BRUME_PLEINE + 40;
 // post : le niveau du post-traitement (rendu.js) : 0 rien, 1 halo, étalonnage et vignette, 2 la netteté en plus, 3
 // ce qui lit la profondeur en plus (l'occlusion ambiante...), 4 le même, plus fin. Sur téléphone, le post-traitement ne sert qu'au palier haut (appliquer).
 // (bas : les paliers sans carte d'ombre ni relief des matières, minimal et faible ; ce qui disait « au palier faible » le lit)
-const ORDRE_Q = ['minimal', 'faible', 'moyen', 'haut', 'ultra'], I_FAIBLE = 1;
+const ORDRE_Q = ['minimal', 'faible', 'moyen', 'haut', 'ultra'], I_FAIBLE = 1, REMONTEE = 30;
 // un rendu logiciel (pas de carte graphique, ou son pilote refusé par le navigateur : SwiftShader, llvmpipe, « Basic Render
 // Driver ») : chaque pixel est calculé par le processeur, on part du palier le plus bas
 export function renduLogiciel(gl) {
@@ -61,7 +61,7 @@ export class Paliers {
     this.pret = false; this.nCompil = 0;
     // sonde : coût réel d'une image, mesuré pendant l'accueil ; dyn : résolution adaptative ensuite
     this.sonde = { n: 0, v: [], tours: 0, finie: !!this.forcee };
-    this.dyn = { n: 0, bon: 0, essai: 0, bloque: 0, lent: 0, alerte: 0, calme: 0 };
+    this.dyn = { n: 0, bon: 0, essai: 0, bloque: 0, lent: 0, alerte: 0, calme: 0, haut: -1, marge: 0, remonte: false, ferme: false }; // (haut, marge, remonte, ferme : la remontée, adapter)
     this.px = new Uint8Array(4);
   }
 
@@ -184,17 +184,34 @@ export class Paliers {
       d.bon = 0;
       if (d.essai > 0) { d.bloque = 15; d.essai = 0; } // la dernière hausse était de trop : on n'y revient pas tout de suite
       if (this.ratio > q.ratioMin + 0.01) this.changerRatio(Math.max(q.ratioMin, this.ratio * 0.87));
-      else if (++d.lent >= 3 && ORDRE_Q.indexOf(q.nom) > 0) { d.lent = 0; this.appliquer(QUALITES[ORDRE_Q[ORDRE_Q.indexOf(q.nom) - 1]]); }
+      else if (++d.lent >= 3 && ORDRE_Q.indexOf(q.nom) > 0) {
+        const i = ORDRE_Q.indexOf(q.nom);
+        // (la remontée, plus bas : on retient d'où l'on descend ; redescendre après être remonté la ferme pour la séance)
+        if (d.remonte) d.ferme = true; else if (i > d.haut) d.haut = i;
+        d.lent = 0; d.marge = 0; this.appliquer(QUALITES[ORDRE_Q[i - 1]]);
+      }
     } else {
       d.lent = 0;
       d.essai = Math.max(0, d.essai - 1);
       if (cout < 12) { if (++d.bon >= 2 && d.bloque <= 0 && this.ratio < this.ratioMaxEff - 0.01) { this.changerRatio(Math.min(this.ratioMaxEff, this.ratio * 1.1)); d.bon = 0; d.essai = 2; } }
       else d.bon = 0;
       d.alerte = 0;
+      // La remontée (31/12/2026, l'audit du moteur : un passage lourd faisait descendre le palier pour toute la séance). Une
+      // règle prudente : seulement vers un palier d'où l'on est descendu en jeu (jamais plus haut que ce que la sonde avait
+      // choisi : ses programmes ont déjà servi), seulement là où rien ne se recompile (memeProgrammes), la résolution revenue
+      // à son maximum, et la marge que la sonde demande pour monter (5 ou 6,5 ms) tenue REMONTEE mesures de suite (trois
+      // minutes au calme) ; redescendre après une remontée la ferme jusqu'au rechargement : jamais d'aller-retour.
+      const i = ORDRE_Q.indexOf(q.nom);
+      if (i < d.haut && !d.ferme && cout < (q.bas ? 5 : 6.5) && this.ratio >= this.ratioMaxEff - 0.01 && this.memeProgrammes(i, i + 1)) {
+        if (++d.marge >= REMONTEE) { d.marge = 0; d.remonte = true; this.c.mesures.remontee = (this.c.mesures.remontee || '') + ORDRE_Q[i + 1] + ' ; '; this.appliquer(QUALITES[ORDRE_Q[i + 1]]); }
+      } else d.marge = 0;
     }
     // (rien n'a changé trois fois de suite : la mesure, qui fait attendre la carte graphique, s'espace à 6 s)
     d.calme = this.ratio === r0 && this.q === q0 && cout <= 20 ? d.calme + 1 : 0;
   }
+  // deux paliers qui partagent leurs programmes (appliquer ne recompile que si la carte d'ombre s'allume ou s'éteint : minimal et
+  // faible d'un côté, moyen, haut et ultra de l'autre ; le type d'ombre et le relief des matières ne dépendent que de l'appareil)
+  memeProgrammes(a, b) { return !QUALITES[ORDRE_Q[a]].ombres === !QUALITES[ORDRE_Q[b]].ombres; }
   // dessine une image du jeu : les premières compilent les shaders, puis la sonde mesure, ensuite la résolution s'adapte
   // (une image mesurée toutes les 120). tDebut : début du calcul de l'image (pour compter le calcul avec le rendu)
   rendreImage(rendre, tDebut) {

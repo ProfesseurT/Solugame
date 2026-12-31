@@ -46,3 +46,5 @@ Quarante bancs (dont `rejouercaisse`, `musique`, `quartier`, `tunnel`, `car`, de
 - (28/12/2026) `croix` en plus (le faubourg de la Croix), avant `faubourgs`.
 (28/12/2026) Le banc `ilot` (l'îlot des Vendangeurs, 1280 x 720) est dans la liste, avant `gps`.
 - (27/12/2026) `tousvehicules` (l'inventaire de la scène et l'essai de chaque véhicule, une dizaine de minutes : le plus long) et `electrique`, avant `carrosseries`.
+
+- (31/12/2026) `panne` (la robustesse : panne.md) en plus, juste avant `fermeture`.

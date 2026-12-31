@@ -9,6 +9,18 @@
 import { eur, majuscule, D, domaine, lierDomaine } from './outils.js';
 
 export const VERSION = 'Démo 1.0';
+// La version de la page : l'empreinte de ce qui est construit, posée par scripts/build.mjs à la place de ce mot (les Réglages du
+// téléphone, la carte d'erreur, la balise meta « version » ; scripts/publie.mjs la relit en ligne). Lu depuis src/, le mot reste.
+export const EMPREINTE = 'empreinte-de-la-page';
+// Le garde-fou (panne.js, 31/12/2026) : le jeu arrêté sur une erreur, la carte graphique reprise par le système, le
+// navigateur qui ne garde rien (sauvegarde.js : refuse). Des mots simples, rien de technique.
+export const PANNE = {
+  boucle: { titre: 'Le jeu s\'est arrêté', texte: 'Une erreur l\'a interrompu. Votre partie s\'enregistre toute seule : rechargez la page, puis « Continuer ».' },
+  demarrage: { titre: 'Le jeu n\'a pas pu démarrer', texte: 'Une erreur a interrompu le chargement. Rechargez la page ; si cela recommence, essayez un autre navigateur.' },
+  affichage: { titre: 'L\'affichage s\'est interrompu', texte: 'Votre appareil a repris la carte graphique. Le jeu se recharge dès que l\'affichage revient ; « Continuer » reprendra votre partie.', tard: 'Votre appareil a repris la carte graphique et ne la rend pas. Rechargez la page, puis « Continuer ».' },
+  recharger: 'Recharger',
+  stockage: { titre: 'Partie non enregistrée', texte: 'Ce navigateur ne garde rien (navigation privée ou mémoire pleine).' },
+};
 
 // Prévente du registre phyto : 4,99 € HT/mois jusqu'au 31/12/2026, ensuite 9,99 € HT/mois.
 export const PREVENTE_FIN = Date.UTC(2026, 11, 31, 23, 0, 0); // 1er janvier 2027, 0 h, heure de Paris

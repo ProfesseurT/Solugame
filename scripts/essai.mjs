@@ -385,6 +385,13 @@
 //             QUALITE=faible|moyen|haut impose un palier
 //   apparitions le paysage qui apparaît en roulant : ce qui change d'un coup, compté en pixels (QUALITE, TRAJET, DETAIL,
 //             MESURE) ; ENVOIS=1 : ce qui part à la carte graphique à chaque image
+//   panne     la robustesse (31/12/2026 ; panne.js, sauvegarde.js, qualite.js, outils.js CADENCE, build.mjs, publie.mjs) : la
+//             page (sa version, la politique sans serveur local, les en-têtes de Cloudflare, le contraste du pied de l'accueil),
+//             la cadence simulée sur neuf écrans, la migration d'une sauvegarde, une erreur isolée puis répétée dans la boucle
+//             (la carte, la partie gardée, « Recharger », « Continuer »), une erreur à la construction, la carte graphique
+//             perdue puis rendue, le stockage refusé (prévenu une fois), le palier qui remonte (1280x720 ;
+//             PARTIE=page,cadence,migration,boucle,demarrage,contexte,stockage,palier ;
+//             DEFAUT=cadence|migration|sourd|demarrage|contexte|stockage|palier|allerretour ; HTML= : une page d'avant)
 //   budget    le garde-fou du moteur : à points de vue et paliers fixes (moyen en 1280 x 720, faible en 390 x 844), les appels
 //             de dessin, les triangles, la mémoire, les allocations par image et la construction sous leurs plafonds ;
 //             BUDGET_MESURE=1 donne la table des plafonds à recopier (mesures et marge) sans rien faire échouer
@@ -435,6 +442,10 @@ if (scenario === 'prevente' || scenario === 'outils') await page.evaluateOnNewDo
   class Horloge extends R { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } }
   window.Date = Horloge;
 });
+// (31/12/2026) La politique de sécurité de la page n'autorise plus la musique d'un serveur local (build.mjs) : les bancs qui la
+// servent eux-mêmes à une page ouverte en fichier (serveurMusique) lèvent la politique, eux seuls.
+const SANS_CSP = ['musique', 'lissage-rendu'].includes(scenario) || !!process.env.MUSIQUE;
+if (SANS_CSP) await page.setBypassCSP(true);
 // (HTML : une autre page construite, pour comparer avant et après ; AA=0 ou 1 : l'anticrénelage imposé)
 await page.goto('file://' + (process.env.HTML || join(root, 'index.html')) + '?' + [process.env.QUALITE ? 'qualite=' + process.env.QUALITE : '', process.env.AA ? 'aa=' + process.env.AA : ''].filter(Boolean).join('&'), { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction(() => window.CL, { timeout: 180000 }); // (sous la charge des bancs en parallèle, le démarrage peut dépasser une minute)
@@ -24483,6 +24494,183 @@ log.push([`palier haut : le post-traitement est actif (niveau ${P.niveau}, ${P.p
   }
 }
 
+
+if (scenario === 'panne') {
+  // La robustesse du moteur et du déploiement (31/12/2026, l'audit : MOT-1 à MOT-7, STK-3, STK-4, STK-14). Chaque partie
+  // recharge la page ; les erreurs qu'on provoque exprès (« essai-panne ») sont ôtées du compte à la fin.
+  const { readFileSync } = await import('node:fs');
+  const DEFAUT = process.env.DEFAUT || '', PARTS = (process.env.PARTIE || 'page,cadence,migration,boucle,demarrage,contexte,stockage,palier').split(',');
+  const FICHIER = process.env.HTML || join(root, 'index.html'), ADR = 'file://' + FICHIER;
+  const html = readFileSync(FICHIER, 'utf8');
+  const version = (/<meta name="version" content="([0-9a-f]{7})">/.exec(html) || [])[1];
+  const T = (await import('file://' + join(root, 'src', 'textes.js'))).PANNE;
+  const pret = () => page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+  const aller = async () => { await page.goto(ADR + '?meteo=beau', { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => window.CL, { timeout: 180000 }); };
+  const attente = ms => new Promise(r => setTimeout(r, ms));
+  const carte = () => ev(() => { const d = document.querySelector('#panne'), q = s => d.querySelector(s); return { ouverte: d.open, titre: q('#pn-h').textContent, texte: q('#pn-t').textContent, bouton: !q('#pn-recharger').hidden && q('#pn-recharger').textContent, v: q('#pn-v').textContent, piece: d.classList.contains('piece'), bt: q('#pn-recharger').className }; });
+
+  if (PARTS.includes('page')) {
+    // 0. la page construite : sa version (l'empreinte, la même dans la balise et dans le script), la politique de sécurité
+    //    sans serveur local, les en-têtes de Cloudflare Pages (leur syntaxe, rien qui interdise un cadre), wrangler épinglé
+    const csp = (/Content-Security-Policy" content="([^"]*)"/.exec(html) || [])[1] || '';
+    ok(!!version && html.split(version).length >= 3 && !html.includes('empreinte-de-la-page'), `la page porte sa version (${version}) : la balise meta et le script disent pareil, le mot de textes.js n'y est plus`);
+    ok(/media-src 'self' blob: https:\/\/tournee-generale-solumatic\.pages\.dev(;|$)/.test(csp) && !/127\.0\.0\.1|localhost/.test(csp), `la politique de sécurité n'autorise plus de serveur local (${(/media-src[^;]*/.exec(csp) || [''])[0]})`);
+    const pub = readFileSync(join(root, 'scripts', 'publie.mjs'), 'utf8'), H = (/const EN_TETES = `([^`]*)`/.exec(pub) || [])[1] || '';
+    const L = H.split('\n').filter(l => l && !l.startsWith('#')), regles = L.filter(l => l.startsWith('/')), mal = L.filter(l => !/^\/[\w.*\/-]*$/.test(l) && !/^ {2}[A-Za-z-]+: \S.*$/.test(l));
+    ok(regles.length >= 2 && regles.length <= 100 && mal.length === 0 && L.every(l => l.length < 2000) && L[0] === '/*', `les en-têtes de Cloudflare Pages : ${regles.length} règles bien formées (une adresse, puis ses en-têtes en retrait)${mal.length ? ' ; mal formées : ' + JSON.stringify(mal) : ''}`);
+    ok(/X-Content-Type-Options: nosniff/.test(H) && /Referrer-Policy: /.test(H) && /Permissions-Policy: .*camera=\(\).*microphone=\(\).*geolocation=\(\)/.test(H) && !/x-frame-options|frame-ancestors/i.test(H) && !/\/\*\n(  .*\n)*  Cache-Control/.test(H) && !/immutable/.test(H),
+      'nosniff, la politique du référent, les capteurs fermés ; ni X-Frame-Options ni frame-ancestors ; la page elle-même sans cache, rien d\'« immutable »');
+    ok(/WRANGLER = 'wrangler@\d+\.\d+\.\d+'/.test(pub) && !/'wrangler',/.test(pub), 'wrangler épinglé à une version précise');
+    // le contraste du petit texte au pied de l'accueil, mesuré sur ce qui s'affiche (la couleur du texte, le fond du premier parent peint)
+    await pret();
+    const K = await ev(() => {
+      const rvb = c => (c.match(/[\d.]+/g) || []).map(Number), lum = c => { const [r, g, b] = c.slice(0, 3).map(x => x / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const fond = e => { for (; e; e = e.parentElement) { const c = rvb(getComputedStyle(e).backgroundColor); if (c.length === 3 || c[3] > 0.99) return c; } return [255, 255, 255]; };
+      return [...document.querySelectorAll('.acc-pied .version, .acc-pied .version a, .acc-plus button, .acc-plus a')].filter(e => e.offsetParent && e.textContent.trim()).map(e => { const a = lum(rvb(getComputedStyle(e).color)), b = lum(fond(e)); return [e.id || e.className, parseFloat(getComputedStyle(e).fontSize), Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 100) / 100]; });
+    });
+    ok(K.length >= 1 && K.every(k => k[2] >= 4.5), `le petit texte du pied de l'accueil : ${K.map(k => `${k[0]} ${k[1]} px ${k[2]} pour 1`).join(', ')} (4,5 au moins)`);
+  }
+
+  if (PARTS.includes('cadence')) {
+    // 1. la cadence (outils.js : CADENCE), simulée : les rappels d'un écran, avec une gigue et une horloge arrondie à la
+    //    milliseconde (Safari), 12 s dont 10 comptées ; le jeu fait une image quand le seuil rendu est passé
+    const { CADENCE } = await import('file://' + join(root, 'src', 'outils.js'));
+    const sim = (hz, { gigue = 0, arrondi = false } = {}) => {
+      CADENCE.ecran = 16.7; CADENCE.vu = 0; let t = 1000, dernier = 0, n = 0, g = 12345, t0 = 0, prev = 0, long = 0; const I = 1000 / hz;
+      for (let i = 0; i < hz * 12; i++) {
+        g = (g * 1103515245 + 12345) & 0x7fffffff; t += I; let m = t + (g / 0x7fffffff - 0.5) * 2 * gigue; if (arrondi) m = Math.round(m);
+        const pas = DEFAUT === 'cadence' ? 10.5 : CADENCE.pas(m);
+        if (m - dernier < pas) continue;
+        if (i > hz * 2) { if (!t0) t0 = m; else { n++; long = Math.max(long, m - prev); } prev = m; }
+        dernier = m;
+      }
+      return [Math.round(n / (prev - t0) * 10000) / 10, Math.round(long * 10) / 10];
+    };
+    const VEUT = { 50: 50, 60: 60, 75: 75, 90: 90, 100: 100, 120: 60, 144: 72, 165: 82.5, 240: 80 }, net = {}, gig = {}, arr = {};
+    for (const hz of Object.keys(VEUT)) { net[hz] = sim(+hz); gig[hz] = sim(+hz, { gigue: 0.6 }); arr[hz] = sim(+hz, { arrondi: true }); }
+    ok(Object.keys(VEUT).every(hz => Math.abs(net[hz][0] - VEUT[hz]) < 0.6), `la cadence selon l'écran : ${Object.keys(VEUT).map(hz => `${hz} Hz ${net[hz][0]}`).join(', ')} images/s (100 Hz : 100, plus 50)`);
+    ok([60, 90, 120].every(hz => Math.abs(gig[hz][0] - VEUT[hz]) < 0.6 && gig[hz][1] < 1000 / VEUT[hz] + 1.3) && [60, 90, 120].every(hz => Math.abs(arr[hz][0] - VEUT[hz]) < 0.6),
+      `à 60, 90 et 120 Hz, avec 0,6 ms de gigue ou une horloge à la milliseconde : ${[60, 90, 120].map(hz => `${hz} Hz ${gig[hz][0]} et ${arr[hz][0]} images/s, la plus longue ${gig[hz][1]} ms`).join(' ; ')} (aucune image sautée)`);
+  }
+
+  if (PARTS.includes('migration')) {
+    // 2. la migration d'une sauvegarde (sauvegarde.js : migrer), prête sans changer V : une table d'essai, de la version 1 à la 3
+    globalThis.localStorage ||= { getItem: () => null, setItem() {}, removeItem() {} };
+    const { migrer } = await import('file://' + join(root, 'src', 'sauvegarde.js'));
+    const TABLE = DEFAUT === 'migration' ? {} : { 1: { jeu: o => ({ ...o, gagnees: { ...o.gagnees, mise: true } }) }, 2: { jeu: o => ({ ...o, partie: o.partie && { ...o.partie, neuf: 1 } }) } };
+    const v1 = { v: 1, gagnees: { tournee: true }, partie: { mission: 'traitement', minutes: 2000 } }, a = migrer(v1, 'jeu', 3, TABLE), b = migrer({ v: 1, r: {} }, 'restos', 3, TABLE);
+    ok(a.v === 3 && a.gagnees.tournee === true && a.gagnees.mise === true && a.partie.neuf === 1 && a.partie.minutes === 2000 && v1.v === 1 && !('neuf' in v1.partie), `une partie de la version 1 relue par une page de la version 3 : migrée pas à pas, rien de perdu (${JSON.stringify(a)}), l'originale intacte`);
+    ok(b.v === 3 && !!b.r, 'une sorte que le passage ne nomme pas garde sa forme et prend la version');
+    ok(migrer({ v: 4, x: 1 }, 'jeu', 3, TABLE).v === 4 && migrer({ v: 1 }, 'jeu', 3, { 2: {} }).v === 1 && migrer({ v: 1 }, 'jeu', 2, { 1: { jeu: () => { throw new Error('x'); } } }).v === 1 && migrer(null, 'jeu', 3, TABLE) === null && migrer({ v: '1' }, 'jeu', 3, TABLE).v === '1',
+      'sans chemin (plus récente que la page, passage manquant, passage qui échoue, pas une sauvegarde) : rendue telle quelle, donc ignorée comme avant');
+    const c = { v: 1, gagnees: {} }; ok(migrer(c, 'jeu') === c, 'aujourd\'hui (V = 1, aucun passage) : rien ne change');
+  }
+
+  if (PARTS.includes('boucle')) {
+    // 3. une erreur dans la boucle : isolée, rien ne se coupe ; répétée, la carte, la partie gardée, « Recharger », « Continuer »
+    await aller(); await ev(() => { localStorage.clear(); }); await aller();
+    await ev(D => { CL.jouer(); CL.step(30); localStorage.removeItem('tournee-generale-partie'); if (D === 'sourd') CL.panne.rate = () => false; }, DEFAUT);
+    await page.waitForFunction(() => CL.paliers.pret, { timeout: 120000 });
+    const i0 = await ev(() => { const m = CL.meteo.objet, f = m.maj; window.__n = 1; window.__maj = f; m.maj = function (...a) { if (window.__n > 0) { window.__n--; throw new Error('essai-panne'); } return f.apply(this, a); }; return CL.renderer.info.render.frame; });
+    await page.waitForFunction(() => window.__n === 0, { timeout: 60000 }); await attente(900);
+    const un = await ev(() => ({ arret: CL.panne.arret, n: CL.panne.n, ouverte: document.querySelector('#panne').open, image: CL.renderer.info.render.frame, refuse: CL.SAUVE.refuse, ban: document.querySelector('#banniere').classList.contains('vu') && document.querySelector('#ban-t').textContent }));
+    ok(!un.arret && !un.ouverte && un.image > i0 + 3 && un.n === 0, `une erreur isolée ne coupe rien : la boucle continue (${un.image - i0} images depuis), pas de carte`);
+    ok(erreurs.some(e => /essai-panne/.test(e)), 'elle est écrite dans la console');
+    ok(!un.refuse && un.ban !== T.stockage.titre, 'un navigateur qui garde la partie : aucun avertissement');
+    // (répétée dans la mise à jour : l'enregistrement périodique, sur la même ligne, ne passe plus ; la partie gardée vient du garde-fou)
+    // (à un moment sûr : la mission stable, aucun geste ; sinon le garde-fou, à raison, n'enregistre pas)
+    await ev(() => { for (let k = 0; k < 60 && !CL.sauver(); k++) CL.step(60); localStorage.removeItem('tournee-generale-partie'); window.__n = 1e9; });
+    let vue = true; try { await page.waitForFunction(() => document.querySelector('#panne').open, { timeout: 30000 }); } catch (_) { vue = false; }
+    const c1 = await carte(), ap = await ev(() => ({ arret: CL.panne.arret, image: CL.renderer.info.render.frame, m: CL.jeu.minutes, partie: (() => { try { return JSON.parse(localStorage.getItem('tournee-generale-partie')).partie; } catch (_) { return null; } })() }));
+    await attente(700); const fige = await ev(() => ({ image: CL.renderer.info.render.frame, m: CL.jeu.minutes }));
+    ok(vue && ap.arret && c1.ouverte && c1.titre === T.boucle.titre && c1.texte === T.boucle.texte && c1.bouton === T.recharger, `une erreur à chaque image : la boucle s'arrête et la carte le dit (« ${c1.titre} », « ${c1.bouton} »)`);
+    ok(c1.piece && /\bbt\b/.test(c1.bt) && /\brose\b/.test(c1.bt), 'la carte est une pièce du jeu, son bouton la pièce rosée');
+    ok(!!version && c1.v.includes(version), `elle porte la version de la page (« ${c1.v} »)`);
+    ok(!!ap.partie && ap.partie.mission === 'tournee' && Number.isFinite(ap.partie.minutes), `la partie est enregistrée par le garde-fou (${ap.partie ? 'tournée, minute ' + Math.round(ap.partie.minutes) : 'rien'})`);
+    ok(fige.image === ap.image && fige.m === ap.m, 'plus rien ne tourne derrière la carte (ni image, ni heure du jeu)');
+    await capture('panne-boucle');
+    if (vue) {
+      await Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }), page.click('#pn-recharger')]); await pret();
+      const r = await ev(() => ({ t: document.querySelector('#jouer-t').textContent, ouverte: document.querySelector('#panne').open }));
+      ok(r.t === 'Continuer' && !r.ouverte, `« Recharger » : la page revient, sans carte, et propose « ${r.t} »`);
+    }
+  }
+
+  if (PARTS.includes('demarrage')) {
+    // 4. une erreur pendant la construction (l'observateur de taille qui lève, au milieu de demarrer) : la carte, pas « Chargement » pour toujours
+    const p2 = await navigateur.newPage(); const E2 = []; p2.on('pageerror', e => E2.push(e.message));
+    await p2.evaluateOnNewDocument(D => {
+      window.ResizeObserver = function () { throw new Error('essai-panne-demarrage'); };
+      if (D === 'demarrage') addEventListener('DOMContentLoaded', () => document.querySelector('#panne')?.remove());
+    }, DEFAUT);
+    await p2.goto(ADR, { waitUntil: 'load', timeout: 120000 });
+    let vue = true; try { await p2.waitForFunction(() => document.querySelector('#panne')?.open, { timeout: 120000 }); } catch (_) { vue = false; }
+    const c2 = vue ? await p2.evaluate(() => { const d = document.querySelector('#panne'), q = s => d.querySelector(s); return { titre: q('#pn-h').textContent.replace(/\u00a0/g, ' '), texte: q('#pn-t').textContent.replace(/\u00a0/g, ' '), bouton: !q('#pn-recharger').hidden, charge: document.querySelector('#jouer').classList.contains('charge'), erreur: document.querySelector('#erreur').hidden }; }) : {};
+    ok(vue && c2.titre === T.demarrage.titre && c2.texte === T.demarrage.texte && c2.bouton && c2.erreur, `une erreur pendant la construction : la carte (« ${c2.titre} ») et « Recharger », au lieu de « Chargement » pour toujours${vue ? '' : ' (aucune carte)'}`);
+    ok(E2.some(m => /essai-panne-demarrage/.test(m)), 'l\'erreur remonte toujours (la console, les bancs)');
+    if (vue) await p2.screenshot({ path: join(sortie, 'panne-demarrage.jpg'), type: 'jpeg', quality: 85 });
+    await p2.close();
+  }
+
+  if (PARTS.includes('contexte')) {
+    // 5. la carte graphique reprise par le système : plus rien n'avance, la carte le dit ; « Recharger » si elle ne revient pas ; rendue, la page se recharge
+    await aller(); await ev(D => { CL.jouer(); CL.step(30); if (D === 'contexte') CL.panne.perdu = () => {}; }, DEFAUT);
+    await page.waitForFunction(() => CL.paliers.pret, { timeout: 120000 }); await attente(300);
+    await ev(() => { window.__ext = CL.renderer.getContext().getExtension('WEBGL_lose_context'); window.__ext.loseContext(); });
+    let vue = true; try { await page.waitForFunction(() => document.querySelector('#panne').open, { timeout: 20000 }); } catch (_) { vue = false; }
+    const c3 = await carte(), m0 = await ev(() => CL.jeu.minutes); await attente(1200); const m1 = await ev(() => ({ m: CL.jeu.minutes, perdu: CL.renderer.getContext().isContextLost(), sans: CL.panne.sansCarte }));
+    ok(vue && m1.perdu && m1.sans && c3.titre === T.affichage.titre && c3.texte === T.affichage.texte && c3.bouton === false, `la carte graphique perdue : la carte le dit (« ${c3.titre} »), sans bouton d'abord`);
+    ok(m1.m === m0, `le jeu n'avance plus à l'aveugle (l'heure du jeu : ${m0.toFixed(2)} puis ${m1.m.toFixed(2)})`);
+    await attente(3600); const c4 = await carte();
+    ok(c4.bouton === T.recharger && c4.texte === T.affichage.tard, `au bout de quatre secondes sans retour : « ${c4.bouton} »`);
+    await capture('panne-affichage');
+    const [nav] = await Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 120000 }).then(() => true, () => false), ev(() => { window.__ext.restoreContext(); })]);
+    ok(nav, 'la carte graphique rendue : la page se recharge toute seule'); await page.waitForFunction(() => window.CL, { timeout: 180000 });
+  }
+
+  if (PARTS.includes('stockage')) {
+    // 6. le navigateur qui refuse d'écrire (mémoire pleine, navigation privée stricte) : le jeu marche, le joueur est prévenu une fois
+    const p3 = await navigateur.newPage(); const E3 = []; p3.on('pageerror', e => E3.push(e.message));
+    await p3.evaluateOnNewDocument(() => { Storage.prototype.setItem = function () { throw new DOMException('plein', 'QuotaExceededError'); }; });
+    await p3.goto(ADR + '?meteo=beau', { waitUntil: 'load', timeout: 120000 }); await p3.waitForFunction(() => window.CL, { timeout: 180000 });
+    const s = await p3.evaluate((D, titre) => {
+      if (D === 'stockage') CL.panne.stockage = () => {};
+      const b = document.querySelector('#banniere'), vu = () => b.classList.contains('vu') && document.querySelector('#ban-t').textContent === titre;
+      CL.jouer(); CL.step(30); const r = { avant: vu() };
+      for (let k = 0; k < 40 && !vu(); k++) { CL.sauver(); if (!vu()) CL.step(30); } r.refuse = CL.SAUVE.refuse; r.un = vu(); r.sous = document.querySelector('#ban-s').textContent;
+      CL.step(700); r.parti = !b.classList.contains('vu'); CL.sauver(); CL.step(5); r.deux = vu(); r.joue = CL.etat === 'jeu';
+      return r;
+    }, DEFAUT, T.stockage.titre);
+    ok(s.refuse && !s.avant && s.un && s.sous === T.stockage.texte, `le navigateur refuse d'écrire : le joueur est prévenu (« ${T.stockage.titre} », « ${s.sous} »)`);
+    ok(s.parti && !s.deux && s.joue && E3.length === 0, `une seule fois (l'enregistrement suivant ne le redit pas), et le jeu se joue (${E3.length} erreur)`);
+    await p3.close();
+  }
+
+  if (PARTS.includes('palier')) {
+    // 7. le palier qui remonte (qualite.js : adapter), des coûts imposés : lents (30 ms), puis une longue marge (3 ms)
+    await aller(); await ev(() => { CL.jouer(); CL.step(30); CL.paliers.forcer('haut'); CL.paliers.forcee = null; });
+    await page.waitForFunction(() => CL.paliers.pret, { timeout: 180000 }); await attente(1500);
+    const lire = () => ev(() => ({ nom: CL.paliers.q.nom, compil: CL.paliers.nCompil, prog: CL.renderer.info.programs.length, ratio: CL.paliers.ratio, max: CL.paliers.ratioMaxEff }));
+    const pousser = (cout, n, jusqua) => ev((cout, n, jusqua) => { const P = CL.paliers; let k = 0; while (k < n && P.q.nom !== jusqua) { P.adapter(cout); k++; } return k; }, cout, n, jusqua || '');
+    await ev(D => { if (D === 'palier') CL.paliers.memeProgrammes = () => true; if (D === 'allerretour') Object.defineProperty(CL.paliers.dyn, 'ferme', { get: () => false, set() {} }); }, DEFAUT);
+    const h0 = await lire();
+    const kd = await pousser(30, 80, 'moyen'); await attente(1200); const m0 = await lire();
+    ok(h0.nom === 'haut' && m0.nom === 'moyen' && m0.compil === h0.compil, `des mesures lentes : du palier haut au palier moyen en ${kd} mesures, sans rien recompiler`);
+    const k29 = await pousser(3, 20, 'haut'), aTemps = await lire(); const kr = k29 + await pousser(3, 300, 'haut'); await attente(1500); const h1 = await lire();
+    ok(aTemps.nom === 'moyen' && h1.nom === 'haut' && kr >= 30 && kr <= 60, `une longue marge (3 ms à chaque mesure, la résolution revenue à son maximum) : remonté au palier haut à la ${kr}e mesure, pas avant la 30e`);
+    ok(h1.compil === h0.compil && h1.prog <= h0.prog, `la remontée ne recompile rien (compilations ${h0.compil} puis ${h1.compil}, programmes ${h0.prog} puis ${h1.prog})`);
+    await pousser(30, 80, 'moyen'); const k2 = await pousser(3, 400, 'haut'), m2 = await lire();
+    ok(m2.nom === 'moyen' && k2 === 400, 'redescendu après une remontée : plus de remontée de la séance, même après 400 mesures au calme (jamais d\'aller-retour)');
+    // (vers le palier faible, la carte d'ombre s'éteint : remonter recompilerait, on n'y remonte pas ; du minimal au faible, si)
+    await ev(() => { const P = CL.paliers; Object.assign(P.dyn, { haut: -1, marge: 0, remonte: false, lent: 0, alerte: 0 }); try { P.dyn.ferme = false; } catch (_) { /* (le défaut) */ } });
+    await pousser(30, 80, 'faible'); await page.waitForFunction(() => CL.paliers.pret, { timeout: 180000 }); const f0 = await lire();
+    const k3 = await pousser(3, 300, 'moyen'), f1 = await lire();
+    ok(f0.nom === 'faible' && f1.nom === 'faible' && k3 === 300 && f1.compil === f0.compil, `du palier faible, on ne remonte pas au moyen (il faudrait recompiler) : 300 mesures au calme, toujours ${f1.nom}`);
+    await pousser(30, 80, 'minimal'); const n0 = await lire(); const k4 = await pousser(3, 300, 'faible'); const n1 = await lire(); const k5 = await pousser(3, 300, 'moyen'), n2 = await lire();
+    ok(n0.nom === 'minimal' && n1.nom === 'faible' && k4 >= 30 && n1.compil === n0.compil && n2.nom === 'faible' && k5 === 300, `du minimal, on remonte au faible (à la ${k4}e mesure, sans recompiler), pas plus haut`);
+  }
+  for (let i = erreurs.length - 1; i >= 0; i--) if (/essai-panne|Context Lost|CONTEXT_LOST|context lost/i.test(erreurs[i])) erreurs.splice(i, 1);
+}
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)
 try { console.log('heure du jeu à la fin : ' + await ev(() => (CL.jeu ? `jour ${Math.floor(CL.jeu.minutes / 1440)}, ${CL.jeu.heureTxt}` : '?'))); } catch (_) { /* page fermée */ }

@@ -31,6 +31,7 @@ import { remorque, Attelage, peutAtteler, etapesAttelerAide, etapesDeteler, habi
 import { Traitement } from './mission2.js';
 import { Habillage } from './mission3.js';
 import { son } from './audio.js';
+import { CADENCE } from './outils.js'; // (la cadence d'après l'écran : boucle)
 import { hasard, lisse, $, ouvert, ouvertLe, dateJeu, jourDe, heureDe, majuscule, typographie, quandDomaine, nomDomaine, nommerDomaine, domaine } from './outils.js';
 import { Pilote, Secours, croisiere } from './pilote.js';
 import { Gestes, pileCartons } from './gestes.js';
@@ -103,6 +104,7 @@ import { Envois } from './envois.js';
 import { Chargement, pause } from './chargement.js';
 import { creerMaquette, batirMaquette } from './maquette.js';
 import { peindreIcone, peindreNom } from './lettres.js';
+import { PANNE } from './panne.js'; // (le garde-fou : une erreur qui se répète, la carte graphique perdue, le stockage refusé)
 
 /* Tout ce qui suit se fait dans demarrer(), une fonction asynchrone (Teddy, 12/12/2026 : « barre de chargement au début pour
    éviter d'attendre pour rien ») : la construction du monde s'arrête de temps en temps (await charge.etape(...)) pour que le
@@ -3688,17 +3690,28 @@ const envois = new Envois(renderer, scene, camera); // (ce qui approche part à 
 let envoyer = false; // (les envois étalés tournent : en jeu, dehors)
 const rendre = () => { const e = envoyer = etat === 'jeu' && !jeu.dedans && !isoles; if (e) envois.avant(paliers.q); renderer.render(scene, camera); if (e) envois.apres(); };
 
+// (31/12/2026) Le seuil de 10,5 ms en jeu est devenu une mesure de l'écran (outils.js : CADENCE) : mêmes cadences à 60, 90 et
+// 120 Hz, et 100 images/s au lieu de 50 sur un écran à 100 Hz.
 // Cadence : 60 images/s sur un écran à 60 ou 120 Hz (une image sur deux à 120 : le double chaufferait pour rien), 90 sur un
 // écran à 90 Hz (le seuil était à 12,5 ms : une image sur deux y passait, 45 images/s seulement), 30 sur l'accueil et derrière le téléphone, 15 derrière le PC et la carte de fin (monde voilé et
 // ralenti). Seuils en ms un peu sous l'intervalle visé : on reste calé sur la synchro de l'écran.
 let dernier = performance.now();
+// Le garde-fou (panne.js, 31/12/2026) : une erreur dans une image ne fige plus le jeu en silence. Une image ratée de temps
+// en temps ne coupe rien ; une erreur qui revient à chaque image (une trentaine de suite) arrête la boucle, la partie
+// enregistrée si le moment est sûr, et une carte propose de recharger. Une image sautée (uneImage rend false) ne compte pas.
 function boucle(maintenant) {
+  if (PANNE.arret) return;
   requestAnimationFrame(boucle);
+  try { if (uneImage(maintenant) !== false) PANNE.n = 0; } catch (e) { PANNE.rate(e); }
+}
+function uneImage(maintenant) {
   // (pas d'image : onglet caché, ou les shaders d'un nouveau palier qui compilent ; ce qui a été tapé pendant ce temps n'est pas rejoué d'un coup)
-  if (document.hidden || !paliers.pret) { dernier = maintenant; if (etat === 'jeu') { ctrl.actions.length = 0; ctrl.touchers.length = 0; } return; }
+  // (ni la carte graphique reprise par le système : rien n'avance à l'aveugle)
+  const pasJeu = CADENCE.pas(maintenant); // (l'intervalle de l'écran, mesuré : outils.js)
+  if (document.hidden || !paliers.pret || PANNE.sansCarte) { dernier = maintenant; if (etat === 'jeu') { ctrl.actions.length = 0; ctrl.touchers.length = 0; } return false; }
   const enJeu = etat === 'jeu', voile = enJeu && (pc.ouvert || jeu.finVue);
-  const pas = voile ? 60 : !enJeu ? 45 : tel.ouvert ? 29 : 10.5; // (l'accueil : la sonde seule, espacée, la maquette a ses propres images)
-  if (maintenant - dernier < pas) return;
+  const pas = voile ? 60 : !enJeu ? 45 : tel.ouvert ? 29 : pasJeu; // (l'accueil : la sonde seule, espacée, la maquette a ses propres images)
+  if (maintenant - dernier < pas) return false;
   const tDebut = performance.now();
   const ms = maintenant - dernier;
   const dt = Math.min(voile ? 0.1 : 0.05, ms / 1000);
@@ -3755,7 +3768,10 @@ if (window.ResizeObserver) new ResizeObserver(retaille).observe($('jeu'));
 // La carte graphique reprise par le système (onglet longtemps en arrière-plan sur téléphone, mémoire pleine) : les textures
 // peintes ont libéré leur copie (atlas.js, modeles.js), on ne peut pas les renvoyer. La partie est enregistrée, et la page
 // rechargée au retour du contexte : « Continuer » la reprend.
-renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); sauver(); });
+// (31/12/2026) Tant qu'elle est perdue, la boucle n'avance plus rien et une carte le dit (panne.js) ; si elle ne revient pas,
+// la carte propose de recharger.
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); sauver(); PANNE.perdu(); });
+PANNE.sauver = () => sauver(); PANNE.taire = () => son.taire();
 renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 rendu.soleil = monde.soleil; // (ses rayons dans l'air : rendu.js)
 if (L.loire.eau && !tactile) rendu.miroirs.push(new Miroir(L.loire.eau, LEVEE.eau)); // (la Loire, un vrai miroir : miroir.js)
@@ -4002,6 +4018,7 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
 let tSauve = 0, objHors = null; // (objHors : l'objectif d'une tournée hors tournée, écrit par-dessus celui de la mission)
 function sauver() {
   succes.sauver(); // (le carnet, à part : ses compteurs)
+  if (SAUVE.refuse && etat === 'jeu') PANNE.stockage(hud); // (le navigateur ne garde rien : le joueur est prévenu, une fois)
   if (etat === 'jeu' && restos.rencontres.length) restos.sauver(); // (les restaurateurs du coin, à part : toujours dans un état sûr)
   if (etat !== 'jeu' || gestes.actif || chai.auChai || chai.dansChai) return;
   const M = enCours();
@@ -4009,6 +4026,7 @@ function sauver() {
   if (jeu.libre) { if (!mission.extras.some(c => c.statut === 'chargee')) SAUVE.enregistrerLibre({ mission: 'tournee', minutes: jeu.minutes, ventes: jeu.ventes, etat: {}, quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() }); return; }
   if (!M.stable) return;
   SAUVE.enregistrer({ mission: jeu.enCoursId, minutes: jeu.minutes, ventes: jeu.ventes, etat: M.instantane(), quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() });
+  if (SAUVE.refuse) PANNE.stockage(hud); // (dès la première écriture refusée)
 }
 /* Ce que la partie garde du monde (JOURNAL, lots 44 et 45, « Reste » : les voitures qu'on prend, celles qu'un choc a
    poussées, les poteaux qu'on renverse revenaient tous à leur place) : à la reprise, chacun est où on l'a laissé.
@@ -4469,7 +4487,7 @@ window.CL = {
   get ratio() { return paliers.ratio; },
   palier(nom) { paliers.forcer(nom); }, // impose un palier (essais)
   changerRatio(r) { paliers.changerRatio(r); }, // impose le rapport de pixels (essais : banc crenelage ; après palier, que rien ne le change)
-  get paliers() { return paliers; },
+  get paliers() { return paliers; }, panne: PANNE, // (le garde-fou : banc panne)
   get rendu() { return rendu; }, // (le post-traitement : rendu.js ; CL.rendu.voir coupe chaque effet)
   get etat() { return etat; },
   get joueur() { return joueur; },
@@ -4581,4 +4599,5 @@ window.CL.journees = journees; window.CL.livraisons = jeu.livraisonsMonde;
 Object.defineProperties(window.CL, { proprio: { get: () => proprio }, affiche: { get: () => affiche }, flyersPoses: { get: () => flyersPoses } });
 }
 // (une erreur du démarrage remonte comme avant, pas comme une promesse rejetée)
-demarrer().catch(e => setTimeout(() => { throw e; }));
+// (31/12/2026 : et une carte le dit, au lieu de « Chargement » pour toujours ; sans WebGL, le message de la page suffit)
+demarrer().catch(e => { if ($('erreur').hidden) PANNE.montrer('demarrage'); setTimeout(() => { throw e; }); });

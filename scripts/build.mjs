@@ -43,7 +43,16 @@ const res = await build({
   charset: 'utf8', legalComments: 'none', write: false, logLevel: 'warning',
   plugins: [allegeThree({ srcDir })],
 });
-const js = res.outputFiles[0].text.trim().replace(/<\/script/gi, '<\\/script');
+const js0 = res.outputFiles[0].text.trim().replace(/<\/script/gi, '<\\/script');
+// La version de la page (31/12/2026) : l'empreinte de ce qui est construit (les sept premiers chiffres du sha256 de la tête, du
+// CSS, du corps et du script), écrite à la place du mot de textes.js (EMPREINTE : les Réglages du téléphone, la carte
+// d'erreur) et dans une balise meta « version », qu'on lit en ligne (scripts/publie.mjs --enligne). Pas le numéro du commit :
+// index.html est dans le commit qu'il nommerait, et un build refait sans rien changer doit rendre la même page (le contrôle
+// git de verifie.mjs) ; l'empreinte, elle, ne dépend que du contenu, et `git log -S<empreinte> -- index.html` rend le commit.
+const MOT = 'empreinte-de-la-page';
+if (!js0.includes(MOT)) { await new Promise(ok => process.stderr.write('Le mot de la version (textes.js : EMPREINTE) a disparu du script.\n', ok)); process.exit(1); }
+const EMPREINTE = createHash('sha256').update([head, css, body, js0].join('\n'), 'utf8').digest('hex').slice(0, 7);
+const js = js0.replaceAll(MOT, EMPREINTE);
 // L'accueil s'affiche d'abord : le jeu (construction du monde, des personnages...) ne démarre qu'après la première image
 // de la page. Sinon l'écran reste vide pendant toute la construction (une demi-seconde à une seconde sur téléphone).
 // Filet : départ au plus tard après 300 ms (cadre caché, où requestAnimationFrame ne tourne pas).
@@ -102,7 +111,8 @@ const partageTete = [
      (le téléphone, le portable) resterait du texte, il ne ferait rien tourner. Ni eval ni new Function ;
    - les styles : la feuille de la page et les attributs style que les écrans écrivent (unsafe-inline), Google Fonts ;
    - les polices : Google Fonts ; les images : la page, data: (les icônes du CSS, l'icône de Vitisoft), blob: (la carte à
-     partager) ; la musique : la page, le site public (le jeu ouvert ailleurs), un serveur local (les bancs) ;
+     partager) ; la musique : la page, le site public (le jeu ouvert ailleurs) ; plus de serveur local depuis le 31/12/2026 :
+     `npm run serve` passe par 'self', les bancs qui servent la musique eux-mêmes lèvent la politique (essai.mjs, SANS_CSP) ;
    - un seul cadre : Tally (l'inscription) ; aucun envoi de formulaire, aucune balise base, aucun greffon ;
    - aucune requête du script (le jeu n'en fait pas : connect-src 'none' ; un script injecté n'aurait nulle part où envoyer).
    frame-ancestors ne se pose pas dans une balise meta (il faudrait un en-tête, que GitHub Pages ne permet pas) : la page peut
@@ -116,7 +126,7 @@ const CSP = [
   'style-src \'unsafe-inline\' https://fonts.googleapis.com',
   'font-src https://fonts.gstatic.com',
   'img-src \'self\' data: blob:',
-  'media-src \'self\' blob: https://tournee-generale-solumatic.pages.dev http://127.0.0.1:* http://localhost:*',
+  'media-src \'self\' blob: https://tournee-generale-solumatic.pages.dev',
   'frame-src https://tally.so',
   'connect-src \'none\'',
   'manifest-src \'self\'',
@@ -127,6 +137,7 @@ const fragment = `${head}<style>${css}</style>${body}<script>${depart}</script>\
 const page = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
   + `<meta http-equiv="Content-Security-Policy" content="${CSP}">`
   + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+  + `<meta name="version" content="${EMPREINTE}">`
   + partageTete
   + `${head}<style>${css}</style></head><body>${body}<script>${depart}</script></body></html>\n`;
 
@@ -136,4 +147,4 @@ await writeFile(join(root, 'dist', 'jeu.html'), fragment);
 await writeFile(join(root, 'index.html'), page);
 
 const ko = n => (n / 1024).toFixed(0) + ' Ko';
-console.log(`index.html ${ko(Buffer.byteLength(page))} (compressé ${ko(gzipSync(page, { level: 9 }).length)})`);
+console.log(`index.html ${ko(Buffer.byteLength(page))} (compressé ${ko(gzipSync(page, { level: 9 }).length)}), version ${EMPREINTE}`);

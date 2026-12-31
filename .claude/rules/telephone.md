@@ -35,3 +35,4 @@ Les commandes hors tournée (02/12/2026 ; mission.js `extras`) : l'écran Tourn�
 (28/12/2026) L'appli Missions en jeu libre : « Continuer » (la mission en cours) ou « Jouer », et depuis une mission « Rejoindre mon domaine » (action `passer:<id>`, sauvegarde.js `passerA`). Textes : `MISSIONS.libre`.
 
 (31/12/2026) Réglages : la ligne « À propos » (`apropos`, `jeu.aPropos()`, main.js) ; l'appli Viticode hors mission a son lien (`VITICODE.cta`, `URL_VITICODE`) ; Soluphyto hors mission, après la prévente : `PHYTO.texte` dit ce que fait l'appli.
+(31/12/2026) Les Réglages finissent par la version de la page (`#reg-version`, textes.js `EMPREINTE`).

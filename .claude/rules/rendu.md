@@ -50,3 +50,5 @@ Pourquoi au palier haut : la machine de Teddy (M1, double densité) y reste, la 
 - Banc `post` : `DEFAUT=temporel`, `rayons`, `flou`, `miroir` ou `fumee` coupe l'effet, son contrôle tombe.
 
 (29/12/2026) `rendu.miroirs` est un tableau (avant, `rendu.miroir`) : la Loire, puis la piste cirée des Caves. Un miroir de plus : `new Miroir(maillage, y, { U, vu })`, `U` les trois uniformes, `vu(camera)` d'où on le voit. Les ombres du jour sont moins bleues (`ETALONS.jour`).
+
+(31/12/2026) qualite.js, la remontée du palier en jeu (`Paliers.adapter`) : descendu pendant un passage lourd, le palier remonte d'un cran quand la marge que la sonde demande pour monter (moins de 6,5 ms, 5 aux paliers bas) tient 30 mesures de suite, la résolution revenue à son maximum ; seulement vers un palier d'où l'on est descendu en jeu, seulement là où rien ne se recompile (`memeProgrammes` : minimal et faible d'un côté ; moyen, haut, ultra de l'autre ; jamais de faible à moyen) ; redescendre après une remontée la ferme jusqu'au rechargement (`dyn.ferme`). `mesures.remontee`. Banc `panne` (`PARTIE=palier` ; `DEFAUT=palier`, `allerretour`).

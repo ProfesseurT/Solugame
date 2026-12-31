@@ -60,6 +60,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'carnet2', '390x844', 'carnet2']).then(r => ({ ...r, nom: 'le carnet, la suite : les succès joués par le vrai chemin (commerce, village, volant, bêtes, caisse)' })),
   lancer(['scripts/essai.mjs', 'domaine-nom', '1280x800', 'domaine-nom']).then(r => ({ ...r, nom: 'le domaine au nom du joueur (l\'accueil, Ma partie, les textes, le portable, le SMS, l\'arche et le van repeints, l\'export)' })),
   lancer(['scripts/essai.mjs', 'securite', '390x844', 'securite']).then(r => ({ ...r, nom: 'la sécurité : la politique de la page, le nom du domaine piégé, les imports piégés, le navigateur abîmé, l\'adresse piégée' })),
+  lancer(['scripts/essai.mjs', 'panne', '1280x720', 'panne']).then(r => ({ ...r, nom: 'la robustesse : une erreur dans la boucle ou à la construction, la carte graphique perdue, le stockage refusé, le palier qui remonte, la cadence, la version de la page' })),
   lancer(['scripts/essai.mjs', 'fermeture', '390x844', 'fermeture']).then(r => ({ ...r, nom: 'la nuit, les professionnels fermés' })),
   lancer(['scripts/essai.mjs', 'restaurateurs', '390x844', 'restaurateurs']).then(r => ({ ...r, nom: 'les restaurateurs du coin' })),
   lancer(['scripts/essai.mjs', 'reassort', '390x844', 'reassort']).then(r => ({ ...r, nom: 'le réassort des douze prospects : ni redites, ni mêmes quantités, les relances' })),

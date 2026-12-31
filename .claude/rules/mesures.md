@@ -88,3 +88,5 @@ Bancs du lot (la page finale, deux à la fois, aux tailles de verifie.mjs) : `bu
 (28/12/2026, l'ouverture ; téléphone simulé, processeur ralenti quatre fois, un passage chacun, machine calme) prêt 14,4 à 23,5 s -> 13,5 s ; pire gel 3,2 à 8,5 s -> 0,8 s ; figé en tout 13,9 à 22,9 s -> 3,5 s. Banc `budget` : tampons à l'accueil 101 -> 106 Mo (plafond 110) ; en jeu, ce qui est retenu n'a pas bougé (`essai-retenu`).
 
 (29/12/2026, rive sud) Le quai : 133 appels, 521 k triangles au palier moyen, 50 et 236 k au faible ; textures 113,7 et 109,7 Mo. Plafonds remontés.
+
+(31/12/2026, la robustesse) Aucun temps mesuré (machine chargée). Des comptes : la remontée de palier ne recompile rien (banc `panne` : compilations 1 puis 1, 76 programmes avant et après) ; le garde-fou de la boucle n'alloue rien par image (un `try`, un compteur).
