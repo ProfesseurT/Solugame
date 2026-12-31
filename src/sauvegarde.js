@@ -26,11 +26,42 @@ const CLE = 'tournee-generale-partie', LANCER = 'tournee-generale-lancer', RESTO
 // que si elle a la forme d'une partie (partieSaine), les missions gagnées que si elles valent true sous un nom de mission ;
 // le reste est ignoré (la clé est laissée telle quelle : la prochaine écriture la remet d'aplomb).
 const objet = o => !!o && typeof o === 'object' && !Array.isArray(o);
+// La version (V) et son chemin de migration (31/12/2026). Tout ce qui est gardé porte v ; ce qui est relu avec une autre
+// version est ignoré : NE JAMAIS CHANGER V sans écrire le passage dans MIGRATIONS, sinon toutes les parties des joueurs, leurs
+// missions gagnées, leur carnet, leurs prospects et leurs travaux disparaissent d'un coup. Un champ de plus se passe de tout
+// cela : facultatif, absent d'une partie d'avant (c'est la règle depuis le début) ; V ne change que si une forme change.
+// MIGRATIONS[n] : le passage de la version n à n + 1, une fonction par sorte de donnée (jeu : { gagnees, partie } ; restos,
+// caisse, carnet, travaux ; exporte : l'enveloppe d'un export, ses parties sont migrées chacune à leur tour) ; une sorte
+// absente du passage n'a pas changé de forme. Exemple, le jour où V vaut 2 : { 1: { jeu: o => ({ ...o, partie: ... }) } }.
+// Le jeu libre (LIBRE) est une partie nue, sans version : un passage qui change la forme d'une partie doit le relire aussi.
+// migrer rend l'objet à la version voulue, ou tel quel s'il n'y a pas de chemin (plus récent que la page, passage manquant,
+// passage qui échoue) : il est alors ignoré comme avant, jamais une raison de ne pas démarrer.
+const MIGRATIONS = {};
+export const migrer = (o, sorte, cible = V, table = MIGRATIONS) => {
+  if (!objet(o) || !Number.isInteger(o.v) || o.v < 1 || o.v >= cible) return o;
+  let x = o;
+  try {
+    for (let v = o.v; v < cible; v++) {
+      const pas = table[v]; if (!objet(pas)) return o;
+      if (pas[sorte]) x = pas[sorte](x);
+      if (!objet(x)) return o;
+      x = { ...x, v: v + 1 };
+    }
+  } catch (_) { return o; }
+  return x;
+};
+const relu = (k, sorte) => migrer(JSON.parse(localStorage.getItem(k)), sorte);
+const PARTS = ['jeu', 'restos', 'caisse', 'carnet', 'travaux'];
+const migrerExport = o => {
+  const x = migrer(o, 'exporte'); if (x === o) return o;
+  for (const k of PARTS) if (objet(x[k])) x[k] = migrer(x[k], k);
+  return x;
+};
 const partieSaine = P => objet(P) && typeof P.mission === 'string' && Object.hasOwn(TOUTES, P.mission) && objet(P.etat) && Number.isFinite(P.minutes) && P.minutes >= 0 && P.minutes < 1e7 && Number.isFinite(P.ventes)
   && (P.monde == null || objet(P.monde)) && (P.bureau == null || objet(P.bureau));
 const lire = () => {
   try {
-    const o = JSON.parse(localStorage.getItem(CLE));
+    const o = relu(CLE, 'jeu');
     if (objet(o) && o.v === V && objet(o.gagnees)) {
       const gagnees = {}; for (const id of Object.keys(TOUTES)) if (o.gagnees[id] === true) gagnees[id] = true;
       return { v: V, gagnees, partie: partieSaine(o.partie) ? o.partie : null };
@@ -55,7 +86,7 @@ const INSCRIT = 'tournee-generale-inscription'; // (inscription.js)
 const inscription = () => { try { const o = JSON.parse(localStorage.getItem(INSCRIT)); return objet(o) && o.v === 1 ? o : null; } catch (_) { return null; } };
 const somme = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const brut = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
-const travauxBruts = () => { try { const x = JSON.parse(brut(TRAVAUX)); return travauxSains(x) ? x : null; } catch (_) { return null; } };
+const travauxBruts = () => { try { const x = migrer(JSON.parse(brut(TRAVAUX)), 'travaux'); return travauxSains(x) ? x : null; } catch (_) { return null; } };
 // Un fichier peut venir d'un autre (sain) : aucun texte ne porte de balise ni de guillemet (le téléphone et l'ordinateur
 // écrivent du HTML), aucune clé ne vise le prototype des objets (__proto__, constructor, prototype), aucun nombre n'est
 // infini (« 1e999 » se lit Infinity), rien n'est plus profond que 40 niveaux, et le tout ne compte pas plus de NOEUDS_MAX
@@ -117,21 +148,21 @@ export const SAUVE = {
   },
   // Les restaurateurs du coin (restaurateurs.js), à part : qui l'on a rencontré, où en est chacun (relance, commande,
   // signature). Ce n'est pas une mission : rejouer une mission ne l'efface pas.
-  get restos() { if (ESSAI) return null; try { const o = JSON.parse(localStorage.getItem(RESTOS)); if (restosSains(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
+  get restos() { if (ESSAI) return null; try { const o = relu(RESTOS, 'restos'); if (restosSains(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
   enregistrerRestos(o) { if (ESSAI || this.clos) return; garder(RESTOS, JSON.stringify({ v: V, ...o })); },
   // La caisse des portes ouvertes (mission4.js, caisse.js), à part : parties, le nombre de missions 4 commencées (chacune
   // tire ses commandes d'après son rang : tirer) ; meilleur, le meilleur service ({ medaille, corrections, temps, ca }).
   // Rejouer une mission ne l'efface pas : c'est ce qui fait changer les commandes d'une partie à l'autre.
   // (un essai : en mémoire, le temps de la page)
-  get caisse() { if (ESSAI) return this.caisseEssai || (this.caisseEssai = { v: V, parties: 0, meilleur: null }); try { const o = JSON.parse(localStorage.getItem(CAISSE)); if (caisseSaine(o)) return o; } catch (_) { /* illisible, ou interdit */ } return { v: V, parties: 0, meilleur: null }; },
+  get caisse() { if (ESSAI) return this.caisseEssai || (this.caisseEssai = { v: V, parties: 0, meilleur: null }); try { const o = relu(CAISSE, 'caisse'); if (caisseSaine(o)) return o; } catch (_) { /* illisible, ou interdit */ } return { v: V, parties: 0, meilleur: null }; },
   enregistrerCaisse(o) { if (this.clos) return; if (ESSAI) { this.caisseEssai = { ...o, v: V }; return; } garder(CAISSE, JSON.stringify({ ...o, v: V })); },
   // Le carnet (succes.js), à part : les succès gagnés (g : le palier atteint) et les compteurs (n). Ni une mission rejouée ni
   // une partie remplacée ne l'effacent ; « recommencer de zéro » oui. (un essai : en mémoire, le temps de la page)
-  get carnet() { if (ESSAI) return this.carnetEssai || null; try { const o = JSON.parse(localStorage.getItem(CARNET)); if (carnetSain(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
+  get carnet() { if (ESSAI) return this.carnetEssai || null; try { const o = relu(CARNET, 'carnet'); if (carnetSain(o)) return o; } catch (_) { /* illisible, ou interdit */ } return null; },
   enregistrerCarnet(o) { if (this.clos) return; if (ESSAI) { this.carnetEssai = { ...o, v: V }; return; } garder(CARNET, JSON.stringify({ ...o, v: V })); },
   // Les travaux du domaine (travaux.js), à part comme le carnet : ceux qu'on connaît, ceux qu'on a faits et quel jour, le
   // meilleur bilan, l'étape des colis. (un essai : en mémoire, le temps de la page)
-  get travaux() { let o = null; if (ESSAI) o = this.travauxEssai || null; else try { const x = JSON.parse(localStorage.getItem(TRAVAUX)); if (travauxSains(x)) o = x; } catch (_) { /* illisible, ou interdit */ } return o && { v: o.c, f: o.f, j: o.j, m: o.m, e: o.e, t: o.t, d: o.d, a: o.a }; },
+  get travaux() { let o = null; if (ESSAI) o = this.travauxEssai || null; else try { const x = relu(TRAVAUX, 'travaux'); if (travauxSains(x)) o = x; } catch (_) { /* illisible, ou interdit */ } return o && { v: o.c, f: o.f, j: o.j, m: o.m, e: o.e, t: o.t, d: o.d, a: o.a }; },
   enregistrerTravaux(E) { if (this.clos) return; const o = { v: V, c: E.v, f: E.f, j: E.j, m: E.m, e: E.e, t: E.t ? 1 : 0, d: E.d, a: E.a || {} }; if (ESSAI) { this.travauxEssai = JSON.parse(JSON.stringify(o)); return; } garder(TRAVAUX, JSON.stringify(o)); },
   // « Ma partie » (partie.js) : y a-t-il quelque chose à exporter ou à effacer
   get aGarder() { return !ESSAI && (!!this.partie || !!this.libre || Object.values(this.gagnees).some(Boolean) || !!brut(RESTOS) || !!brut(CAISSE) || !!brut(CARNET) || !!brut(TRAVAUX)); },
@@ -149,8 +180,10 @@ export const SAUVE = {
     try {
       const [e, s, b, trop] = String(t).replace(/\s+/g, '').split('.');
       if (e !== ENTETE || trop !== undefined || somme(b) !== s) return null;
-      const o = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
-      if (!objet(o) || o.v !== V || !objet(o.jeu) || o.jeu.v !== V || !objet(o.jeu.gagnees) || !sain(o)) return null;
+      const o0 = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
+      if (!objet(o0) || !sain(o0)) return null;
+      const o = migrerExport(o0); // (un export d'une version d'avant : migré, une fois vérifié)
+      if (o.v !== V || !objet(o.jeu) || o.jeu.v !== V || !objet(o.jeu.gagnees)) return null;
       const P = o.jeu.partie ?? null, gagnees = {};
       for (const id of Object.keys(TOUTES)) if (o.jeu.gagnees[id] === true) gagnees[id] = true;
       if (P !== null && !partieSaine(P)) return null;
