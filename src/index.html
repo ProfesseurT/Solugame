@@ -162,7 +162,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 #ticket .tk-l b{font-variant-numeric:tabular-nums;white-space:nowrap}
 #ticket .tk-l p.fort b{font-size:14px}
 #ticket .tk-l p.net{margin-top:6px;padding-top:6px;border-top:1px dashed #9a9387;font-size:14px;font-weight:800}
-#ticket .tk-l p.pied{margin-top:8px;font-size:10.5px;color:#6b665c}
+#ticket .tk-l p.pied{display:block;width:auto;height:auto;margin-top:8px;border-radius:0;background:none;box-shadow:none;font-size:10.5px;color:#6b665c;white-space:normal;overflow-wrap:anywhere} /* (.pied est aussi le pied du portable : sa largeur, sa hauteur et son fond remis ici ; 31/12/2026) */
 #ticket .tk-jauge{height:14px;margin-top:8px;border-radius:4px;overflow:hidden;background:#c4d0d2;box-shadow:inset 0 3px 0 #93a8af}
 #ticket .tk-jauge[hidden]{display:none}
 #ticket .tk-jauge i{display:block;height:100%;background:#d9bb4a;transform-origin:left;transform:scaleX(0)}
@@ -985,6 +985,10 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
   .vs-barre{height:34px}.vs-barre button{width:108px;padding-left:8px;font-size:15px}.vs-barre span{padding:0 8px;font-size:14px}
   .vs-menu{width:108px}.vs-menu b{padding:6px 3px;font-size:11.5px}.vs-menu button{padding:6px 5px;font-size:11.5px}
   .vs-main{padding:6px}
+  /* (31/12/2026) la consigne collée, plus petite : elle ne mange plus l'écran ; le message bref en haut, plus sur les boutons du bas */
+  .vs-main>.vs-consigne,.bv-main>.bv-consigne{margin-bottom:6px;padding:6px 9px 6px 27px;border-left-width:3px;border-radius:9px;font-size:12px;line-height:1.28}
+  .vs-main>.vs-consigne::before,.bv-main>.bv-consigne::before{left:7px;top:6px;width:14px;height:14px}
+  .pc-toast{bottom:auto;top:4px;max-width:88%}
   .vs-tuiles{grid-template-columns:1fr 1fr;gap:6px}
   .vs-tu{min-height:80px;font-size:11px}.vs-tu b,.vs-tu.vert b{font-size:22px}.vs-tu.date b{font-size:30px}.vs-tu.heure b{font-size:28px}.vs-tu.gris{font-size:13px}
   .vs-grille thead{display:none}
@@ -999,6 +1003,7 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
   .vs-champs label{grid-template-columns:1fr 1fr;font-size:13px}.vs-champs label b{font-size:14px}
   .vs-sortir{position:absolute;right:16px;top:44px;width:54px;height:54px;font-size:11px}.vs-sortir i{font-size:24px}
   .vs-champs{padding-right:62px}
+  .vs-vrac .vs-texte,.vs-vrac .vs-dae tr:nth-child(-n+2) td{padding-right:64px} /* (la facture et le DAE du vrac : rien sous « Sortir » ; 31/12/2026) */
   .vs-modes{grid-column:1;grid-template-columns:repeat(4,1fr);gap:6px}.vs-mode{min-height:62px;font-size:9.5px}.vs-mode svg{width:24px;height:24px}
   .vs-reg .vs-note{grid-column:1}
   .vs-reg{position:relative}
@@ -1252,6 +1257,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
   .fin-pied{margin:auto calc(-20px - var(--sr)) 0 -22px;padding:7px calc(20px + var(--sr)) calc(7px + var(--sb)) 22px;gap:2px 10px} .fin-pied .bt{min-height:48px;font-size:18px;--ep:6px}
 }
 @media (max-width:480px){#sous-titre{bottom:calc(142px + var(--sb));max-width:calc(100vw - 32px);font-size:17px}
+  #jeu:has(#pc:not([hidden]):not(.caisse)) #sous-titre{top:calc(8px + var(--st));bottom:auto;font-size:15px} /* (à l'ordinateur : en haut, sur l'objectif, plus sur les boutons de Vitisoft ; pas à la caisse, où le client parle en haut ; 31/12/2026) */
   #obj-bloc{max-width:min(76vw,360px)} /* (deux lignes au lieu de trois : sous la mini-carte, la place est libre) */
   /* la radio : en haut, elle tombait sur la mini-carte ; elle passe au-dessus des sous-titres */
   #radio{top:auto;bottom:calc(236px + var(--sb));white-space:nowrap;opacity:0;transform:translate(-50%,16px);transition:opacity .25s,transform .4s cubic-bezier(.2,.9,.3,1.2)}

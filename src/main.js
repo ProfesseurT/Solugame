@@ -3195,6 +3195,7 @@ const presMaison = () => maison.porteDehors;
 // au lit (fin : la suite, maison.js : coucher, on se relève) : assis au bord du lit, le noir, la nuit passe, on se réveille
 // dans la chambre. Sans fin : le raccourci des essais (window.CL.dormir, versMission2...) : devant la porte, on entre et l'on
 // ressort au matin dans la cour, comme avant que la maison se visite.
+let saut5 = false; // (la nuit a sauté des jours où la coopérative est fermée : mission 5)
 function dormir(fin = null) {
   const P = L.maison, lit = !!fin;
   ctrl.relacher();
@@ -3205,6 +3206,10 @@ function dormir(fin = null) {
     {
       action: () => {
         avancerA(reveilA(jeu.minutes)); succes.compter('nuits');
+        // (31/12/2026) la mission 5 suit le calendrier de la coopérative (en semaine, hors jours fériés) : qu'elle commence
+        // ce matin ou qu'elle attende encore la coopérative, le week-end ou le jour férié passe d'un coup (mission5.js : reveil)
+        saut5 = false;
+        if ((vrac.etape === 'avant' && portesOuvertes.actif && portesOuvertes.etape === 'libre') || vrac.attendCoop) { const m5 = vrac.reveil(jeu.minutes); if (m5 > jeu.minutes) { avancerA(m5); saut5 = vrac.actif; } }
         if (!lit) { joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false; } // sorti dans la cour (dos au mur, la caméra y entrerait)
         else for (const ch of chats) ch.nuitMaison(jeu.minutes); // (au lit : le chat a dormi au pied du lit)
         gps.arreter(true); // (une nuit passe : le guidage du GPS s'efface)
@@ -3261,6 +3266,7 @@ function dormir(fin = null) {
         else if (reveil4 === 'veille' || reveil4 === 'jourJ' || reveil4 === 'lendemain') { /* (la bannière du jour : mission4.js) */ }
         else {
           hud.banniere('Bonjour !', `${majuscule(dateJeu(jourDe(jeu.minutes)))}, 7 h`, 3);
+          if (saut5) vrac.rouvert(); // (la mission 5 : des jours fermés ont passé)
           if (enCours() === mission) mission.reveil(); // la tournée pas finie : le bureau dit ce qui reste
         }
       },

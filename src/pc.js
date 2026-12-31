@@ -43,7 +43,7 @@ import { Brevo } from './brevo.js';
 // prospect du coin peut en avoir plusieurs, le réassort, sous le même id : mission.js, parCle)
 const cle = c => c.hors ? c.numero : c.id;
 
-const hl = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' hl';
+const hl = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' hL';
 const VUES = ['accueil', 'factures', 'commandes', 'drm']; // les écrans où l'on agit ; les autres disent ce qu'ils font
 const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Soluphyto', brevo: 'Brevo', gamma: HX.dae.nom };
 const NAVIGATEUR = ['bureau', 'viticode', 'phyto']; // (les fenêtres du navigateur : les écrans du téléphone ; Brevo aussi, à part)
@@ -444,6 +444,10 @@ export class PC {
       : m.drm === 'calcul' ? '<p class="vs-note"><span class="vs-envoi"><i class="roue petite"></i>Vitisoft calcule la DRM...</span></p>'
         : '<p><button class="vs-bt vert gros" data-a="drm">Calculer la DRM</button></p>';
     const tab = faite ? `<table class="vs-grille drm"><caption>DRM ${esc(V.mois)}</caption><tbody>${V.drmLignes.map(([t, v]) => `<tr><td data-l="Poste">${esc(t)}</td><td data-l="Volume" class="n">${hl(v)}</td></tr>`).join('')}</tbody></table>` : '';
+    // (31/12/2026) la mission 5 et après, fin décembre : la DRM de décembre seule parle (vracDrm) ; celle de novembre, une
+    // ligne, derrière nous (plus de « prête à valider » ni de « avant le 10 » un 21 décembre)
+    const V5 = this.jeu.vrac;
+    if (V5 && V5.actif) return `<h2>DRM / DMS</h2>${this.vracDrm()}<p class="vs-note vs-drm-avant">${esc(V.drmTitre)} : <b>${esc(V.mois)}</b>. <span class="vs-ok">${esc(V.drmValidee)}</span></p>`;
     return `<h2>DRM / DMS</h2>${this.vracDrm()}<p class="vs-texte">${esc(V.drmTitre)} : <b>${esc(V.mois)}</b>. ${esc(V.drm)}</p>${tab}${bas}`;
   }
 

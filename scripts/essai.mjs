@@ -9704,8 +9704,10 @@ if (scenario === 'lendemain') {
       const Pr = CL.mRem.materiel.userData.plages;
       log.push([`la palette reprise au chariot élévateur, d'un seul voyage (${W.prises} prise) en ${W.t.toFixed(0)} s, sans descendre du tracteur (${!W.descendu}) ; la ridelle rabattue (${W.ridelle.toFixed(2)}), relevée (${W.fin.toFixed(2)}) ; le chariot ni dans la remorque (${W.dedans}) ni contre le tracteur (${W.pres.toFixed(1)} m) ; la palette au sol devant la mairie, avec sa boîte ; la remorque vide (${Pr.nVu}) ; il remercie ; bouclé (objectif : ${T.obj()})`,
         Q.materiel === 'rendu' && W.prises === 1 && !W.descendu && J.auVolant && W.t < 40 && W.ridelle > 0.99 && W.fin < 0.01 && W.dedans === 0 && W.pres > 3 && W.agent === 'dehors'
-        && cm.auSol.visible && !!cm.auSol.userData.boite && Math.hypot(cm.auSol.position.x - S.x, cm.auSol.position.z - S.z) < 0.05 && Pr.nVu === 0 && !CL.mRem.materiel.visible && Q.etape === 'libre' && T.obj().includes('finies')]);
-      log.push(['la partie s\'enregistre (bouclée)', (() => { const P = CL.sauver(); return P && P.etat.etape === 'libre' && P.etat.materiel === 'rendu' && P.etat.merci; })()]);
+        && cm.auSol.visible && !!cm.auSol.userData.boite && Math.hypot(cm.auSol.position.x - S.x, cm.auSol.position.z - S.z) < 0.05 && Pr.nVu === 0 && !CL.mRem.materiel.visible && Q.etape === 'libre']);
+      // (M456-1, 31/12/2026 : bouclées, l'objectif et la balise mènent au lit, la mission 5 commence au réveil)
+      log.push([`bouclées : l'objectif dit de rentrer dormir (« ${T.obj()} »), la balise sur la maison (${Q.nomCible})`, T.obj().includes('Rentrez dormir') && Q.cible === L.maison && Q.nomCible === 'Maison']);
+      log.push(['la partie s\'enregistre (bouclée)', (() => { const P = CL.sauver(); window.BOUCLEE = P && JSON.parse(JSON.stringify(P)); return P && P.etat.etape === 'libre' && P.etat.materiel === 'rendu' && P.etat.merci; })()]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -9741,7 +9743,7 @@ if (scenario === 'lendemain') {
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
-  const vieille = await ev(() => window.VIEILLE);
+  const vieille = await ev(() => window.VIEILLE), bouclee = await ev(() => window.BOUCLEE);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
   await new Promise(res => setTimeout(res, 1000));
@@ -9770,6 +9772,23 @@ if (scenario === 'lendemain') {
       J.minutes = Math.floor(J.minutes / 1440) * 1440 + 19 * 60 + 40; CL.step(5);
       CL.teleporter(-99, -57, 0); CL.step(3); CL.dormir(); CL.step(60);
       log.push(['la nuit passe : le lendemain, le matériel à rendre et les statistiques', Q.etape === 'lendemain' && Q.materiel === 'demonte' && F.etat === 'normal']);
+    } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
+    return log;
+  });
+  for (const [msg, c] of r) ok(c, msg);
+  // (M456-1, 31/12/2026) la partie bouclée reprise : « Continuer » dit de rentrer dormir, l'objectif et la balise aussi
+  await ev(P => { CL.SAUVE.fige = false; CL.SAUVE.enregistrer(P); CL.SAUVE.fige = true; }, bouclee);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+  await new Promise(res => setTimeout(res, 1000));
+  await ev(PRE4);
+  r = await ev(() => {
+    const J = CL.jeu, Q = CL.portes, log = [], T = T4, q = s => document.querySelector(s);
+    try {
+      const sous = q('#jouer-s').textContent;
+      CL.jouer(); CL.step(60);
+      log.push([`la partie bouclée, à l'accueil : « ${q('#jouer-t').textContent} · ${sous} » ; reprise : « ${T.obj()} », la balise sur la maison (${Q.nomCible})`,
+        sous.includes('rentrez dormir') && sous.includes('mission 5') && Q.etape === 'libre' && CL.vrac.etape === 'avant' && T.obj().includes('Rentrez dormir') && Q.cible === J.lieux.maison]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
   });
@@ -13010,6 +13029,10 @@ if (scenario === 'soiree') {
     SO.jouer(1);
     const dit = document.querySelector('#sous-titre').textContent;
     log.push([`18 h 40, la tombée de la nuit : les guirlandes s'allument (éteintes avant : ${off}), le bal (« ${dit.slice(0, 60)}... ») ; l'objectif mène à la piste (« ${SO.obj()} »)`, V.soiree && off && G.mesh.visible && Q.cible === P4.piste && SO.obj().includes('danser')]);
+    // (M456-5, 31/12/2026) le lit : refusé tant que le bal commence et qu'on n'a pas dansé ; permis une fois dansé, ou
+    // quarante minutes de jeu après les guirlandes (plus de cinq minutes à attendre 21 h)
+    { const refus = Q.refusDormir, m0 = J.minutes; J.minutes = Q.jourJ * 1440 + 19 * 60 + 21; const tard = Q.refusDormir, objT = Q.objectif; J.minutes = m0;
+      log.push([`le bal commence : le lit refusé (« ${refus ? refus[0].txt : ''} ») ; à 19 h 21, sans avoir dansé, permis (« ${objT} »)`, !!refus && refus[0].txt.startsWith('Pas question d\'aller dormir') && !Q.aDanse && tard === null && objT.includes('au lit quand vous voulez')]); }
     const PI = CL.piste, k0 = PI.allumee;
     log.push([`avec le bal, les lumières de la piste s'allument (${k0.toFixed(2)}, en fondu)`, k0 > 0 && PI.mesh.visible]);
     SO.jouer(80);
@@ -13092,10 +13115,12 @@ if (scenario === 'soiree') {
     CL.agir(); CL.step(30);
     log.push([`au bord de la piste, côté maison : « Danser » (${danse}), pas « Entrer à la maison » (${dodo}) ; on danse`, danse && !dodo && !!j.danse && !J.gestes.actif]);
     CL.ctrl.ky = -1; CL.step(20); CL.ctrl.ky = 0; CL.step(5);
-    // (au bord du lit de la maison, avant 21 h : on ne dort pas, une phrase dit pourquoi)
-    const m0 = J.minutes; CL.auLit(); CL.step(10);
-    const etq = SO.etq('Dormir'); CL.agir(); CL.step(30);
-    log.push([`la soirée, au bord du lit de la maison (${J.heureTxt}) : pas de « Dormir », on ne dort pas avant 21 h`, !etq && !J.gestes.actif && J.minutes - m0 < 10 && DITS.some(x => x.startsWith('Pas question d\'aller dormir'))]);
+    // (M456-5, 31/12/2026 : au bord du lit de la maison, avant 21 h, une fois dansé : « Dormir » est proposé, sans phrase
+    // de refus ; l'objectif le dit ; avant, on était retenu jusqu'à 21 h. On n'y dort pas ici : la suite joue la fermeture)
+    const n0 = DITS.length, Q = CL.portes; CL.auLit(); CL.step(10);
+    const etq = SO.etq('Dormir');
+    log.push([`la soirée, on a dansé, au bord du lit de la maison (${J.heureTxt}) : « Dormir » proposé (${etq}), aucun refus ; l'objectif : « ${SO.obj()} » ; enregistré (${Q.instantane().danse})`,
+      etq && Q.aDanse && Q.refusDormir === null && !DITS.slice(n0).some(x => x.startsWith('Pas question')) && SO.obj().includes('au lit quand vous voulez') && Q.instantane().danse === true]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -16197,7 +16222,7 @@ if (scenario === 'embouteillage') {
       passe({ ...base, camion: 'gare' }); log.push([`le camion dans la cour : garé, ouvert, l'équipe là ; « ${T.obj()} »`, M.camion === 'gare' && E.groupe.visible && E.ouvert > 0.99 && CL.gens3.liste[5].p.m.groupe.visible && T.obj().includes('tuyau')]);
       passe({ ...base, camion: 'gare', branche: true }); log.push([`le tuyau branché : il l'est encore ; « ${T.obj()} »`, M.branche && M.tuyaux.length === 2 && T.obj().includes('pompe')]);
       passe({ ...base, camion: 'bord', branche: true, faite: true }); log.push([`la ligne finie : six palox pleins, la remorque sortie, vide, Marc à côté ; « ${T.obj()} »`, M.faite && M.camion === 'bord' && M.decor.pleins.count === 6 && Math.hypot(J.remorque.ici.x - L.remorque.x, J.remorque.ici.z - L.remorque.z) < 0.5 && CL.mRem.palox.userData.vu.every(v => !v) && T.obj().includes('tracteur')]);
-      passe({ ...base, charge: true, faite: true }); log.push([`chargée : les palox sur la remorque, dételée au bord de l'allée, plus de camion ; « ${T.obj()} »`, M.charge && !M.attelee && !E.groupe.visible && CL.mRem.palox.userData.vu.every(v => v) && !M.decor?.g.visible && T.obj().includes('Remontez')]);
+      passe({ ...base, charge: true, faite: true }); log.push([`chargée : les palox sur la remorque, dételée au bord de l'allée, plus de camion ; « ${T.obj()} »`, M.charge && !M.attelee && !E.groupe.visible && CL.mRem.palox.userData.vu.every(v => v) && !M.decor?.g.visible && T.obj().includes('remorque chargée attend au bord de l\'allée') && !T.obj().includes('attelée') && M.cible === J.remorque.approche]); // (M456-4, 31/12/2026 : l'objectif ne la dit plus attelée, la balise sur son timon)
       { T.monter('tracteur'); const r = T.rouler(() => M.occupe); T.jusqua(() => !M.occupe, 60 * 60); log.push([`et Marc aide à l'atteler (${r.t} s${r.ou})`, r.ok && M.attelee && T.obj().includes('Caves')]); CL.tr.v = 0; }
       passe({ ...base, charge: true, posee: true }); log.push([`déposée : les six palox neufs aux Caves, la remorque rangée ; « ${T.obj()} »`, M.posee && CL.souterrain.neufsN === 6 && !J.auVolant && Math.hypot(J.remorque.ici.x - L.remorque.range.x, J.remorque.ici.z - L.remorque.range.z) < 0.5 && T.obj().includes('notez la mise')]);
       passe({ ...base, posee: true, interv: true, minI: 14 * 1440 + 800, etape: 'dodo' }); log.push([`gagnée, pas encore dormi : « ${T.obj()} »`, M.etape === 'dodo' && M.interv && CL.habillage.interventions()[0][0] === 'INT-0043']);
@@ -16248,6 +16273,13 @@ if (scenario === 'vrac') {
       // (les milliers : la fine insécable de toLocaleString)
       nb: t => t.replace(/[\u202f\u00a0]/g, ' '),
       ticket: () => { const t = document.querySelector('#ticket'); return t && !t.hidden ? t.textContent : ''; },
+      // (31/12/2026) le bouton b recouvre-t-il une ligne de texte de la zone z ? (les rectangles de chaque ligne de texte)
+      couvre(b, z) {
+        const B = document.querySelector(b)?.getBoundingClientRect(), Z = document.querySelector(z); if (!B || !Z || !B.width) return null;
+        const W = document.createTreeWalker(Z, NodeFilter.SHOW_TEXT), R = document.createRange(); let n = 0;
+        for (let t = W.nextNode(); t; t = W.nextNode()) { if (!t.textContent.trim() || document.querySelector(b).contains(t)) continue; R.selectNodeContents(t); for (const r of R.getClientRects()) if (r.width > 1 && r.left < B.right - 1 && r.right > B.left + 1 && r.top < B.bottom - 1 && r.bottom > B.top + 1) n++; }
+        return n;
+      },
       clic(s) { const b = document.querySelector(s); if (b) { b.click(); CL.step(2); } return !!b; },
       // une suite d'images jusqu'à ce que but() soit vrai ; le nombre d'images
       jusqua(but, max = 60 * 60) { let n = 0; for (; n < max && !but(); n++) CL.step(1); return n; },
@@ -16398,6 +16430,9 @@ if (scenario === 'vrac') {
       T.jusqua(() => V.cmd === 'signee', 60 * 20); CL.step(12);
       log.push([`signée par Bertrand, sur son téléphone : elle arrive dans Vitisoft ; la balise sur le bureau du chai (objectif : ${T.obj()})`,
         V.cmd === 'signee' && V.aFairePC === 'facture' && V.cible === L.pc && T.obj().includes('facturez') && J.appliPC() === 'vitisoft' && tel.notif === 'bureau']);
+      // (M456-10, 31/12/2026) Le bureau garde la commande qu'il a fait signer
+      { const f = J.journees.faits().find(x => x.txt.includes('C-1214'));
+        log.push([`Le bureau, Ma journée : la commande signée y est (« ${f ? f.txt : ''} », ${f ? f.tag : ''})`, !!f && f.txt.startsWith('Commande C-1214 signée en ligne') && f.tag === 'Signée en ligne' && f.jour === 13 && Number.isInteger(f.h) && V.instantane().sign === V.minSign && V.minSign > 13 * 1440]); }
       // au bureau du chai : Vitisoft, la commande de la coopérative ; la facture
       T.descendre();
       log.push(['au bureau du chai, assis : l\'icône de Vitisoft mise en évidence ; Vitisoft s\'ouvre sur la Liste des commandes / BL', T.vitisoft() && J.pc.vue === 'commandes']);
@@ -16413,6 +16448,8 @@ if (scenario === 'vrac') {
     const J = CL.jeu, V = CL.vrac, W = CL.vracMonde, L = J.lieux, T = T5, log = [];
     try {
       const fen = T.nb(T.ecran());
+      // (M456-6, 31/12/2026) sur téléphone, « Sortir » ne recouvre plus une ligne de la facture
+      if (innerWidth <= 700) { const n = T.couvre('#pc .vs-vrac .vs-sortir', '#pc .vs-vrac .vs-reg-corps'); log.push([`la facture, à ${innerWidth} px : « Sortir » ne recouvre aucune ligne de texte (${n})`, n === 0]); }
       log.push(['la facture, vente en vrac : 30 hL à 180,00 €, 5 400,00 € HT, TVA 1 080,00 €, 6 480,00 € TTC ; « Créer la facture »', fen.includes('Facture · vente en vrac') && fen.includes('180,00 €') && fen.includes('5 400,00 €') && fen.includes('1 080,00 €') && fen.includes('6 480,00 €') && !!T.q('#pc [data-a="vx-creer"]')]);
       T.clic('#pc [data-a="vx-creer"]'); CL.step(12);
       log.push([`la facture créée (${V.facture}) ; « Générer le DAE » mis en évidence (objectif : ${T.obj()})`, V.facture === 'F-2026-0169' && V.aFairePC === 'dae' && !!T.q('#pc tr.vrac [data-a="vx-dae"].guide') && T.obj().includes('DAE')]);
@@ -16453,6 +16490,7 @@ if (scenario === 'vrac') {
     const J = CL.jeu, V = CL.vrac, W = CL.vracMonde, L = J.lieux, T = T5, log = [];
     try {
       const d = T.ecran();
+      if (innerWidth <= 700) { const n = T.couvre('#pc .vs-vrac .vs-sortir', '#pc .vs-vrac .vs-reg-corps'); log.push([`le DAE, à ${innerWidth} px : « Sortir » ne recouvre aucune ligne de texte (${n})`, n === 0]); }
       log.push(['le DAE : le domaine, la coopérative, le chenin, 30 hL, en suspension de droits, la facture ; « Généré sur Gamma 2 en DTI+, à l\'expédition »',
         d.includes('Domaine du Clos Libre') && d.includes('Cave coopérative des Coteaux de la Garenne') && d.includes('30 hL') && d.includes('suspension de droits') && d.includes(V.facture) && d.includes('Gamma 2 en DTI+')]);
       T.clic('#pc [data-a="vx-fermer"]');
@@ -16521,6 +16559,9 @@ if (scenario === 'vrac') {
     const J = CL.jeu, V = CL.vrac, T = T5, log = [], P = CL.tr.pos;
     try {
       const tk = T.ticket();
+      // (M456-7, 31/12/2026) la dernière ligne du ticket tient dedans (la classe .pied du portable la faisait déborder)
+      { const K = T.q('#ticket').getBoundingClientRect(), p = T.q('#ticket p.pied'), R = p.getBoundingClientRect(), S = getComputedStyle(p);
+        log.push([`le ticket : sa dernière ligne dedans (de ${Math.round(R.left - K.left)} à ${Math.round(R.right - K.left)} px sur ${Math.round(K.width)}), sans fond`, R.left >= K.left && R.right <= K.right + 0.5 && R.bottom <= K.bottom + 0.5 && p.scrollWidth <= p.clientWidth + 1 && S.backgroundImage === 'none']); }
       log.push([`le pont-bascule à vide, dans l'autre sens : le ticket net (« ${tk} »)`, Math.abs(P.z + 280.7) < 0.3 && Math.sin(CL.tr.h) < -0.99 && T.nb(tk).includes('10 780 kg') && T.nb(tk).includes('7 800 kg') && tk.includes('Poids net') && T.nb(tk).includes('2 980 kg') && V.feu.rouge.visible]);
       T.jusqua(() => !V.scene, 60 * 60); CL.step(10);
       log.push([`sorti tout seul par le portail (${CL.tr.pos.x.toFixed(1)}, ${CL.tr.pos.z.toFixed(1)}) : le feu éteint, le ticket rangé, la main rendue (« ${T.dit()} » ; objectif : ${T.obj()})`,
@@ -16542,7 +16583,10 @@ if (scenario === 'vrac') {
       // (17/12/2026 : le bouton, plus long que l'ancien, faisait déborder le tableau à droite de l'écran de Vitisoft)
       { const tab = T.q('#pc table.vs-grille').getBoundingClientRect().right, ecr = T.q('#pc-ecran').getBoundingClientRect().right;
         log.push([`la Liste des commandes tient dans l'écran de Vitisoft, le bouton compris (le tableau finit à ${Math.round(tab)} px, l'écran à ${Math.round(ecr)})`, tab <= ecr + 0.5]); }
+      const ventes0 = J.ventes;
       T.clic('#pc [data-a="vx-env"]'); T.jusqua(() => V.transmise, 60 * 4); CL.step(3);
+      // (M456-8, 31/12/2026) la facture envoyée compte dans « Ventes du jour HT », comme celles de la tournée
+      log.push([`les ventes du jour HT : ${ventes0} € avant l'envoi, ${J.ventes} € après (« ${T.q('#argent-v').textContent} »)`, J.ventes - ventes0 === 5400]);
       const fac = (() => { J.pc.voir('factures'); J.pc.afficher(); const t = T.ecran(); J.pc.voir('commandes'); J.pc.afficher(); return t; })();
       log.push([`l'envoi de la facture électronique fait ; la Liste des factures la montre (${V.facture}) ; le menu « DRM / DMS » mis en évidence`, V.transmise && fac.includes(V.facture) && !!T.q('#pc button.guide[data-a="vue:drm"]')]);
       T.clic('#pc button.guide[data-a="vue:drm"]');
@@ -16550,7 +16594,10 @@ if (scenario === 'vrac') {
       T.clic('#pc [data-a="vx-drm"]'); CL.step(5);
       const drm = T.ecran();
       log.push([`la DRM de décembre : calculée par Vitisoft, vérifiée, déposée chez l'interprofession, validée dans CIEL ; la sortie en vrac sous DAE, 30,00 hl ; la mission gagnée (${V.etape})`,
-        drm0.includes('DRM de décembre') && drm0.includes('CIEL') && drm.includes('Vente en vrac, sous DAE') && /30,00\s*hl/i.test(drm) && V.drm && V.etape === 'fin' && CL.SAUVE.gagnees.vrac]);
+        drm0.includes('DRM de décembre') && drm0.includes('CIEL') && drm.includes('Vente en vrac, sous DAE') && /30,00\s*hL/.test(drm) && V.drm && V.etape === 'fin' && CL.SAUVE.gagnees.vrac]);
+      { const f = J.journees.faits().find(x => x.txt.includes('C-1214')); log.push([`Le bureau, « Fait » : la commande livrée (${f ? f.tag : ''})`, !!f && f.tag === 'Livrée' && f.txt.includes('livrée à la coopérative')]); }
+      // (M456-9, 31/12/2026) un seul discours : plus de « prête à valider », de « avant le 10 » ni de « Calculer la DRM » pour novembre
+      log.push([`l'écran DRM, le 21 décembre : décembre en cours, novembre en une ligne (validée), des « hL »`, drm.includes('Novembre 2026') && drm.includes('validée par vous dans CIEL') && !drm.includes('prête à valider') && !drm.includes('avant le 10') && !drm0.includes('prête à valider') && !T.q('#pc [data-a="drm"]') && !/\d hl\b/.test(drm)]);
       T.voir();
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
@@ -16629,6 +16676,23 @@ if (scenario === 'vrac') {
       // (23/12/2026) la commande envoyée le soir : Bertrand signera à l'ouverture, on le dit et la balise va sur la maison
       V.cmd = 'envoyee'; CL.step(30);
       log.push([`la commande envoyée le soir : on n'attend pas la signature toute la nuit sans le savoir (objectif : ${T.obj()})`, V.nuit === 'signature' && T.obj().includes('signera') && V.cible === L.maison]);
+      // (M456-3, 31/12/2026) le calendrier de la coopérative, quelle que soit la date : le jeudi 24 au soir (le 25 est férié,
+      // puis le week-end), le bouton dit « Lundi, 8 h », et une seule nuit mène au lundi 28 ; la mission qui commencerait un
+      // jour fermé commence le premier jour où la coopérative ouvre
+      V.cmd = 'aucune'; J.tel.fermer();
+      J.minutes = 16 * 1440 + 20 * 60; CL.step(60);
+      J.tel.ouvrir('bureau');
+      const bt24 = T.q('#app .carte-a-faire button')?.textContent || ''; J.tel.fermer();
+      const dits = []; { const H = J.hud, d0 = H.dire.bind(H); H.dire = (l, f) => { for (const x of l || []) dits.push(x.txt); return d0(l, f); }; }
+      CL.teleporter(-90, -48, 0); CL.step(3); CL.dormir(); CL.step(60 * 3);
+      const jour28 = Math.floor(J.minutes / 1440);
+      log.push([`le jeudi 24 au soir, le bouton dit quand la coopérative rouvre (« ${bt24} ») ; une nuit : ${V.date} (jour ${jour28}), on le dit (${dits.some(x => x.includes('rouvre ce matin'))}), plus rien de fermé (${V.nuit}), « ${T.obj()} »`,
+        bt24 === 'Lundi, 8 h' && jour28 === 20 && V.date.startsWith('lundi 28') && V.tot && !V.nuit && dits.some(x => x.includes('rouvre ce matin')) && !T.obj().includes('Rentrez dormir')]);
+      V.raz(); V.etape = 'avant'; J.minutes = 10 * 1440 + 21 * 60; CL.step(5);
+      CL.teleporter(-90, -48, 0); CL.step(3); CL.dormir(); CL.step(60 * 3);
+      J.tel.ouvrir('messages'); J.tel.action('fil:coop'); J.tel.fermer(); CL.step(10);
+      log.push([`les portes ouvertes bouclées un vendredi, la nuit : la mission 5 commence le ${V.date} (jour ${Math.floor(J.minutes / 1440)}), un jour où la coopérative ouvre (« ${T.obj()} »)`,
+        V.actif && Math.floor(J.minutes / 1440) === 13 && V.date.startsWith('lundi 21') && V.tot && !V.nuit && !T.obj().includes('Rentrez dormir')]);
       // (23/12/2026) une partie reprise, tout fait (la facture envoyée et la DRM vue, citerne encore attelée, puis la page quittée) : elle se gagne
       V.reprendre({ etape: 'jour', lu: true, cmd: 'signee', qte: 30, remplie: true, facture: 'F-2026-0169', dae: 'fait', livree: true, confirmee: true, confirmeLu: true, posee: true, transmise: true, drm: true });
       CL.step(30);

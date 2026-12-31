@@ -27,3 +27,5 @@ Au réveil après la mission 5 (main.js `dormir`, `jourMise`) : le mardi 22 déc
 ## Banc
 
 `node scripts/essai.mjs embouteillage 844x390` ; `PARTIE=matin|caves|reprises` ; `DEFAUT=tot|stop|passage|bouchon|caves|refus|perdue|sauve|nuit`. Raccourcis : `CL.versMission6()`, `CL.mise`, `CL.camion6`, `CL.lancerMise()`.
+
+(31/12/2026, audit M456) Une partie reprise, la remorque chargée mais dételée : l'objectif `rechercher` (plus « attelée »), la balise sur le timon. Banc : `PARTIE=reprises`.

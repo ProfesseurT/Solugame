@@ -60,6 +60,10 @@ export class Journees {
     // le lendemain des portes ouvertes : la facture de dégustation, une fois faite (mission4.js : sortirDegustation)
     const F = P && P.degust && P.degust.facture;
     if (F) { const m = F.minutes || 0, X = JX.degust; ajouter(Math.floor(m / 1440), m % 1440, X, X.txt(P.numero(F.n), F.lignes.reduce((a, l) => a + l[1], 0)), X.tag); }
+    // la commande de la coopérative (mission 5), signée dans Le bureau : à son heure (une vieille partie : le matin de la
+    // mission), « Livrée » une fois le vin en cuve (31/12/2026)
+    const V = this.j.vrac;
+    if (V && V.actif && V.cmd === 'signee') { const X = VRAC.fait, m = Math.floor(V.minSign ?? this.debut('vrac') * 1440 + 8 * 60); ajouter(Math.floor(m / 1440), m % 1440, X, X.txt(V.livree), V.livree ? X.tags.livree : X.tags.signee); }
     L.sort((a, b) => b.jour - a.jour || b.h - a.h);
     return L;
   }
