@@ -6110,7 +6110,10 @@ if (scenario === 'apparitions') {
         const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
         const fin = L[L.length - 1], en = d => { d = Math.min(Math.max(d, 0), fin - 0.01); let i = 1; while (L[i] < d) i++; const u = (d - L[i - 1]) / (L[i] - L[i - 1] || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u]; };
         const sauts = [];
-        let av = this.av;
+        // (31/12/2026 : entre deux tranches de 50 m, la boucle de la page tourne à son rythme et les fondus en cours finissent ;
+        // l'état d'avant est donc relevé au début de chaque tranche : la première image d'une tranche comptait pour un saut
+        // tout ce qui avait fondu entre-temps, 5 061 pixels à 900,5 m du trajet coop pour un échange des Merisiers déjà fini)
+        let av = m0 === 0 ? this.av : etatDe();
         const voir = d => { const a = en(d - 7), b = en(d + 9), y = CL.relief.sol(a[0], a[1]) + 3, yb = CL.relief.sol(b[0], b[1]) + 1.6; CL.photo(a[0], y, a[1], b[0], yb, b[1]); const p = en(d); CL.jeu.joueur.placer(p[0], p[1], 0); }; // (le joueur suit : la vie des rues le regarde)
         if (m0 === 0) { const p = en(0); CL.jeu.minutes = 2 * 1440 + 600; CL.teleporter(p[0] + 3, p[1] + 3, 0); for (let k = 0; k < 90; k++) { voir(0); CL.step(1, 1 / 30); CL.scene.updateMatrixWorld(); } R.render(CL.scene, CL.camera); av = etatDe(); }
         for (let d = m0 + 0.5; d <= Math.min(m1, fin - 10); d += 0.5) {
