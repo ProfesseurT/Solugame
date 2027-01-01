@@ -943,7 +943,7 @@ if (scenario === 'debut') {
   });
   ok(r.nom.ouvert && r.nom.titre === 'Votre domaine' && r.nom.champ && !r.nom.exporter && !r.nom.zero && r.nom.fermer, `« Votre domaine » : la fenêtre s'appelle « ${r.nom.titre} », le nom seul (ni exporter, ni recommencer), « Fermer » à l'écran`);
   ok(r.partie.titre === 'Ma partie' && r.partie.exporter && r.partie.zero, '« Ma partie » reste entière : son titre, exporter, recommencer');
-  r = await ev(() => {
+  r = await ev(DEF => {
     const q = s => document.querySelector(s), m = CL.mission, T = CL.jeu.tel, o = {};
     const clic = s => { const e = q(s); if (!e) throw new Error('absent : ' + s + ' (appli ' + T.app + ', étape ' + m.etape + ')'); e.click(); };
     const saisir = n => { for (let i = 0; i < n; i++) clic('[data-a="qte:1"]'); clic('[data-a="signer"]'); };
@@ -951,15 +951,17 @@ if (scenario === 'debut') {
     { const v = CL.vehicule('van').p.pos, p = CL.jeu.joueur.pos, c = CL.camera, P = v.clone(); P.y += 1; P.project(c);
       o.depart = { ecart: Math.abs(Math.atan2(v.x - p.x, v.z - p.z) - CL.jeu.joueur.h), sx: (P.x + 1) / 2, sy: (1 - P.y) / 2, devant: P.z < 1 }; }
     q('#poche').click();
+    const sous = () => (q('#app .ap-sous') || {}).textContent || ''; if (DEF === 'fige') Object.defineProperty(m, 'resumeVif', { get() { return this.resume; } });
+    o.sous0 = sous();
     clic('[data-a="rappel:cave"]'); CL.step(900); saisir(6);
     clic('[data-a="ouvrir:bureau"]'); clic('[data-a="rappel:treille"]'); CL.step(700); saisir(3);
     clic('[data-a="ouvrir:bureau"]'); clic('[data-a="rappel:bar"]'); clic('[data-a="msg"]'); CL.step(400); T.action('cmd:bar'); saisir(2);
     clic('[data-a="ouvrir:bureau"]'); clic('[data-a="cheque"]'); CL.step(1600); // (les signatures arrivent)
-    o.avant = { ranger: !!q('#app [data-a="ranger"]'), taches: m.nbTaches, aCharger: m.aCharger.length };
+    o.avant = { ranger: !!q('#app [data-a="ranger"]'), taches: m.nbTaches, aCharger: m.aCharger.length }; o.sous4 = sous();
     q('#app').scrollTop = 400; o.defile = q('#app').scrollTop;
     clic('[data-a="prospect"]'); CL.step(2);
     const b = q('#app [data-a="ranger"]');
-    o.apres = { ranger: !!b, texte: b ? b.closest('.carte-a-faire').textContent : '', haut: q('#app').scrollTop, taches: m.nbTaches };
+    o.apres = { ranger: !!b, texte: b ? b.closest('.carte-a-faire').textContent : '', haut: q('#app').scrollTop, taches: m.nbTaches }; o.sous5 = sous();
     // la barre du bas : d'une appli, l'écran d'accueil du téléphone ; de l'écran d'accueil, le téléphone se range
     clic('#tel .home'); o.home1 = { ouvert: T.ouvert, app: T.app };
     clic('#tel .home'); o.home2 = { ouvert: T.ouvert };
@@ -970,10 +972,12 @@ if (scenario === 'debut') {
     const R = q('#radio').getBoundingClientRect();
     o.radio = { vu: q('#radio').classList.contains('vu'), x: R.left + R.width / 2, y: R.top + R.height / 2, dessous: document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2).id, nom: q('#radio b').textContent, volant: CL.jeu.auVolant };
     return o;
-  }).catch(e => ({ erreur: e.message }));
+  }, process.env.DEFAUT || '').catch(e => ({ erreur: e.message }));
   if (r.erreur) ok(false, 'scénario interrompu : ' + r.erreur);
   else {
     ok(r.depart.ecart < 0.05 && r.depart.devant && r.depart.sx > 0.25 && r.depart.sx < 0.75 && r.depart.sy > 0.05 && r.depart.sy < 0.6, `la première image : le van du domaine devant soi, dans le cadre (à ${Math.round(r.depart.sx * 100)} % de la largeur, ${Math.round(r.depart.sy * 100)} % de la hauteur)`);
+    // (01/01/2027) le sous-titre de Ma journée suit ce qui reste : ni prix, ni date
+    ok(r.sous0 === '3 rappels, 1 règlement en retard et 1 prospect aujourd\'hui.' && /^Reste : /.test(r.sous4) && !/rappel/.test(r.sous4) && /livraisons/.test(r.sous4) && /Auberge du Moulin/.test(r.sous4) && /^Reste : /.test(r.sous5) && !/€|\d{2}\/\d{2}|IA\b/.test(r.sous4 + r.sous5), `Ma journée suit ce qui reste : « ${r.sous0} », puis « ${r.sous4} », puis « ${r.sous5} »`);
     ok(!r.avant.ranger && r.avant.taches === 4 && r.avant.aCharger > 0, `quatre tâches sur cinq, des commandes déjà signées (${r.avant.aCharger}) : pas encore de « Ranger le téléphone »`);
     ok(r.apres.ranger && /Tout est traité/.test(r.apres.texte) && /à charger au chai/.test(r.apres.texte) && r.defile > 100 && r.apres.haut === 0, `la cinquième tâche faite : « ${r.apres.texte.replace(/\s+/g, ' ').trim()} », l'écran remonté sur la carte (défilé de ${r.defile}, puis ${r.apres.haut})`);
     ok(r.home1.ouvert && r.home1.app === 'accueil' && !r.home2.ouvert, 'la barre du bas du téléphone : d\'une appli, son écran d\'accueil ; de l\'écran d\'accueil, il se range');

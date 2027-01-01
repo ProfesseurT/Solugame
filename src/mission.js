@@ -195,6 +195,11 @@ export class Mission {
       pc: !this.jour && this.dehorsFini,
     };
   }
+  // le sous-titre de Ma journée (telephone.js) : le message du matin tant que rien n'a bougé, puis ce qui reste (01/01/2027)
+  get resumeVif() {
+    const r = this.reste(), intact = r.appels === 3 && !r.commandes && !r.livraisons && r.cheque && this.prospect.statut === 'a_planifier' && this.retardataire.statut === 'a_planifier';
+    return (this.resume === NOTIFS.matin && intact) || this.resume === NOTIFS.reveil(r) ? this.resume : NOTIFS.reste(r);
+  }
   // au réveil (main.js : dormir), la journée d'hier pas finie : le bureau dit ce qui reste (« Chaque matin, il vous dit qui
   // rappeler, quoi proposer » : page du bureau)
   reveil() {

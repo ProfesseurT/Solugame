@@ -367,7 +367,7 @@ export class Telephone {
     const prospect = `<div class="rappel"><span class="av" style="background:${p.coul}">${p.ini}</span><div class="rq"><b>${esc(p.nom)} · ${esc(p.lieu)}</b>
       <span>${esc(p.statut === 'a_rappeler' ? p.fil : p.note)}</span><div class="rl">${etatP}</div></div></div><p class="ap-note">${esc(BUREAU.prospect)}</p>`;
     return this.entete('Le bureau', 'bureau') + this.onglets('bureau') + `<div class="ap-corps">${carte}
-      <p class="ap-sur">Ma journée</p><h3>${m.salut}.</h3><p class="ap-sous">${esc(m.resume)}</p>
+      <p class="ap-sur">Ma journée</p><h3>${m.salut}.</h3><p class="ap-sous">${esc(m.resumeVif)}</p>
       <div class="tuiles">${(() => {
         // (les tuiles d'après la journée : le rappel en retard, la Cave ; ceux du jour, le bar et La Treille ; le règlement en
         // retard, tant que le chèque n'est pas récupéré)
