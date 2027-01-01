@@ -25,6 +25,8 @@ export class Camera {
     this.ctrl = null; this.tb = 0; this.recentre = false;
     this.toits = [];                // les zones couvertes où l'on entre en véhicule (main.js : le hangar du domaine)
     this.cadre = 0.78;              // à pied, les pieds du personnage restent à cette part du demi-champ sous le centre, au plus (01/01/2027)
+    this.corps = null;              // (x, z, y) => la hauteur du grand véhicule du joueur qui est là, 0 sinon (main.js ; 01/01/2027)
+    this.cadrage = false;           // pendant cadrer : le cadre d'un geste reste tel qu'il a été réglé
     this.sur = 0;                   // ce dont elle monte pour voir par-dessus un mur de jardin (lissé ; 01/01/2027)
   }
   // relie la caméra aux commandes (deux doigts, souris, touches J L I K, stick droit de la manette)
@@ -118,15 +120,15 @@ export class Camera {
     }
     /* -- ce qui masque sans être un bâtiment (01/01/2027, audit CPT-7 ; à pied seulement : au volant rien n'a changé) :
        un mur de jardin, un camion garé, une pile de palox entre le point suivi et la caméra (collisions.js : masque, qui
-       devine sa hauteur H). Elle monte de ce qu'il faut pour voir la taille du personnage (0,9 m) par-dessus (jusqu'à
+       devine sa hauteur H), ou un grand véhicule du joueur, son tracteur, son van (this.corps, main.js). Elle monte de ce qu'il faut pour voir la taille du personnage (0,9 m) par-dessus (jusqu'à
        1,6 m de plus) ; si ça ne suffit pas, ou si elle serait au-dessus de l'obstacle, elle vient devant lui, comme devant
        une façade */
     let monte = 0;
-    if (!vehicule && col.masque) {
+    if (!vehicule && !this.cadrage && col.masque) {
       const d0 = Math.min(this.dist, libre), m = Math.ceil(d0 / 0.25), h0 = Math.max(1.1, this.haut + this.tangage * this.dist) + (this.dist - d0) * 0.45;
       let e0 = -1, e1 = 0, H = 0;
       for (let s = 1; s <= m; s++) {
-        const dd = d0 * s / m, hb = col.masque(px - yx * dd, pz - yz * dd, ey);
+        const dd = d0 * s / m, qx = px - yx * dd, qz = pz - yz * dd, hc = this.corps ? this.corps(qx, qz, ey) : 0, hm = col.masque(qx, qz, ey), hb = hc > hm ? hc : hm;
         if (hb > 0) { if (e0 < 0) e0 = d0 * (s - 1) / m; e1 = dd; if (hb > H) H = hb; } else if (e0 >= 0) break;
       }
       if (e0 >= 0) {
@@ -189,7 +191,9 @@ export class Camera {
   // tournée à la main, elle reste où on la met un moment
   cadrer(dt, c, col) {
     if (this.tMain > 1.5) this.yaw = angle(this.yaw + angle(c.h - this.yaw) * lisser(dt, 1.6));
+    this.cadrage = true;
     this.suivre(dt, c.x, c.z, c.h, 0, false, col, null, sol(c.x, c.z, this.pret ? this.cy : undefined)); // (à l'étage où l'on était)
+    this.cadrage = false;
   }
   // Dans le bureau du chai (B : lieux.bureau) : la caméra posée dans un coin suit le personnage (x, z) du regard ; au
   // portable (proche), elle passe derrière son épaule

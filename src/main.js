@@ -754,6 +754,19 @@ cam.toits = L.toits; // (sous le toit du hangar, la caméra reste sous la charpe
 const hud = new Hud(monde.carte, tactile); hud.nationales = L.nationale.trace;
 const ctrl = new Controles(canvas, $('stick'));
 cam.lier(ctrl);
+// (01/01/2027) à pied, le tracteur, l'enjambeur ou le van entre la caméra et soi : elle passe par-dessus ou vient devant,
+// comme pour un camion garé (camera.js : corps ; collisions.js : masque). La hauteur du véhicule qui couvre ce point, 0 sinon.
+const H_CORPS = { tracteur: 3.3, enjambeur: 4, van: 2.5, camion: 3.2, car: 3.2 };
+cam.corps = (x, z, y) => {
+  let H = 0;
+  for (let i = 0; i < VEHICULES.length; i++) {
+    const v = VEHICULES[i], h = H_CORPS[v.genre] || 0, e = v.p;
+    if (h <= H || Math.abs(x - e.pos.x) > 4.5 || Math.abs(z - e.pos.z) > 4.5 || Math.abs(y - e.pos.y) > 2.5) continue;
+    const ax = Math.sin(e.h), az = Math.cos(e.h), off = e.d.off, r2 = e.d.r * e.d.r;
+    for (let k = 0; k < off.length; k++) { const dx = x - e.pos.x - ax * off[k], dz = z - e.pos.z - az * off[k]; if (dx * dx + dz * dz < r2) { H = h; break; } }
+  }
+  return H;
+};
 
 let dejaConduit = false;
 // (31/12/2026) Marcher n'était appris qu'à l'accueil, dans « Comment jouer », replié. Une fois par séance, à pied, dehors,
