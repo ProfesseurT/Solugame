@@ -110,8 +110,10 @@ export const OBJECTIFS = {
   tel: 'Regardez votre téléphone',
   rappels: n => `Le bureau : traitez les tâches du jour (${n} sur 5)`,
   saisie: c => `Commande ${c.de} : saisissez ${c.demande} carton${s(c.demande)}`,
-  chai: 'Chargez les commandes signées au chai, en tracteur ou en van',
-  tournee: 'Le bureau, écran Tournée : lancez la tournée, ou allez à un arrêt',
+  // (01/01/2027) une chose à la fois : le véhicule, c'est la ligne du dessous qui le dit (main.js guider) ; aller à un seul
+  // arrêt reste possible, l'écran Tournée et la réplique le disent
+  chai: 'Chargez les commandes signées au chai',
+  tournee: 'Regardez votre téléphone : lancez la tournée',
   signatures: 'Les clients signent leurs commandes sur leur téléphone',
   livrer: nom => `Tournée : livrez ${nom}`,
   bl: nom => `Faites signer le bon de livraison à ${nom}`.replace(' à le ', ' au '), // (« au Bar Le Cep », « au Château des Tourelles »)
