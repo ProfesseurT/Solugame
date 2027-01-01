@@ -20925,6 +20925,31 @@ if (scenario === 'chaisuivi') {
     void H; o.push([`la caméra suit dans la halle (${vus} images sur ${n}, à ${dmax.toFixed(1)} m au plus)${bloque ? ' ; BLOQUÉ ' + bloque : ''} : dans un mur ${mur}, trop loin ${loin}, sauts ${saut} (au pire ${pire.toFixed(2)} m, ${ou})`, !bloque && vus > 200 && !mur && !loin && !saut]);
     return o;
   }, process.env.DEFAUT || ''); for (const [m, c] of r) ok(c, m);
+  // (01/01/2027, audit CPT-6, 7, 8) la caméra à pied : devant le pressoir de la halle comme devant une cuve ; jamais masquée
+  // par ce qui n'est pas un bâtiment (un camion garé, une pile de palox, un mur de jardin : collisions.js masque) ; dos à
+  // un angle de mur, le personnage reste dans l'image. DEFAUT=pressoir|masque|cadre : un défaut remis.
+  const r2 = await ev(DEFAUT => {
+    const o = [], J = CL.jeu, p = J.joueur.pos, C = CL.camera.position, col = CL.col, V = new CL.Vecteur();
+    if (DEFAUT === 'pressoir') { const H = CL.monde.halleChai.userData.hauts, i = H.findIndex(b => b[0] === -70.3); if (i >= 0) H.splice(i, 1); }
+    const masque0 = col.masque; if (DEFAUT === 'masque') col.masque = () => 0;
+    if (DEFAUT === 'cadre') CL.cam.cadre = 9;
+    const poser = (x, z, h) => { J.minutes = 11 * 60; CL.teleporter(x, z, h); CL.step(60); };
+    poser(-68, -44, Math.PI);
+    o.push([`dans la halle, dos au pressoir, la caméra reste devant lui (z = ${C.z.toFixed(2)}, le pressoir de -43,4 à -42)`, C.z < -43.3 && C.z > -46]);
+    const M = [['le camion du Relais de la Croisée', -179.9, 19.1, 1.59], ['les palox du pignon du hangar', -76.5, -95.5, 2.71], ['un mur de jardin, rue des Treilles', 112, 36, 0]].map(([nom, x, z, h]) => {
+      poser(x, z, h); let n = 0, vu = 0;
+      for (let k = 1; k < 40; k++) { const t = k / 40, H = masque0.call(col, C.x + (p.x - C.x) * t, C.z + (p.z - C.z) * t, p.y); if (H > 0) { vu++; if (C.y + (p.y + 0.9 - C.y) * t < p.y + H) n++; } }
+      return `${nom} ${n ? 'MASQUE (' + n + ' points sur 39)' : vu ? 'vu par-dessus' : 'devant'} (caméra ${C.x.toFixed(1)}, ${(C.y - p.y).toFixed(1)}, ${C.z.toFixed(1)})` + (n ? '' : ' ');
+    });
+    o.push([`rien d'autre qu'un bâtiment ne masque le personnage : ${M.join(' ; ')}`, M.every(m => m.endsWith(' '))]);
+    const K = [[42.1, 92.7, 2.36], [84.2, -45.9, -2.21], [-51.1, 136.2, -1.9], [42.1, 51.3, 0.79]].map(([x, z, h]) => {
+      poser(x, z, h); CL.camera.updateMatrixWorld(); CL.camera.matrixWorldInverse.copy(CL.camera.matrixWorld).invert(); let pire = 0;
+      for (const y of [0.05, 1.7]) { V.set(p.x, p.y + y, p.z).project(CL.camera); pire = Math.max(pire, Math.abs(V.x), Math.abs(V.y), V.z > 1 ? 9 : 0); }
+      return pire;
+    });
+    o.push([`dos à un angle de mur, le personnage reste dans l'image, des pieds à la tête (au plus loin du centre : ${K.map(k => k.toFixed(2)).join(', ')} ; le bord à 1)`, K.every(k => k < 0.97)]);
+    return o;
+  }, process.env.DEFAUT || ''); for (const [m, c] of r2) ok(c, m);
   if (!process.env.DEFAUT) { await ev(() => { CL.teleporter(-73.4, -51, 0.2); CL.step(5); CL.cam.yaw = 0.2; CL.step(80); }); await capture('chai-nord');
   await ev(() => { CL.teleporter(-72.5, -46, Math.PI); CL.cam.yaw = Math.PI; CL.step(80); }); await capture('chai-sud'); }
 }

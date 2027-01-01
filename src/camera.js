@@ -24,6 +24,8 @@ export class Camera {
     this.fovBase = cam.fov; this.fovPose = cam.fov; this.fovPlus = 0;
     this.ctrl = null; this.tb = 0; this.recentre = false;
     this.toits = [];                // les zones couvertes où l'on entre en véhicule (main.js : le hangar du domaine)
+    this.cadre = 0.78;              // à pied, les pieds du personnage restent à cette part du demi-champ sous le centre, au plus (01/01/2027)
+    this.sur = 0;                   // ce dont elle monte pour voir par-dessus un mur de jardin (lissé ; 01/01/2027)
   }
   // relie la caméra aux commandes (deux doigts, souris, touches J L I K, stick droit de la manette)
   lier(ctrl) { this.ctrl = ctrl; }
@@ -114,10 +116,29 @@ export class Camera {
         libre = Math.max(0.3, Math.min(1.6, e - 0.35)); break;
       }
     }
+    /* -- ce qui masque sans être un bâtiment (01/01/2027, audit CPT-7 ; à pied seulement : au volant rien n'a changé) :
+       un mur de jardin, un camion garé, une pile de palox entre le point suivi et la caméra (collisions.js : masque, qui
+       devine sa hauteur H). Elle monte de ce qu'il faut pour voir la taille du personnage (0,9 m) par-dessus (jusqu'à
+       1,6 m de plus) ; si ça ne suffit pas, ou si elle serait au-dessus de l'obstacle, elle vient devant lui, comme devant
+       une façade */
+    let monte = 0;
+    if (!vehicule && col.masque) {
+      const d0 = Math.min(this.dist, libre), m = Math.ceil(d0 / 0.25), h0 = Math.max(1.1, this.haut + this.tangage * this.dist) + (this.dist - d0) * 0.45;
+      let e0 = -1, e1 = 0, H = 0;
+      for (let s = 1; s <= m; s++) {
+        const dd = d0 * s / m, hb = col.masque(px - yx * dd, pz - yz * dd, ey);
+        if (hb > 0) { if (e0 < 0) e0 = d0 * (s - 1) / m; e1 = dd; if (hb > H) H = hb; } else if (e0 >= 0) break;
+      }
+      if (e0 >= 0) {
+        const faut = e1 < d0 - 0.01 ? 0.9 + (H - 0.9) * d0 / e1 : 99;
+        if (faut <= h0 + 1.6) monte = Math.max(0, faut - h0); else libre = Math.max(0.3, Math.min(libre, e0 - 0.5));
+      }
+    }
+    this.sur = pret ? this.sur + (monte - this.sur) * lisser(dt, monte > this.sur ? 8 : 2) : monte;
     if (!pret) this.dCol = libre;
     else this.dCol += (libre - this.dCol) * lisser(dt, libre < this.dCol ? 14 : 1.8);
     const d = Math.min(this.dist, this.dCol);
-    const hh = Math.max(1.1, this.haut + this.tangage * this.dist) + (this.dist - d) * 0.45;
+    const hh = Math.max(1.1, this.haut + this.tangage * this.dist) + (this.dist - d) * 0.45 + this.sur;
 
     // en descente, le relief derrière soi monte : la caméra reste au-dessus (en douceur)
     const camX = px - yx * d, camZ = pz - yz * d, sous = sol(camX, camZ, ey) + 1.3 - this.cy;
@@ -136,7 +157,15 @@ export class Camera {
       if (k > 0) yc = Math.min(yc, (T.haut ? T.haut(camX, camZ) : T.y) + (1 - k) * 8);
     }
     this.pos.set(camX, yc, camZ);
-    this.regard.set(px + yx * 3.2, this.cy + (vehicule ? 1.8 + 1.2 * grand - 0.45 * sport : 1.6) + Math.max(0, -this.tangage) * 4, pz + yz * 3.2);
+    let ry = this.cy + (vehicule ? 1.8 + 1.2 * grand - 0.45 * sport : 1.6) + Math.max(0, -this.tangage) * 4;
+    // (01/01/2027, audit CPT-8) à pied, la caméra rapprochée et montée (dos à un mur, à un angle) regardait au loin par-dessus
+    // le personnage, sorti par le bas de l'image : le regard descend de ce qu'il faut pour que ses pieds restent dans le
+    // cadre (this.cadre : à 78 % du demi-champ sous le centre au plus) ; à la distance ordinaire, rien ne change (17 degrés sur 23)
+    if (!vehicule && yc > this.cy + 0.5) {
+      const pieds = Math.atan2(yc - this.cy, Math.max(0.05, d)), lim = this.c.fov * 0.008727 * this.cadre; // (une part du demi-champ, en radians)
+      if (pieds - Math.atan2(yc - ry, d + 3.2) > lim) ry = Math.min(ry, yc - Math.tan(pieds - lim) * (d + 3.2));
+    }
+    this.regard.set(px + yx * 3.2, ry, pz + yz * 3.2);
     this.pret = true;
 
     /* -- secousses : choc (main règle secousse), cahots du tracteur, ronron du moteur ; bruit doux, pas de hasard */
