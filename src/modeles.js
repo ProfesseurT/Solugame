@@ -1545,6 +1545,7 @@ export function abriter(boites) {
 const glslHiver = () => `
 uniform float uNeige;
 uniform float uGivre;
+vec3 cl_nS = vec3(0.0); // (la normale du sommet, vue de la caméra, posée avant l'appel quand la matière en a une)
 vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
 #ifdef CL_CHAI
   return col;
@@ -1563,7 +1564,9 @@ vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   else if (m == 10 || m == 19) { kn = 0.42; kg = 0.2; }
   else if (m == 3 || m == 20) { kn = 0.1; kg = 0.1; }
   if (kn == 0.0) return col;
-  vec3 nW = normaleMonde();
+  // (01/01/2027) le terrain a des normales lissées : la normale de ses grandes facettes, autour du seuil, sortait la
+  // colline en triangles gris et blancs
+  vec3 nW = (uCl.x > 0.5 || dot(cl_nS, cl_nS) < 0.01) ? normaleMonde() : normalize((vec4(cl_nS, 0.0) * viewMatrix).xyz) * ((uCl.w > 0.5 && !gl_FrontFacing) ? -1.0 : 1.0);
   if (nW.y < -0.15) return col;
   ${ABRIS}
   ${ABRIS_OUVERTS}
@@ -1575,6 +1578,9 @@ vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   }
   if (uNeige > 0.0) {
     float a = uNeige * kn, haut = smoothstep(0.28, 0.62, nW.y);
+    // (01/01/2027) la neige s'accroche aussi aux flancs de ce qui est feuillu et vert (haies taillées, thuyas, cèdres),
+    // par paquets : vues à hauteur d'homme, les haies restaient d'un vert net dans un pays blanc
+    if (m == 8 && col.g > col.r) haut = max(haut, 0.5 * smoothstep(0.32, 0.72, texture(tBruit, vec2(vPosM.x + vPosM.z, vPosM.y * 1.6) * 0.16).r));
     float couche = haut * smoothstep(0.0, 0.3, a * 1.3 - (1.0 - (g * 0.8 + f * 0.2)));
     col = mix(col, vec3(0.8, 0.84, 0.9) * (0.95 + 0.07 * f), couche);
     cl_bosse *= 1.0 - couche; cl_brille = mix(cl_brille, 0.12, couche); cl_rug = mix(cl_rug, 0.7, couche);
@@ -1704,7 +1710,7 @@ else {
 vec3 nonPerturbedNormal = normal;
 ` + GLSL_BOSSE)
       .replace('#include <opaque_fragment>', 'if ( uCm.x > 0.5 ) diffuseColor.a = 1.0;\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 cl_bosse = vec3( 0.0 ); float cl_brille = 0.0;\ndiffuseColor.rgb = cl_detail( diffuseColor.rgb, cl_bosse, cl_brille );\ndiffuseColor.rgb = cl_hiver( diffuseColor.rgb, cl_bosse, cl_brille );')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 cl_bosse = vec3( 0.0 ); float cl_brille = 0.0;\ndiffuseColor.rgb = cl_detail( diffuseColor.rgb, cl_bosse, cl_brille );\n#ifndef FLAT_SHADED\ncl_nS = vNormal;\n#endif\ndiffuseColor.rgb = cl_hiver( diffuseColor.rgb, cl_bosse, cl_brille );')
       // (le brillant passe à l'éclairage par la matière de Lambert, RE_Direct_CL)
       .replace('#include <lights_lambert_fragment>', '#include <lights_lambert_fragment>\nmaterial.specularStrength = cl_brille;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GLSL_EMISSIF + GLSL_ALPHA)
