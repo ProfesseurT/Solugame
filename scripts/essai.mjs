@@ -4880,11 +4880,11 @@ if (scenario === 'sauvegarde') {
       E.T = { x: vT.p.pos.x, z: vT.p.pos.z, h: vT.p.h };
       log.push(['la Vrille sortie de sa grange ; le camion du Relais de la Croisée pris', vS.p.sport && S0.pris && vT.genre === 'camion' && C2.pris && vT.prise.src === 'c2']);
       // 6. une voiture figée du quartier des Varennes, conduite près du domaine : la dernière conduite, elle reste au joueur
-      const qB = L.quartier.garees[0];
+      const qB = L.quartier.garees.find(g => !g.client); // (01/01/2027 : pas une voiture de client, repartie si le magasin est fermé ; main.js parkingMagasin)
       const vB = prendre(qB);
       CL.teleporter(-86.8, -14.5, 0.3); CL.step(10); descendre();
       E.B = { x: vB.p.pos.x, z: vB.p.pos.z, h: vB.p.h, c: vB.prise.couleur, n: vB.prise.nom };
-      log.push([`une voiture figée du quartier, prise et laissée près du domaine : au joueur, l'originale effacée (${vB.prise.src})`, J.vehicules.includes(vB) && qB.pris && vB.prise.src === 'q0' && vB.genre === 'voiture']);
+      log.push([`une voiture figée du quartier, prise et laissée près du domaine : au joueur, l'originale effacée (${vB.prise.src})`, J.vehicules.includes(vB) && qB.pris && vB.prise.src === qB.id && vB.genre === 'voiture']);
       // 7. on s'en va loin : la voiture du parking du domaine redevient garée là où on l'a laissée ; la dernière conduite non
       CL.teleporter(60, 12.4, 0); CL.step(3);
       for (let k = 0; k < 3; k++) CL.laisserVoitures();
@@ -4913,7 +4913,7 @@ if (scenario === 'sauvegarde') {
         gA.length === 1 && gA[0].m.userData.couleur === E.A0.c && gA[0].m.userData.nom === E.A0.n && !!gA[0].m.parent && CL.col.boites.includes(gA[0].boite) && Math.abs(gA[0].h - E.A.h) < 0.002
         && !garees(E.A0.x, E.A0.z, 1).length && !vehs(E.A0.x, E.A0.z, 1).length]);
       // 2. la figée du quartier, au joueur, près du domaine ; l'originale effacée du décor
-      const vB = vehs(E.B.x, E.B.z), qB = L.quartier.garees[0];
+      const vB = vehs(E.B.x, E.B.z), qB = L.quartier.garees.find(g => !g.client);
       log.push([`la voiture du quartier à sa place, au joueur (une seule, ${vB[0] ? vB[0].prise.nom + ' ' + vB[0].prise.couleur : '?'}) ; la figée effacée du décor, sa boîte retirée : pas en double`,
         vB.length === 1 && vB[0].genre === 'voiture' && vB[0].prise && vB[0].prise.couleur === E.B.c && vB[0].prise.nom === E.B.n && Math.abs(vB[0].p.h - E.B.h) < 0.002 && qB.pris && efface(qB.P) && !CL.col.boites.includes(qB.P.boite) && !vehs(qB.x, qB.z, 1).length]);
       // 3. la garée poussée, là où le choc l'a laissée, sa boîte avec elle ; plus rien à sa place
@@ -4970,7 +4970,7 @@ if (scenario === 'sauvegarde') {
     CL.step(60);
     const g0 = CL.GAREES[0], P = CL.sauver();
     log.push(['une mission rejouée repart de zéro : les voitures à leur place du démarrage, les poteaux debout, le vélo garé, le car de la ligne 18 au quai, la Vrille sous sa bâche, le camion du Relais, aucun véhicule de plus ; la partie sans champ monde',
-      Math.hypot(g0.x - E.A0.x, g0.z - E.A0.z) < 0.01 && !g0.orig && !L.quartier.garees[0].pris && E.P.every(p => M.liste[p.k].etat === 'debout') && !CL.gares[E.V.src].pris && !CL.quartier.car18.pris
+      Math.hypot(g0.x - E.A0.x, g0.z - E.A0.z) < 0.01 && !g0.orig && !L.quartier.garees.find(g => !g.client).pris && E.P.every(p => M.liste[p.k].etat === 'debout') && !CL.gares[E.V.src].pris && !CL.quartier.car18.pris
       && !L.sport.pris && !L.camions[2].pris && !CL.grange.tas
       && J.vehicules.length === 3 && (!P || !('monde' in P))]);
     const T = CL.taille, Q = CL.souterrain.galerie, A = CL.SAUVE.acquis, t0 = T.parc[0] && T.parc[0].rangs[3][0];
