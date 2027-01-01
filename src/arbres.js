@@ -278,17 +278,19 @@ export function arbreHiver(espece, x, y, z, h, o = {}) {
 export function cedre(x, y, z, k, rot = 0) {
   const rnd = hasard(Math.floor(hache(x * 0.71 + 1.3, z * 1.19 - 2.9) * 2147483647)), t = new Tubes(), L = [], BOIS = coul('#5a4a3c');
   const poids = (px, py, pz) => Math.min(0.45, 0.32 * Math.min(1, Math.hypot(px - x, pz - z) / (4.8 * k)) + 0.12 * Math.max(0, Math.min(1, (py - y - 2 * k) / (7 * k))));
-  // le tronc puissant, qui se divise en deux flèches vers 3,5 m (un vieux cèdre a la tête plate)
-  t.tube([[x, y - 0.05, z], [x, y + 0.5 * k, z], [x + 0.1 * k, y + 3.6 * k, z - 0.05 * k]], [0.7 * k, 0.5 * k, 0.4 * k], BOIS, poids, 8);
+  // le tronc puissant, qui se divise en deux flèches vers 4,5 m (un vieux cèdre a la tête plate)
+  t.tube([[x, y - 0.05, z], [x, y + 0.5 * k, z], [x + 0.1 * k, y + 4.6 * k, z - 0.05 * k]], [0.7 * k, 0.5 * k, 0.38 * k], BOIS, poids, 8);
   const fl = [0, 1].map(j => { const a = rot + j * Math.PI + 0.4, e = (0.7 + 0.3 * rnd()) * k; return [x + 0.1 * k + Math.cos(a) * e, y + (8 - j * 0.9) * k, z + Math.sin(a) * e]; });
-  for (const f of fl) t.tube([[x + 0.1 * k, y + 3.4 * k, z - 0.05 * k], [(x + f[0]) / 2, y + 6 * k, (z + f[2]) / 2], f], [0.3 * k, 0.2 * k, 0.07 * k], BOIS, poids, 6);
+  for (const f of fl) t.tube([[x + 0.1 * k, y + 4.4 * k, z - 0.05 * k], [(x + f[0]) / 2, y + 6.4 * k, (z + f[2]) / 2], f], [0.3 * k, 0.2 * k, 0.07 * k], BOIS, poids, 6);
   // les étages : de grands plateaux presque horizontaux, chacun sur sa charpentière, tournés d'un angle d'or, plus courts
-  // vers le haut ; chacun deux masses qui se chevauchent
+  // vers le haut ; chacun deux masses qui se chevauchent. (01/01/2027 : le premier étage à 4,5 m au lieu de 2,5, les
+  // suivants resserrés, la cime à la même hauteur : à pied sous le cèdre du parking du domaine, la caméra, à 3 m, entrait
+  // dans ses deux premiers plateaux ; on passe dessous, elle aussi)
   const VERTS = ['#3a5636', '#41603d', '#35502f'];
   for (let i = 0; i < 8; i++) {
-    const yi = y + (2.5 + i * 0.82 + (rnd() - 0.5) * 0.3) * k, a = rot + i * 2.39996 + (rnd() - 0.5) * 0.4, f = fl[i % 2];
+    const yi = y + (4.5 + i * 0.53 + (rnd() - 0.5) * 0.3) * k, a = rot + i * 2.39996 + (rnd() - 0.5) * 0.4, f = fl[i % 2];
     const d = (3.3 - i * 0.3) * (0.65 + 0.35 * rnd()) * k, R = (2.7 - i * 0.2) * k, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
-    const ax = i < 3 ? x : (x + f[0]) / 2, az = i < 3 ? z : (z + f[2]) / 2;
+    const ax = i < 2 ? x : (x + f[0]) / 2, az = i < 2 ? z : (z + f[2]) / 2;
     t.tube([[ax, yi - 0.5 * k, az], [(ax + cx) / 2, yi - 0.2 * k, (az + cz) / 2], [cx, yi - 0.15 * k, cz]], [0.18 * k, 0.12 * k, 0.05 * k], BOIS, poids, 5);
     for (let j = 0; j < 2; j++) {
       const c = VERTS[(i + j) % 3], b = a + (j - 0.5) * 0.9, e = R * 0.35;
