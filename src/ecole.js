@@ -258,7 +258,7 @@ export class Ecole {
   entite(m, genre) {
     const p = new Pieton(m);
     this.c.scene.add(m.groupe); m.groupe.visible = false;
-    const e = { p, m, genre, phase: 'maison', route: [], ri: 0, s: 0, lat: 0, latV: 0, tFrein: 0, act: null, pret: false, rang: 0, dtA: 0, vu: false, ch: null, attente: 0, but: { x: 0, z: 0 }, leader: null, tenu: false, tob: 'file', R: new THREE.Vector3(),
+    const e = { p, m, genre, phase: 'maison', route: [], ri: 0, s: 0, lat: 0, latV: 0, tFrein: 0, passe: false, couloir: 0, act: null, pret: false, rang: 0, dtA: 0, vu: false, ch: null, attente: 0, but: { x: 0, z: 0 }, leader: null, tenu: false, tob: 'file', R: new THREE.Vector3(),
       J: { g: null, u: 0, p: 0, cx: 0.3, k: 0, v: null, h: 0.13, air: 0.55, deux: false, pied: 1, corde: false, bras: false, parle: 0, dphi: 0, dy: 0, baisse: 0, mg: null, md: null, MG: [0, 0, 0], MD: [0, 0, 0], wg: 1, wd: 1 } };
     e.J.dphi = Math.random() * 6;
     this.gens.push(e);
@@ -369,13 +369,17 @@ export class Ecole {
   // vitesse (de 0 à 1). Jamais plus de 8 s d'affilée (personne ne reste planté), seulement sur le chemin, à l'entrée et vers sa place d'attente ; un
   // parent regarde plus large (ses enfants marchent à ses côtés). Budget fixe : les 38 personnes de l'école, rien d'alloué
   frein(e, dt) {
-    if (e.phase !== 'aller' && e.phase !== 'retour' && e.phase !== 'entrer' && e.phase !== 'attente') return 1; // (dans la cour et à la sortie, les enfants se pressent comme avant)
-    const p = e.p, sx = Math.sin(p.h), sz = Math.cos(p.h), large = e.genre === 'parent' ? 1.2 : 0.5, G = this.gens;
+    // (01/01/2027) vers la porte et vers le portail aussi, mais chacun dans son couloir (trois à la porte, quatre au
+    // portail : `couloir`) : une file par couloir, le débit du passage est gardé (un frein sur une seule file divisait
+    // par deux le nombre d'enfants sortis)
+    const file = !this.sansEcart && (e.phase === 'versSortie' || e.phase === 'versPorte');
+    if (!file && e.phase !== 'aller' && e.phase !== 'retour' && e.phase !== 'entrer' && e.phase !== 'attente') return 1; // (dans la cour, ils s'écartent : `ecart`)
+    const p = e.p, sx = Math.sin(p.h), sz = Math.cos(p.h), large = e.genre === 'parent' ? 1.2 : file ? 0.3 : 0.5, G = this.gens;
     let k = 1;
     for (let i = 0; i < G.length; i++) {
       const o = G[i]; if (o === e || !o.m.groupe.visible || o === e.leader || o.leader === e || (e.leader && o.leader === e.leader)) continue;
       const q = o.p, dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z; if (dx > 2.5 || dx < -2.5 || dz > 2.5 || dz < -2.5) continue;
-      if ((Math.abs(q.v) < 0.2 && o.phase !== 'aller' && o.phase !== 'retour') || sx * Math.sin(q.h) + sz * Math.cos(q.h) < 0.3) continue; // (posé là, ou en face : comme avant)
+      if ((Math.abs(q.v) < 0.2 && o.phase !== 'aller' && o.phase !== 'retour' && !(file && o.phase === e.phase)) || sx * Math.sin(q.h) + sz * Math.cos(q.h) < 0.3) continue; // (posé là, ou en face : comme avant)
       const f = dx * sx + dz * sz, l = Math.abs(dx * sz - dz * sx);
       if (f < -0.05 || f > 1.0 || l > large || (f < 0.05 && G.indexOf(e) < i)) continue;
       k = Math.min(k, lisse((f - 0.45) / 0.55));
@@ -383,13 +387,34 @@ export class Ecole {
     if (k < 0.5) { e.tFrein += dt; if (e.tFrein > 8) { if (e.tFrein > 10) e.tFrein = 0; return 1; } } else e.tFrein = 0;
     return k;
   }
+  // (01/01/2027 : à midi et à 16 h 30, les enfants couraient les uns à travers les autres dans la cour) Un enfant qui va
+  // quelque part dans la cour s'écarte de qui est devant lui : il garde sa vitesse et fait un pas de côté (à droite de qui
+  // vient en face ; de deux qui vont du même pas au même endroit, le plus jeune inscrit se décale). Rend la part de côté
+  // (de -0,9 à 0,9, vers sa droite). Pas près du but (il doit y arriver). Budget fixe, rien d'alloué.
+  ecart(e, ux, uz) {
+    const p = e.p.pos, G = this.gens; let a = 0, moi = -1;
+    for (let i = 0; i < G.length; i++) {
+      const o = G[i]; if (o === e) { moi = i; continue; } if (!o.m.groupe.visible) continue;
+      const q = o.p, dx = q.pos.x - p.x, dz = q.pos.z - p.z; if (dx > 1 || dx < -1 || dz > 1 || dz < -1) continue;
+      const f = dx * ux + dz * uz, l = dx * uz - dz * ux, al = l < 0 ? -l : l;
+      if (f < -0.12 || f > 0.95 || al > 0.5) continue;
+      const face = ux * Math.sin(q.h) + uz * Math.cos(q.h) < -0.2 && Math.abs(q.v) > 0.2;
+      a += (al > 0.03 ? (l > 0 ? -1 : 1) : face || f > 0.12 ? 1 : (moi < 0 ? 1 : -1)) * (1 - Math.max(f, 0) / 0.95) * (1 - al / 0.5) * 1.6;
+    }
+    return a > 0.9 ? 0.9 : a < -0.9 ? -0.9 : a;
+  }
   avancer(e, dt, t, vit) {
     vit *= this.frein(e, dt);
     const R = e.route, p = e.p;
     if (e.ri >= R.length) { p.update(dt, 0, 0, 0, false, LIBRE, t); return true; }
     const q = R[e.ri], dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = Math.hypot(dx, dz), fin = e.ri === R.length - 1;
     if (d < (fin ? 0.12 : 0.6)) { e.ri++; if (fin) { p.update(dt, 0, 0, 0, false, LIBRE, t); return true; } return false; }
-    if (vit < 0.05) p.update(dt, 0, 0, 0, false, LIBRE, t); else p.update(dt, dx / d, dz / d, 1, false, LIBRE, t, fin ? Math.min(vit, 0.4 + d * 1.6) : vit);
+    let ux = dx / d, uz = dz / d;
+    if (!this.sansEcart && e.genre === 'enfant' && vit > 0.3 && !(fin && d < 0.9) && (e.phase === 'cour' || e.phase === 'sortirPorte' || e.phase === 'versSortie' || e.phase === 'versPorte')) {
+      const a = this.ecart(e, ux, uz);
+      if (a) { const x = ux + uz * a, z = uz - ux * a, n = Math.hypot(x, z); ux = x / n; uz = z / n; }
+    }
+    if (vit < 0.05) p.update(dt, 0, 0, 0, false, LIBRE, t); else p.update(dt, ux, uz, 1, false, LIBRE, t, fin ? Math.min(vit, 0.4 + d * 1.6) : vit);
     return false;
   }
   // un point d'un chemin de la maison au portail, à s mètres de la porte, décalé de lat mètres sur la droite de qui va
@@ -675,15 +700,16 @@ export class Ecole {
   // entrer dans la cour par le portail (une fois ouvert), puis aller à son jeu ou à la porte
   entrer(e) { e.phase = 'entrer'; e.route.length = 0; e.ri = 0; const P = this.E.portail; e.route.push(P.dehors, P.dedans); e.p.jeu = null; }
   // sortir de la cour : aller au portail (le traverser une fois ouvert), puis le chemin du retour
-  versSortie(e) { e.phase = 'versSortie'; e.act = null; this.debout(e); e.p.jeu = null; e.tob = 'file'; this.allerA(e, this.E.portail.dedans.x, this.E.portail.dedans.z); }
-  versPorte(e) { e.phase = 'versPorte'; e.act = null; this.debout(e); e.p.jeu = null; e.tob = 'file'; const D = this.E.porte.dehors; this.allerA(e, D.x, D.z); }
+  // (01/01/2027) quatre couloirs au portail (3,1 m), trois à la porte (1,8 m) : `couloir`, d'après son rang d'inscription
+  versSortie(e) { e.phase = 'versSortie'; e.act = null; this.debout(e); e.p.jeu = null; e.tob = 'file'; e.passe = false; e.couloir = this.sansEcart ? 0 : ((this.gens.indexOf(e) % 4) - 1.5) * 0.66; this.allerA(e, this.E.portail.dedans.x, this.E.portail.dedans.z + e.couloir); }
+  versPorte(e) { e.phase = 'versPorte'; e.act = null; this.debout(e); e.p.jeu = null; e.tob = 'file'; const D = this.E.porte.dehors; e.couloir = this.sansEcart ? 0 : ((this.gens.indexOf(e) % 3) - 1) * 0.52; this.allerA(e, D.x, D.z + e.couloir); }
   // sortir par la porte de l'école : un par un (un tous les quarts de seconde), de part et d'autre du seuil ; rend faux si
   // ce n'est pas encore son tour
   sortirPorte(e) {
     if (this.tPorte > 0) return false;
     this.tPorte = e.genre === 'adulte' ? 0.4 : 0.22; this.kPorte = (this.kPorte || 0) + 1;
     e.phase = 'sortirPorte'; this.debout(e); e.p.placer(this.E.porte.x - 0.3, this.E.porte.z + ((this.kPorte % 3) - 1) * 0.35, -Math.PI / 2); e.p.jeu = null;
-    e.route.length = 0; e.ri = 0; e.route.push(this.E.porte.dehors);
+    e.route.length = 0; e.ri = 0; e.but.x = this.E.porte.dehors.x; e.but.z = this.E.porte.dehors.z + (this.sansEcart ? 0 : ((this.kPorte % 3) - 1) * 0.6); e.route.push(e.but); // (chacun droit devant lui, pas tous au même point)
     return true;
   }
   placerAdulte(e, poser) { const P = this.posteAdulte(e, P1); if (poser) e.p.placer(P.x, P.z, 0); e.route.length = 0; e.ri = 0; e.but.x = P.x; e.but.z = P.z; e.route.push(e.but); }
@@ -717,10 +743,15 @@ export class Ecole {
       }
       case 'versSortie': {
         this.attendPortail++;
-        if (e.ri >= e.route.length - 1 && e.route[e.route.length - 1] === this.E.portail.dehors && this.ouverture < 0.85) { p.update(dt, 0, 0, 0, false, LIBRE, t); break; }
+        if (e.passe && this.ouverture < 0.85) { p.update(dt, 0, 0, 0, false, LIBRE, t); break; }
         if (this.avancer(e, dt, t, (e.marche || 1) * 1.3)) {
-          if (e.route[e.route.length - 1] !== this.E.portail.dehors) { e.route.length = 0; e.ri = 0; e.route.push(this.E.portail.dehors); }
-          else { e.phase = 'retour'; e.s = 0; e.lat = 0; }
+          if (!e.passe) { e.passe = true; e.route.length = 0; e.ri = 0; e.but.x = this.E.portail.dehors.x; e.but.z = this.E.portail.dehors.z + e.couloir; e.route.push(e.but); }
+          else {
+            // sur le chemin du retour, on part de son couloir (l'écart au chemin, compté sur la droite de qui rentre)
+            e.phase = 'retour'; e.passe = false; e.s = 0;
+            const A = this.surChemin(e.ch, e.ch.L, 0, -1, P1), ax = A.x, az = A.z, B_ = this.surChemin(e.ch, e.ch.L, 1, -1, P2);
+            e.lat = borne((p.pos.x - ax) * (B_.x - ax) + (p.pos.z - az) * (B_.z - az), -1.2, 1.2);
+          }
         }
         break;
       }
@@ -776,6 +807,7 @@ export class Ecole {
       s = chef.s - 0.35 - 0.45 * Math.floor(k / 2); e.latV = chef.lat + (k % 2 ? -0.62 : 0.62);
     } else e.latV = 0;
     // le soir, le parent attend encore devant le portail : on reste près de lui
+    const pres = retour && par && par.phase === 'attente' && !this.sansEcart;
     if (retour && par && par.phase === 'attente') s = e.s;
     // un passage piéton devant : on attend qu'aucune voiture n'arrive (ni le véhicule du joueur)
     const sA = retour ? ch.L - s : s;
@@ -797,6 +829,8 @@ export class Ecole {
     e.s = borne(s, 0, ch.L);
     e.lat += borne(e.latV - e.lat, -dt * 1.6, dt * 1.6);
     const P = this.surChemin(ch, retour ? ch.L - e.s : e.s, e.lat, sens, P1);
+    // (01/01/2027) celui qui attend son parent va se mettre à côté de lui (avant : tous au même point, devant le portail)
+    if (pres) { const k = par.enfants.indexOf(e); P.x = par.p.pos.x + (k === 2 ? 0.7 : 0.38); P.z = par.p.pos.z + (k === 0 ? -0.28 : k === 1 ? 0.28 : 0); P.h = -Math.PI / 2; }
     const dx = P.x - p.pos.x, dz = P.z - p.pos.z, d = Math.hypot(dx, dz);
     if (d > 4) p.placer(P.x, P.z, P.h);
     else if (d > 0.04) p.update(dt, dx / d, dz / d, 1, false, LIBRE, c.t, Math.min(2.2, d / Math.max(dt, 1e-3)));

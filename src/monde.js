@@ -201,7 +201,7 @@ class Contact {
 // placées et dessinées à la fin : de la plus haute à la plus basse, en rangées (peu de vide), le canevas créé à la hauteur
 // exacte (rien de vide en mémoire graphique ; il reste loin des 4 096 pixels qu'acceptent bien des téléphones).
 class Atlas {
-  constructor() { this.geos = []; this.geosL = []; this.cases = []; }
+  constructor() { this.geos = []; this.geosL = []; this.cases = []; this.fermes = []; }
   // réserve une case w x h (pixels) pour un dessin ; place un rectangle w3 x h3 (mètres) dans le monde. lumineux : sans
   // éclairage ni ombre (l'intérieur allumé d'une boutique)
   poser(w, h, dessin, w3, h3, x, y, z, rot, lumineux = false) {
@@ -263,8 +263,13 @@ class Atlas {
     m.renderOrder = ORDRE.bati; m.name = 'enseignes';
     for (const [P, i0, n] of plages) P.morceaux.push({ m, i0, n });
     if (this.geosL.length) {
+      const fermesL = []; // (relevés avant la fusion, qui rend les tableaux des morceaux)
+      for (let i = 0, n = 0; i < this.geosL.length; i++) { const g = this.geosL[i], c = g.attributes.position.count; if (g.userData.ferme) fermesL.push({ qui: g.userData.ferme, m: null, i0: n, n: c }); n += c; }
       this.lumineux = new THREE.Mesh(fusion(this.geosL), new THREE.MeshBasicMaterial({ map: tex }));
       this.lumineux.renderOrder = ORDRE.bati; this.lumineux.name = 'intérieurs';
+      // (01/01/2027) un intérieur peint qu'on éteint quand le lieu est fermé, la nuit (userData.ferme : le caveau de la
+      // coopérative) : ses sommets dans le maillage (lieux.fermer)
+      for (const f of fermesL) { f.m = this.lumineux; this.fermes.push(f); }
     }
     return m;
   }
@@ -554,6 +559,9 @@ export function* construireMonde(scene, col, opts) {
   surf.push(B(12.4 - NO, 0.065, 0.14, LIGNE, (12.4 + NO) / 2, 0, 13.15), B(188.1 - 158, 0.065, 0.14, LIGNE, (158 + 188.1) / 2, 0, 13.15), B(SITE.ax - 6 - 195.2, 0.065, 0.14, LIGNE, (195.2 + SITE.ax - 6) / 2, 0, 13.15), /* (27/12/2026 : ouverte aussi devant l'entrée de la station, x de 188,1 à 195,2 : services.js) */ B(NE - SITE.ax - 6, 0.065, 0.14, LIGNE, (NE + SITE.ax + 6) / 2, 0, 13.15));
   for (let x = -414; x < 420; x += 9) if (x > NO + 1 && x < NE - 1 && (x < 20 || x > 160)) surf.push(B(3, 0.068, 0.15, LIGNE, x, 0, 10));
   surf.push(B(136, 0.066, 0.6, PAVES, 90, 0, 6.8), B(136, 0.066, 0.6, PAVES, 90, 0, 13.2), B(50, 0.07, 6.98, PAVES, 95, 0, 10));
+  // (01/01/2027) aux deux bouts du bourg pavé, un seuil de pierre en travers de la chaussée (avant : l'enrobé et le pavé
+  // coupés net l'un contre l'autre) ; 3 mm au-dessus du pavé
+  surf.push(B(0.55, 0.076, 6.98, BORDURE, 70, 0, 10), B(0.55, 0.076, 6.98, BORDURE, 120, 0, 10));
   rect(-200, 6.5, CARTE1, 13.5, '#4a4c55'); rect(70, 6.5, 120, 13.5, '#a89c88'); // (27/12/2026 : jusqu'au bord est de la carte ; elle s'arrêtait à x = 200, avant Solumatic et le carrefour de la route de la Garenne)
   // trottoirs du bourg, bordés de pierre
   surf.push(B(130, 0.09, 4, TROTT, 90, 0, 4.5), B(130, 0.09, 4, TROTT, 90, 0, 15.5));
@@ -578,6 +586,10 @@ export function* construireMonde(scene, col, opts) {
   surf.push(B(38, 0.08, 34, '#cdb998', 95, 0, -46));
   surf.push(B(16, 0.081, 9, '#cdb998', 95, 0, -77));
   rect(76, -63, 114, -29, '#cdb998'); rect(87, -82, 103, -72, '#cdb998');
+  // (01/01/2027) le parvis de la Cave du Pressoir et celui du Bar Le Cep (sa terrasse) : le pavé de la place jusqu'à leur
+  // devanture (avant : une bande de pelouse au pied de la vitrine, les tables du bar dans l'herbe) ; 1 mm sous la place
+  surf.push(B(4.1, 0.078, 9.8, '#cdb998', 73.95, 0, -46), B(12, 0.078, 2.7, '#cdb998', 82, 0, -64.35));
+  rect(71.9, -50.9, 76, -41.1, '#cdb998'); rect(76, -65.7, 88, -63, '#cdb998');
   // chemin et cour du domaine
   surf.push(cheminTrace(B(4, 0.06, 41.5, '#c9b993', -90, 0, -14.25), [[-90, -35], [-90, 6.5]])); // (ses traces de roues : modeles.js, CHEMIN)
   surf.push(B(53, 0.055, 38, '#cfc1a0', -88.5, 0, -53));
@@ -1322,7 +1334,11 @@ export function* construireMonde(scene, col, opts) {
     }
     const etages = o.etages ?? Math.max(1, Math.floor((h - 0.3) / 2.8)), nf = o.nf ?? Math.max(1, Math.floor(w / 3.1));
     const porte = o.porte ?? Math.floor(nf / 2), colX = i => -w / 2 + (i + 0.5) * w / nf;
+    // (01/01/2027, etageAPart : un étage de fenêtres ajouté après coup à une maison, l'Auberge du Moulin ; ses tirages
+    // viennent d'une autre graine, la suite du tirage de son hameau ne bouge pas)
+    const rndMaison = rnd;
     for (let e = 0; e < etages; e++) for (let i = 0; i < nf; i++) {
+      if (e === 1 && i === 0 && o.etageAPart) rnd = hasard(o.etageAPart);
       const x = colX(i), y = 1.75 + e * 2.8, vit = o.creux ? VC : null; // (creux : de vraies vitres aux deux niveaux)
       fenetre(L, x, y, -d / 2, -1, o.volets, pierre, vit);
       // (tirage : une maison qui reçoit une devanture après coup, le laboratoire : on tire quand même au sort les fenêtres
@@ -1352,6 +1368,7 @@ export function* construireMonde(scene, col, opts) {
         for (let k = 0; k < 5; k++) L.push(B(0.12, 0.11, 0.12, k % 2 ? fl : '#5d8a36', x - 0.36 + k * 0.18, y - 0.55 + (k % 2) * 0.03, d / 2 + 0.16));
       }
     }
+    rnd = rndMaison;
     // (creux) les murs du rez-de-chaussée, 45 cm, percés : les fenêtres (0,98 x 1,34 m, de 1,08 à 2,42 m), la porte (1,15 x
     // 2,25 m) ; le soubassement de la façade, ouvert à la porte
     if (o.creux) {
@@ -1585,6 +1602,9 @@ export function* construireMonde(scene, col, opts) {
     L.push(B(0.08, 2.24, 0.34, '#6b4a30', PL - 0.02, 1.12, 5.88), B(0.08, 2.24, 0.34, '#6b4a30', PR + 0.02, 1.12, 5.88));
     L.push(B(PR - PL + 0.2, 0.1, 0.34, '#6b4a30', (PL + PR) / 2, PH + 0.08, 5.88), B(PR - PL + 0.3, 0.06, 0.5, '#cbbf9f', (PL + PR) / 2, 0.03, 6.1));
     L.push(B(0.16, 0.24, 0.12, '#2b2b30', PR + 0.4, 2.3, 6.05), B(0.1, 0.12, 0.08, '#ffe1a0', PR + 0.4, 2.27, 6.1));
+    // (01/01/2027) deux lanternes de part et d'autre de la grande porte, hors de la course de ses vantaux (la nuit, leur
+    // flaque : flaquesNuit) : la potence, le chapeau, le verre, le culot
+    for (const x of [-4.2, 4.2]) L.push(B(0.05, 0.05, 0.3, '#2b2b30', x, 3.62, 6.13), B(0.26, 0.05, 0.26, '#2b2b30', x, 3.56, 6.26), B(0.17, 0.26, 0.17, '#ffe1a0', x, 3.4, 6.26), B(0.2, 0.04, 0.2, '#2b2b30', x, 3.25, 6.26));
     poser(L, o.x, o.z, o.rot, bati);
     enseigne('BUREAU', facade(o, (PL + PR) / 2, 0.06), 2.5, 1.1, 0.3, '#5b3a2a', '#f1e2c4');
     // collisions : le chai, le bloc derrière la pièce, les murs de la pièce ; la pièce elle-même compte comme bâtiment
@@ -1663,7 +1683,7 @@ export function* construireMonde(scene, col, opts) {
     const rndMonde = rnd;
     rnd = hasard(4242);
     // l'auberge, façade vers la placette (vitrine, store bordeaux, enseigne) ; terrasse
-    const au = maison({ x: -44, z: 131, w: 14, d: 8, h: 5.8, rot: -Math.PI / 2, volets: '#7a8f6a', vitrine: '#5a6b2f', boutique: 'resto', banne: '#7d2333', porteC: '#4a3324' });
+    const au = maison({ x: -44, z: 131, w: 14, d: 8, h: 5.8, rot: -Math.PI / 2, volets: '#7a8f6a', vitrine: '#5a6b2f', boutique: 'resto', banne: '#7d2333', porteC: '#4a3324', etages: 2, etageAPart: 4243 }); // (01/01/2027 : des fenêtres à l'étage ; avant, un grand mur nu au-dessus de la devanture)
     portes.auberge = au.entree;
     enseigne('AUBERGE DU MOULIN', facade(au, -1.96, 0.37), 3.05, 5.2, 0.54, '#5a6b2f', '#f1e2c4');
     for (const z of [126.5, 129.5]) {
@@ -1981,7 +2001,7 @@ export function* construireMonde(scene, col, opts) {
   };
   const chai = yield* chaiEtBureau();
   {
-    enseigne('CHAI', facade(chai, 0, 0.12), 5.75, 2.2, 0.62, '#5b3a2a', '#f1e2c4');
+    enseigne('CHAI', facade(chai, 0, 0.12), 5.78, 2.7, 0.76, '#5b3a2a', '#f1e2c4'); // (01/01/2027 : 2,2 x 0,62 m avant, illisible de la cour ; la même case de l'atlas)
   }
   /* -- Le parvis du chai (Teddy, 24/11/2026 : « des artefacts viticoles, réalistes, et que ça vive »). Au nord de la grande
      porte, le chantier des barriques, le poste de rinçage (une barrique couchée sur son berceau d'inox, le nettoyeur haute
@@ -2543,6 +2563,7 @@ export function* construireMonde(scene, col, opts) {
   const bar = maison({ x: 82, z: -70, w: 11, d: 9, h: 6.6, rot: 0, volets: '#1f3b4d', vitrine: '#1f3b4d', boutique: 'bar', banne: '#1f3b4d' });
   enseigne('BAR LE CEP', facade(bar, -11 * 0.14, 0.37), 3.05, 4.4, 0.54, '#1f3b4d', '#f2d488');
   portes.bar = bar.entree;
+  SANS_HERBE.push([71.6, -51.2, 76.3, -40.8], [75.7, -66, 88.3, -62.7]); // (leurs parvis pavés, plus haut : 01/01/2027)
   amenager(RESTOS_BOURG.p108, maison({ x: 108, z: -70, w: 10, d: 8, h: 7, rot: 0, volets: pick(VOLETS), ...devantureDe(RESTOS_BOURG.p108) })); // (Chez Paulette)
   const mairie = maison({ x: 95, z: -87, w: 14, d: 9, h: 8.2, rot: 0, volets: '#5d6f86', drapeau: true, porteC: '#3e4f63' });
   enseigne('MAIRIE', facade(mairie, 0, 0.14), 7.55, 3.2, 0.62, '#efe8da', '#2b2b3a');
@@ -5272,7 +5293,7 @@ export function* construireMonde(scene, col, opts) {
       if (x > S0.o && x < S0.e && z > S0.n && z < S0.s) continue;
       const it = g.userData.plage && g.userData.plage.it, deja = F.find(f => Math.abs(f[0] - x) < 1.2 && Math.abs(f[1] - z) < 1.2);
       if (deja) { if (it && !deja[3].includes(it)) deja[3].push(it); continue; }
-      F.push([x, z, Math.min(5.5, 1.05 * h), it ? [it] : []]);
+      F.push([x, z, Math.min(5.5, 1.05 * h), it ? [it] : [], 0.1, g.userData.ferme]); // (userData.ferme : une lampe qui s'éteint quand son lieu est fermé, lieux.fermer)
     }
     for (const [x, z, r] of cooperative.lieux.flaques) F.push([x, z, r, []]); // (les mâts de la cour de la coopérative)
     for (const [x, z, r, its] of hameaux.lieux.flaques) F.push([x, z, r, its]); // (les lanternes et les lampadaires des hameaux : hameaux.js)
@@ -5297,7 +5318,7 @@ export function* construireMonde(scene, col, opts) {
       flaquesNuit = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: tex, color: '#ffd49a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       flaquesNuit.renderOrder = 4; flaquesNuit.visible = false; flaquesNuit.matrixAutoUpdate = false; flaquesNuit.name = 'flaques des réverbères';
       scene.add(flaquesNuit);
-      F.forEach((f, k) => { for (const it of f[3]) it.nuit(flaquesNuit, k * 4, 4); });
+      F.forEach((f, k) => { for (const it of f[3]) it.nuit(flaquesNuit, k * 4, 4); if (f[5]) atlas.fermes.push({ qui: f[5], m: flaquesNuit, i0: k * 4, n: 4 }); });
     }
   }
   yield 'fusion'; // (le chargement)
@@ -5862,6 +5883,22 @@ export function* construireMonde(scene, col, opts) {
   lieux.tunnel = tunnel.lieux; lieux.reseau.push(...tunnel.reseau); // la route de la Garenne et son tunnel (tunnel.js)
   lieux.chevet = chevet.lieux; lieux.reseau.push(...chevet.reseau); // la rue du Chevet, ses maisons (rueChevet ; banc maisons-eglise)
   lieux.vieuxBourg = vieuxBourg.lieux; lieux.reseau.push(...vieuxBourg.reseau); // le Vieux Bourg (vieuxbourg.js ; banc quartier-eglise)
+  // (01/01/2027) Éteindre ce qui est fermé : les flaques des spots de l'auvent du Grand Panier (dans le maillage commun des
+  // réverbères), l'intérieur peint du caveau de la coopérative (dans celui des vitrines peintes). Ni maillage ni matière de
+  // plus : les sommets du rectangle réunis en un point, ou remis (comme la flaque d'un réverbère renversé, mobilier.js) ;
+  // seule leur plage repart à la carte graphique, et seulement quand l'état change (quartier.js, cooperative.js).
+  { const etat = {};
+    lieux.fermer = (qui, ferme) => {
+      if (etat[qui] === ferme) return; etat[qui] = ferme;
+      for (const mo of atlas.fermes) {
+        if (mo.qui !== qui || !mo.m) continue;
+        const at = mo.m.geometry.attributes.position, a = at.array, i0 = mo.i0 * 3, n = mo.n * 3;
+        if (!mo.origP) mo.origP = a.slice(i0, i0 + n);
+        if (!ferme) a.set(mo.origP, i0); else for (let i = 0; i < n; i++) a[i0 + i] = mo.origP[i % 3];
+        at.addUpdateRange(i0, n); at.needsUpdate = true;
+      }
+    };
+    lieux.fermer.etat = etat; lieux.fermer.morceaux = atlas.fermes; } // (pour les bancs)
   lieux.cooperative = cooperative.lieux; lieux.reseau.push(...cooperative.reseau); // la coopérative (cooperative.js : sa route, une impasse depuis la route du château)
   lieux.services = services.lieux; lieux.services.groupes = services.groupes; lieux.reseau.push(...services.reseau); // les services de la commune (services.js : la rue des Vendangeurs, l'avenue du Stade, la rocade est, le passage de la station)
   lieux.hameaux = hameaux.lieux; lieux.hameaux.groupes = hameaux.groupes; lieux.reseau.push(...hameaux.reseau); // les hameaux du nord (hameaux.js : la rue du Clos, une impasse)

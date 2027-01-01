@@ -69,3 +69,5 @@ Teddy (12/12/2026) : « les bornes et les panneaux qui vont jusqu'à la CUMA sau
 (24/12/2026) Les vignes des adhérents prennent la matière de profondeur des rangs (`vignes.prof`, monde.js : le bois de taille caché ne porte pas d'ombre).
 
 27/12/2026 : `machineConduite('gerbeur')` (le gerbeur du domaine, conduit debout) ; `voirMachine` sert aussi au chariot de la tonnellerie (engins-pretes.js).
+
+(01/01/2027) Le caveau fermé, la nuit tombée (de 19 h 15 à 6 h 55) : sa vitrine peinte s'éteint (`userData.ferme = 'caveau'` sur son rectangle de l'atlas lumineux, monde.js `lieux.fermer` : ses sommets réunis en un point, on voit le mur sombre derrière la vitre) ; de jour, fermé ou non, elle reste peinte. Banc `cooperative`, `DEFAUT=allume`.

@@ -629,8 +629,20 @@ function vueDehors(tex) {
     for (const s_ of [-1, 1]) { teinter(new THREE.BoxGeometry(0.02, 0.36, 1.9).translate(cx + s_ * 0.8, 1.2, cz + 0.35), NU.vitre); teinter(new THREE.BoxGeometry(1.42, 0.36, 0.02).translate(cx, 1.2, cz + 0.35 + s_ * 1.1), NU.vitre); }
     for (const sx of [-0.8, 0.8]) for (const sz of [-1.35, 1.35]) teinter(new THREE.CylinderGeometry(0.31, 0.31, 0.2, 10).rotateZ(Math.PI / 2).translate(cx + sx, 0.31, cz + sz), NU.pneu);
   });
-  const mesh = (L, nom) => { const m = new THREE.Mesh(fusion(L), new THREE.MeshBasicMaterial({ map: tex })); m.name = nom; m.matrixAutoUpdate = false; m.visible = false; m.frustumCulled = false; return m; };
-  return [mesh(G, 'vue Solumatic'), mesh(N, 'vue de nuit Solumatic')];
+  // (01/01/2027, suite) La vue suit le temps qu'il fait (meteo.js ETAT), sans texture ni programme de plus : deux maillages
+  // de la même matière (le blanc du nuancier, leur opacité et leur couleur réglées par `jour()`), montrés seulement quand
+  // il neige ou qu'il y a de la brume. La neige posée : un aplat blanc sur les sols et sur le bas de la bande peinte (les
+  // prés, jusqu'à l'horizon). La brume, la neige qui tombe, le ciel bouché : deux voiles l'un derrière l'autre (à 9 m des
+  // murs, puis juste devant la bande), le lointain s'efface deux fois plus que le parking.
+  const NEI = [], BRU = [], bl = nuance(NU.blanc), U4 = [bl, bl, bl, bl], HZ = 1.55;
+  for (const [a, b] of [[0.2, D]]) { plat(NEI, x0 - D, z1 + a, x1 + D, z1 + b, Y_SOL + 0.014, bl); plat(NEI, x0 - D, z0 - b, x1 + D, z0 - a, Y_SOL + 0.014, bl); plat(NEI, x1 + a, z0 - 0.2, x1 + b, z1 + 0.2, Y_SOL + 0.014, bl); plat(NEI, x0 - b, z0 - 0.2, x0 - a, z1 + 0.2, Y_SOL + 0.014, bl); }
+  for (const [[sx, sz], [dx, dz], Lg, n] of PANS) {
+    const pt = (s, y, r) => [sx + dx * s + n[0] * r, y, sz + dz * s + n[2] * r];
+    q4(NEI, [pt(0, VUE.Y0, 0.06), pt(Lg, VUE.Y0, 0.06), pt(0, HZ, 0.06), pt(Lg, HZ, 0.06)], U4, n);
+    for (const r of [D - 9, 0.25]) q4(BRU, [pt(r, VUE.Y0, r), pt(Lg - r, VUE.Y0, r), pt(r, VUE.HAUT, r), pt(Lg - r, VUE.HAUT, r)], U4, n);
+  }
+  const mesh = (L, nom, voile) => { const m = new THREE.Mesh(fusion(L), new THREE.MeshBasicMaterial(voile ? { map: tex, transparent: true, depthWrite: false, opacity: 0 } : { map: tex })); m.name = nom; m.matrixAutoUpdate = false; m.visible = false; m.frustumCulled = false; if (voile) m.renderOrder = voile; return m; };
+  return [mesh(G, 'vue Solumatic'), mesh(N, 'vue de nuit Solumatic'), mesh(NEI, 'neige de la vue Solumatic', -2), mesh(BRU, 'brume de la vue Solumatic', -1)];
 }
 // Les panneaux texturés : affiches (éclairées comme la pièce) et écrans (lumineux : écrans, dalles lumineuses, voyants).
 // [{ zone, x, y, z, rot, w, h, bas }] : un rectangle tourné de rot autour de la verticale (bas : posé à plat, tourné vers
@@ -1808,6 +1820,7 @@ export class Solumatic {
     // (01/01/2027 : pièce par pièce, eclairage ; une dalle allumée a son voile replié)
     this.dallesDe = {}; this.dallesOn = {}; this.masque = null; D.forEach((d, k) => (this.dallesDe[d[4]] = this.dallesDe[d[4]] || []).push(k));
     this.vue = it.children.find(o => o.name === 'vue Solumatic'); this.vueN = it.children.find(o => o.name === 'vue de nuit Solumatic');
+    this.vueNeige = it.children.find(o => o.name === 'neige de la vue Solumatic'); this.vueBrume = it.children.find(o => o.name === 'brume de la vue Solumatic'); // (le temps qu'il fait : jour())
     E.forEach((e, k) => (this.ecransDe[e[4]] = this.ecransDe[e[4]] || []).push(k));
     this.allumes = {}; // (l'écran de chacun, allumé ou non : refait seulement quand ça change)
   }
@@ -1968,6 +1981,13 @@ export class Solumatic {
     const k = 1 - 0.22 * v, N = VUE.NUIT;
     const J = [(1 + 0.05 * d) * k, (1 - 0.13 * d) * k, (1 - 0.36 * d) * k]; this.vue.material.color.setRGB(J[0] + (N[0] - J[0]) * n, J[1] + (N[1] - J[1]) * n, J[2] + (N[2] - J[2]) * n);
     this.vueN.visible = this.dedans && n > 0.985;
+    // (01/01/2027, suite) le temps qu'il fait, dans la vue : la neige posée blanchit les sols et les prés, la brume, les
+    // flocons et le ciel bouché voilent le lointain (deux voiles : 1 - (1 - a)² devant la bande) ; de la couleur de l'heure
+    if (this.vueNeige && !this.sansTemps) {
+      const C = this.vue.material.color, ne = Math.min(1, ETAT.neige * 1.4) * 0.92, br = Math.min(0.72, 0.68 * Math.max(ETAT.brume, 0.75 * ETAT.flocons, 0.5 * ETAT.couvert));
+      this.vueNeige.visible = this.dedans && ne > 0.02; this.vueNeige.material.opacity = ne; this.vueNeige.material.color.setRGB(C.r * 1.04, C.g * 1.05, C.b * 1.08);
+      this.vueBrume.visible = this.dedans && br > 0.02; this.vueBrume.material.opacity = br; this.vueBrume.material.color.setRGB(C.r * 0.86, C.g * 0.88, C.b * 0.92);
+    }
     // (une dalle éteinte : un diffuseur blanc au jour, gris bleuté dans la pénombre)
     if (this.voileD) this.voileD.material.color.set('#c4c7cb').lerp(NUIT_VITRE.set('#22252b'), n);
   }

@@ -450,7 +450,7 @@ export function* construireCooperative(K) {
     b(c.x1 - c.x0, c.h, c.z1 - c.z0 - 0.4, PIERRE, xm, c.h / 2, (c.z0 + c.z1) / 2 + 0.2);
     b(c.x1 - c.x0 + 0.2, 0.4, c.z1 - c.z0 + 0.2, '#5d626a', xm, c.h + 0.2, (c.z0 + c.z1) / 2);
     // (la vitrine : un retrait de 40 cm, le dedans peint, la vitre translucide, les montants)
-    panneau(256, 128, VITRINE, 9.0, 3.0, xm, 1.75, c.z0 + 0.36, Math.PI, true);
+    panneau(256, 128, VITRINE, 9.0, 3.0, xm, 1.75, c.z0 + 0.36, Math.PI, true); atlas.dernier.userData.ferme = 'caveau'; // (éteinte la nuit, le caveau fermé : monde.js, lieux.fermer)
     TRANS.push(teinter(new THREE.PlaneGeometry(9.2, 3.1).rotateY(Math.PI).translate(xm, Y + 1.8, c.z0 + 0.03), VITRE));
     for (const x of [c.x0 + 1.4, c.x0 + 3.65, c.x0 + 5.9, c.x0 + 8.15, c.x0 + 10.6]) b(0.08, 3.2, 0.1, ANTH, x, 1.8, c.z0 + 0.05);
     b(9.4, 0.1, 0.14, ANTH, xm, 3.38, c.z0 + 0.05); b(9.4, 0.14, 0.4, '#5d626a', xm, 0.15, c.z0 + 0.2);
@@ -1619,6 +1619,10 @@ export class Cooperative {
 
   // À chaque image. c : { t, minutes, ego, aPied, danger, pousser } (main.js, comme le parvis et la tonnellerie)
   maj(dt, c) {
+    // (01/01/2027) le caveau fermé, la nuit tombée (de 19 h 15 à 6 h 55) : sa vitrine s'éteint (de jour, elle reste peinte) ;
+    // une fois par minute de jeu
+    const mi = Math.floor(c.minutes);
+    if (mi !== this.minuteC) { this.minuteC = mi; const mj = ((mi % 1440) + 1440) % 1440; this.c.lieux.fermer('caveau', !ouvertLe(c.minutes, 'cooperative') && (mj >= 1155 || mj < 415)); }
     if (!this.gens.length) return;
     const cam = this.c.camera.position, dc = Math.hypot(cam.x - CENTRE.x, cam.z - CENTRE.z), T = this.T;
     const dT = T.etat !== 'route' ? dc : Math.min(dc, Math.hypot(cam.x - T.x, cam.z - T.z)); // ('pris' : on nous l'a prêté, machines)

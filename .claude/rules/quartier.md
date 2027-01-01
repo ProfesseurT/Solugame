@@ -33,3 +33,5 @@ Les six corbeilles de rue (`corbeille`) : renversables (mobilier.js, 09/12/2026)
 27/12/2026 : le car garé de la ligne 18 se prend aussi sans le mode WTF (« Prendre le car » : personne dedans).
 
 (01/01/2027) Le Grand Panier fermé : vitrine, enseigne et intérieur à 3 % (8 et 16 % avant : sous ses lampes, on voyait encore les rayons). Restent allumés, voulus : les spots de l'auvent (leurs flaques sont dans le maillage commun des réverbères, monde.js) ; les voitures du parking sont du décor figé (on les prend), elles restent la nuit.
+
+(01/01/2027, suite) Le magasin fermé, les flaques des six spots de l'auvent s'éteignent : le spot porte `userData.ferme = 'supermarche'`, monde.js note ses quatre sommets dans le maillage commun des réverbères et `lieux.fermer(qui, ferme)` les réunit en un point ou les remet (ni maillage ni matière de plus ; une fois par minute de jeu, la plage seule repart). Les deux mâts du parking restent (l'éclairage public). Les voitures du parking : laissées (du décor figé qu'on prend, gardé dans la sauvegarde). Banc `quartier`, `DEFAUT=allume`.
