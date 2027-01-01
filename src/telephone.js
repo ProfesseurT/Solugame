@@ -823,8 +823,18 @@ export class Telephone {
   }
   // Le carnet (succes.js) : l'avancement, les succès par famille (un caché : « ??? » et son indice ; un succès à paliers :
   // ses étoiles et où l'on en est du suivant), les statistiques
+  // (01/01/2027) la jauge du domaine : quatre parts égales, comptées sur l'état réel ; [{ cle, n, t }], pct (arrondi en dessous)
+  domaine() {
+    const J = this.jeu, G = SAUVE.gagnees, R = J.restos, TV = J.travaux, TA = J.taille, P = [];
+    P.push({ cle: 'missions', n: MISSIONS.liste.filter(m => G[m.id]).length, t: MISSIONS.liste.length });
+    if (R) P.push({ cle: 'prospects', n: new Set(R.commandes.filter(c => ['livree', 'facturee', 'transmise'].includes(c.statut)).map(c => c.r.id)).size, t: R.liste.length });
+    if (TA) { const A = TA.avancement(); P.push({ cle: 'taille', n: A.reduce((s, p) => s + p.faits, 0), t: A.reduce((s, p) => s + p.tot, 0) }); }
+    if (TV) P.push({ cle: 'travaux', n: TV.liste.reduce((s, W) => s + Math.min(3, TV.E.m[W.id] || 0), 0), t: 3 * TV.liste.length });
+    return { parts: P, pct: Math.floor(100 * P.reduce((s, p) => s + (p.t ? Math.min(1, p.n / p.t) : 0), 0) / P.length + 1e-9) };
+  }
   carnet() {
-    const S = succes, n = S.gagnes, tot = S.total, stats = this.carnetVue === 'stats';
+    const S = succes, n = S.gagnes, tot = S.total, stats = this.carnetVue === 'stats', D = this.domaine();
+    const dom = `<div class="cn-dom" data-pct="${D.pct}"><p><b>${esc(CX.domaine.titre(D.pct))}</b></p><div class="cn-barre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${D.pct}"><i style="width:${D.pct}%"></i></div><p class="cn-dl">${D.pct >= 100 ? esc(CX.domaine.plein) : D.parts.map(p => `<span data-p="${p.cle}">${esc(CX.domaine[p.cle](p.n, p.t))}</span>`).join('')}</p></div>`;
     const tete = `<div class="cn-tete"><p class="cn-n"><b>${n}</b> ${esc(CX.sur(tot))}</p><p class="cn-or">${esc(CX.or(S.auBout))}</p><div class="cn-barre" role="progressbar" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${n}"><i style="width:${(100 * n / tot).toFixed(1)}%"></i></div></div>`;
     const nav = `<nav class="onglets cn-onglets">${CX.onglets.map((t, i) => `<button class="${(i === 1) === stats ? 'on' : ''}" data-a="carnet-vue:${i ? 'stats' : 'succes'}">${esc(t)}</button>`).join('')}</nav>`;
     const etoiles = x => (x.paliers > 1 && !x.cache ? `<i class="cn-et" aria-label="${x.niveau} sur ${x.paliers}">${'★'.repeat(x.niveau)}<s>${'★'.repeat(x.paliers - x.niveau)}</s></i>` : '');
@@ -832,7 +842,7 @@ export class Telephone {
       ? `<div class="cn-stats">${S.stats().map(x => `<p data-s="${x.cle}"><span>${esc(x.nom)}</span><b>${esc(x.valeur)}</b></p>`).join('')}</div><p class="ap-note">${esc(CX.noteStats)}</p>`
       : S.familles().map(F => `<section class="cn-f" data-f="${F.id}"><h4>${esc(F.nom)}<span>${F.n}/${F.liste.length}</span></h4>${F.liste.map(x =>
         `<div class="cn-s${x.niveau ? ' ok' : ''}${x.cache ? ' cache' : ''}${x.niveau && x.niveau === x.paliers ? ' bout' : ''}" data-c="${x.cle}"><i class="cn-m" aria-hidden="true"></i><div><b>${esc(x.titre)}${etoiles(x)}</b><span>${esc(x.texte)}</span>${x.suite ? `<span class="cn-suite"><i><u style="width:${(100 * x.part).toFixed(0)}%"></u></i>${esc(x.suite)}</span>` : ''}</div></div>`).join('')}</section>`).join('');
-    return this.entete(CX.nom, 'carnet') + nav + `<div class="ap-corps cn">${tete}${corps}<p class="ap-note">${esc(SAUVE.essai ? CX.essai : CX.note)}</p></div>`;
+    return this.entete(CX.nom, 'carnet') + nav + `<div class="ap-corps cn">${tete}${stats ? '' : dom}${corps}<p class="ap-note">${esc(SAUVE.essai ? CX.essai : CX.note)}</p></div>`;
   }
   // Les crédits de la musique (musique.js ; musique/CREDITS.md) : chaque morceau, son auteur, sa licence et sa page, par
   // station ; les airs composés pour le jeu

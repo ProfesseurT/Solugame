@@ -19396,6 +19396,25 @@ if (scenario === 'taille2') {
     } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
   });
   for (const [msg, c] of r4) ok(c, msg);
+  // 10 bis. (01/01/2027, l'audit ANX-I3 et I5) la taille au tableau du chai (une septième fiche, sans bouton) et la jauge du
+  // domaine en tête du carnet : d'après les rangs vraiment taillés, les missions gagnées, les prospects livrés, les étoiles des travaux
+  const r4b = await ev(() => {
+    const log = [], T = CL.taille, W = CL.travaux, J = CL.jeu, net = e => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+    try {
+      const A = T.avancement(), faits = A.reduce((n, p) => n + p.faits, 0), tot = A.reduce((n, p) => n + p.tot, 0);
+      J.tel.fermer(); J.hud.vider(); W.lire(); const li = document.querySelector('#tableau-tv li[data-tv="taille"]'), txt = net(li), n = document.querySelectorAll('#tableau-tv li').length;
+      log.push([`au tableau du chai, sept fiches (${n}) ; la taille d'hiver, sans bouton : « ${txt} »`, n === 7 && !!li && !li.querySelector('button') && li.querySelector('.tb-e').textContent === 'En cours' && A.length === 6 && faits === T.rangs && faits === 2 && tot > 20
+        && A.every(p => txt.includes(p.nom) && txt.includes(`${p.faits} rang${p.faits > 1 ? 's' : ''} sur ${p.tot}`))]);
+      document.querySelector('#tableau-tv').close(); J.hud.vider();
+      J.tel.ouvrir('carnet'); CL.step(3); const d = document.querySelector('#app .cn-dom'), D = J.tel.domaine(), part = k => D.parts.find(p => p.cle === k);
+      const G = Object.values(CL.SAUVE.gagnees).filter(Boolean).length, et = W.liste.reduce((s, x) => s + (W.E.m[x.id] || 0), 0), voulu = Math.floor(100 * (G / 6 + 0 / 13 + faits / tot + et / 18) / 4 + 1e-9);
+      log.push([`le carnet, en tête : « ${net(d)} » (${voulu} % attendus : ${G} mission sur 6, aucun prospect livré sur 13, ${faits} rangs sur ${tot}, ${et} étoile sur 18)`, !!d && net(d).startsWith(`Le domaine : ${voulu} %`) && D.pct === voulu && part('missions').t === 6 && part('prospects').t === 13 && part('prospects').n === 0 && part('taille').n === faits && part('taille').t === tot && part('travaux').t === 18
+        && net(d).includes(`Rangs taillés : ${faits} sur ${tot}`) && net(d).includes('Prospects livrés : 0 sur 13')]);
+      J.tel.fermer();
+      return log;
+    } catch (e) { log.push(['scénario interrompu : ' + e.message, false]); return log; }
+  });
+  for (const [msg, c] of r4b) ok(c, msg);
   // 11. sous la neige (?meteo=neige) : le geste, le cep de près
   await page.goto(page.url().split('?')[0] + '?meteo=neige', { waitUntil: 'load', timeout: 120000 }); await attendre(); await prep();
   const r5 = await ev(() => {

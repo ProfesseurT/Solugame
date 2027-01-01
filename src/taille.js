@@ -375,6 +375,10 @@ export class Taille {
     this.geste = (dt, t) => this.avancer(dt, t);
   }
 
+  // (01/01/2027) où en est la taille du domaine, parcelle par parcelle : les rangs taillés sur ceux à tailler (le tableau du
+  // chai : travaux.js ; la jauge du carnet : telephone.js) ; une parcelle jamais approchée est rangée à la demande (indexer)
+  avancement() { return DOMAINE.map(pi => { const P = this.indexer(pi); return { nom: P.nom, faits: Math.min(P.faits, P.tot), tot: P.tot }; }); }
+
   /* ---------------------------------------------------------- les rangs */
   // la parcelle pi rangée par rang : chaque rang, ses travées du sud au nord ({ b : son bloc, k : sa place dans le bloc })
   indexer(pi) {

@@ -2631,7 +2631,7 @@ const travaux = new Travaux({ taille, jeu, hud, monde, gestes, col, ctrl, cam, c
   // (il sert aussi à sauver) : les travaux n'y étaient jamais proposés ; seuls un bon, un chèque, un appel les retiennent)
   stable: () => { const M = enCours(); return (M.stable || M.etape === 'debut' || (jeu.libre && M === mission && M.etape === 'libre' && !M.attenteBL && !M.attenteCheque && !M.appelEnCours)) && !chai.auChai; }, cour: () => portesOuvertes.actif && !portesOuvertes.range && portesOuvertes.materiel !== 'aucun', vehicule: g => VEHICULES.find(v => v.genre === g) || null,
   enJeu: () => etat === 'jeu', tabacOuvert: () => ouvertLe(jeu.minutes, 'tabac'), payer: e => { jeu.ventes += e; hud.argent(jeu.ventes); }, pousser: (p, r) => horsDesVehicules(p, r) });
-jeu.travaux = travaux; ETQ_ACTION.push(travaux.etq);
+jeu.travaux = travaux; jeu.taille = taille; ETQ_ACTION.push(travaux.etq); // (jeu.taille : le tableau du chai, la jauge du carnet)
 const bilan = new Bilan({ jeu, restos, mission, travaux, taille }); // (le bilan du soir : bilan.js ; dormir)
 
 // les actions (touche E, téléphone, son, radio, échap) et les touchers courts sur l'écran

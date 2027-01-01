@@ -2594,6 +2594,10 @@ export const CARNET = {
   onglets: ['Succès', 'Statistiques'],
   sur: total => `sur ${total}`,
   ligne: (n, total) => `Carnet : ${n} sur ${total}`, // (l'accueil, la carte de fin)
+  // (01/01/2027, l'audit ANX-I5) la jauge du domaine, en tête du carnet (telephone.js : domaine) : quatre parts égales, chacune
+  // comptée sur l'état réel (les missions gagnées, les prospects livrés au moins une fois, les rangs taillés, les étoiles des six travaux)
+  domaine: { titre: p => `Le domaine : ${p} %`, missions: (n, t) => `Missions : ${n} sur ${t}`, prospects: (n, t) => `Prospects livrés : ${n} sur ${t}`, taille: (n, t) => `Rangs taillés : ${n} sur ${t}`, travaux: (n, t) => `Travaux : ${n} étoile${n > 1 ? 's' : ''} sur ${t}`,
+    plein: 'Marc : « Le domaine tourne rond. Tu peux lever le pied. »' },
   or: n => (n ? `dont ${n} au plus haut palier` : ''),
   cache: '???', suite: (n, but) => `${n} sur ${but}`, // (un succès à paliers : où l'on en est du palier suivant)
   bandeau: 'Carnet', palier: ['', 'bronze', 'argent', 'or'],
@@ -4209,6 +4213,9 @@ export const TRAVAUX_DOMAINE = {
     ajouter: 'Ajouter à ma journée', mis: 'Dans ma journée', demain: 'Fait. À refaire demain, si tu veux.', fermer: 'Fermer',
     ou: 'Où', quand: 'Quand', fait: 'Bilan',
     marc: [{ qui: 'Marc', txt: 'J\'ai noté ce qu\'il y a à faire au tableau. Rien ne presse : quand tu as un moment.' }],
+    // (01/01/2027) la taille, une septième fiche sans bouton : où en est chaque parcelle (travaux.js : ficheTaille)
+    taille: { nom: 'La taille d\'hiver', texte: 'Quand tu passes dans un rang, sors le sécateur : « Tailler la vigne », sur un cep.', ou: 'Dans les parcelles du domaine',
+      rangs: (n, tot) => (n >= tot ? `Les ${tot} rangs sont taillés` : `${n} rang${n > 1 ? 's' : ''} sur ${tot}`), etats: { faire: 'Pas commencée', cours: 'En cours', fait: 'Finie' } },
     rien: [{ qui: 'Marc', txt: 'Tout est fait pour aujourd\'hui. On verra demain.' }],
   },
   etiquettes: {
