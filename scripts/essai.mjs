@@ -5994,7 +5994,8 @@ if (scenario === 'rencontres') {
   // court ; un habitant garde son prénom et ses mots ; deux passants qui causent ; les réactions (un coup de frein, le
   // trottoir, une poubelle, un saut) ; jamais deux bulles ni une bulle et une étiquette l'une sur l'autre ; la nuit ; le
   // mode WTF ; un verre servi ; le budget (jamais plus de six regards, rien loin) ; le coût ; captures.
-  // DEFAUT=budget (le budget levé) ou DEFAUT=bulles (les bulles laissées se couvrir) : un défaut remis, le banc le voit.
+  // DEFAUT=budget (le budget levé), DEFAUT=bulles (les bulles laissées se couvrir) DEFAUT=ecart (les passants qui se
+   // traversent) DEFAUT=chaussee (ils descendent sur la chaussée pour croiser) ou DEFAUT=colle (un passant reste contre un mur) : un défaut remis, le banc le voit.
   const DEFAUT = process.env.DEFAUT || '';
   const r = await ev(async DEFAUT => {
     const log = [], J = CL.jeu, R = CL.rencontres, T = R.T, j = () => CL.joueur;
@@ -6099,7 +6100,7 @@ if (scenario === 'rencontres') {
       poser(g0, 104, -52, 0); devant(g0, 2.1, 10);
       R.rnd = () => 0.5;
       const sNeige = sujetDe(fA, () => { CL.meteo.forcer('neige'); CL.step(30); });
-      const para = (() => { for (const g of G()) { const f = g.p.rc; if (f) { f.actif = false; } } CL.step(20); return G().filter(g => g.p.tient === 2).length; })();
+      const para = (() => { G().slice(1, 12).forEach((g, i) => { if (g !== g0) poser(g, 98 + i * 1.1, -56, 0); }); /* (01/01/2027 : le banc pose lui-même des passants près de lui ; il comptait sur ceux qui passaient là, un seul ce jour-là) */ for (const g of G()) { const f = g.p.rc; if (f) { f.actif = false; } } CL.step(20); return G().filter(g => g.p.tient === 2).length; })();
       CL.meteo.forcer('givre'); a(1, 8, 45); CL.step(30); const sGivre = sujetDe(fA, () => {});
       CL.meteo.forcer('beau'); CL.step(10);
       const sSoir = sujetDe(fA, () => a(1, 18, 10)), sMesse = sujetDe(fA, () => a(5, 10, 20)), sEcole = sujetDe(fA, () => a(2, 16, 30));
@@ -6287,6 +6288,26 @@ if (scenario === 'rencontres') {
         const P = (coupe) => { R.coupe = coupe; CL.profil(20); let s = 0; for (let k = 0; k < 3; k++) s += CL.profil(120).jeu; return s / 3; };
         const sans = P(true), avec = P(false);
         log.push([`le coût : ${(ms * 1000).toFixed(1)} µs par image pour les rencontres (la place pleine, ${R.nV} voisins) ; le jeu, sans : ${sans.toFixed(2)} ms, avec : ${avec.toFixed(2)} ms par image`, ms < 0.08]); }
+      // (01/01/2027, audit CPT-3) l'écartement entre passants (pieton.js : ecartement) : deux passants face à face sur la même
+      // ligne prennent chacun leur droite ; un pressé derrière un lent ne lui passe pas au travers ; sur un trottoir, celui
+      // dont la droite est la chaussée n'y descend pas. DEFAUT=ecart : sans écartement, ils se traversent.
+      { if (DEFAUT === 'ecart') CL.ECART.actif = false; if (DEFAUT === 'chaussee') CL.ECART.bord = false;
+        calme(); a(0, 11); CL.teleporter(104, -40, Math.PI); CL.step(10); R.coupe = true;
+        const L = G(), A = L[1], B = L[2], sol = CL.relief.sol, e0 = CL.ECART.n;
+        const essai = (xa, xb, z, ha, hb, va, vb, n) => { L.slice(3).forEach((g, i) => poser(g, 79 + i * 0.9, -61, 0)); poser(A, xa, z, ha, true); poser(B, xb, z, hb, true); A.allure = va; B.allure = vb; let d = 9, zmin = 99;
+          for (let i = 0; i < n; i++) { CL.step(1); d = Math.min(d, Math.hypot(A.p.pos.x - B.p.pos.x, A.p.pos.z - B.p.pos.z)); zmin = Math.min(zmin, A.p.pos.z, B.p.pos.z); } return { d, zmin, passe: A.p.pos.x - B.p.pos.x }; };
+        const face = essai(100, 108, -47, Math.PI / 2, -Math.PI / 2, 1.2, 1.2, 420), suit = essai(100, 101.6, -49, Math.PI / 2, Math.PI / 2, 2.1, 0.8, 420);
+        log.push([`entre passants : face à face sur la même ligne, ils se croisent sans se traverser (au plus près ${face.d.toFixed(2)} m, croisés : ${face.passe > 1}) ; le pressé derrière le lent (au plus près ${suit.d.toFixed(2)} m) ; ${CL.ECART.n - e0} pas de côté`, face.d > 0.42 && face.passe > 1 && suit.d > 0.42]);
+        // le trottoir sud de la départementale (z de 13,5 à 17,5, la chaussée au nord) : celui qui va vers l'ouest a la chaussée à sa droite
+        const tr = essai(96, 104, 13.7, Math.PI / 2, -Math.PI / 2, 1.2, 1.2, 420);
+        log.push([`sur le trottoir, à 20 cm de la chaussée, personne ne s'en approche pour croiser (au plus au nord z = ${tr.zmin.toFixed(2)}, partis de 13,7, le bord à 13,5 ; au plus près ${tr.d.toFixed(2)} m)`, tr.zmin > 13.62]);
+        // (un passant dont la cible est derrière une façade : il marchait contre le mur sans fin ; DEFAUT=colle)
+        if (DEFAUT === 'colle') CL.ECART.debloque = false;
+        poser(A, 80, 4.6, Math.PI, true); A.allure = 1.2; const cz = A.cible.z; CL.step(150); const mur = [A.p.pos.x, A.p.pos.z]; CL.step(420);
+        const parti = Math.hypot(A.p.pos.x - mur[0], A.p.pos.z - mur[1]);
+        log.push([`un passant dont la cible est derrière une façade ne reste pas contre le mur (contre le mur en ${mur.map(v => v.toFixed(1)).join(', ')} ; sept secondes plus tard à ${parti.toFixed(1)} m de là, sa cible ${A.cible.z !== cz ? 'changée' : 'LA MÊME'})`, A.cible.z !== cz && parti > 1]);
+        CL.ECART.debloque = true;
+        CL.ECART.actif = CL.ECART.bord = true; R.coupe = false; }
       calme(); a(1, 10, 30);
     } catch (e) { log.push(['le banc a planté : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
     return { log };
@@ -15664,19 +15685,53 @@ if (scenario === 'lissage-rendu') {
   ok(P1.cpuMax < 150, `parcours : aucune image ne gèle au processeur (la plus longue ${P1.cpuMax.toFixed(0)} ms, au plus 150)`);
   ok(await ev(() => CL.ctrl.ky === 0 && CL.jeu.auVolant), 'parcours fini au volant du van, arrêté');
 
+  // 1 bis. (01/01/2027) les textures peintes en code (modeles.js : texturePeinte) et les envois étalés (envois.js) : chacune
+  // n'est peinte qu'une fois et son canevas est rendu une fois envoyée. Avant, envois.js lisait .image (ce qui la peint)
+  // pour savoir si elle existait, puis après l'envoi pour sa taille : peinte deux fois, la seconde dans une image du jeu
+  // (un atlas : 80 à 300 ms de gel) et le canevas gardé. DEFAUT=repeinte : on relit .image comme avant.
+  {
+    const r = await ev(DEFAUT => {
+      const R = CL.renderer, T = new Set();
+      for (const [x, z] of [[95, -30], [62, 10.5], [150, -40], [300, 17], [-95, -30]]) { CL.teleporter(x, z, 0); for (let i = 0; i < 150; i++) { CL.step(1); CL.preparer.avant(); R.render(CL.scene, CL.camera); CL.preparer.apres(); } }
+      CL.scene.traverse(o => { const m = o.material; for (const k of Array.isArray(m) ? m : m ? [m] : []) if (k.map && k.map.userData && k.map.userData.gardee) T.add(k.map); });
+      if (DEFAUT === 'repeinte') for (const t of T) if (t.userData.envoyee) void t.image;
+      let env = 0, deux = 0, gard = 0; for (const t of T) { if (t.userData.envoyee) env++; if ((t.userData.peintes || 0) > 1) deux++; if (t.userData.gardee()) gard++; }
+      return { n: T.size, env, deux, gard };
+    }, process.env.DEFAUT || '');
+    ok(r.env >= 8 && !r.deux && !r.gard, `les textures peintes en code : ${r.n} dans la scène, ${r.env} envoyées ; peintes plus d'une fois ${r.deux}, canevas gardé après l'envoi ${r.gard}`);
+  }
+
   // 2. en temps réel : la radio qui charge un morceau en flux, le téléphone (l'intervalle entre deux images)
   {
     const { BASE } = musiqueLocale || await serveurMusique();
     await ev(B => { CL.son.musique.base(B); CL.jeu.minutes = Math.floor(CL.jeu.minutes / 1440) * 1440 + 1440 + 11 * 60; CL.tr.placer(-30, 10.5, Math.PI / 2); CL.step(2); }, BASE);
+    // (01/01/2027) GEL=1 : le profil du processeur pendant ces huit secondes, et pour chaque intervalle de plus de 80 ms ce
+    // qui tenait le fil (les piles les plus lourdes), l'action qui précède, ce qui est né (programmes, textures, formes).
+    // À lire sur une page aux noms gardés : NOMS=1 node scripts/build.mjs, puis HTML=dist/noms.html.
+    const GEL = !!process.env.GEL;
+    if (GEL) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
     await ev(() => {
-      const I = window.__int = { v: [], marche: true }; let der = 0;
-      const f = t => { if (der) I.v.push(t - der); der = t; if (I.marche) requestAnimationFrame(f); };
+      const I = window.__int = { v: [], marche: true, longs: [], marques: [] }; let der = 0;
+      window.__marqueurGel = function __marqueurGel(ms) { const t = performance.now(); let x = 0; while (performance.now() - t < ms) x += Math.sqrt(x + 1); return x; };
+      const f = t => { if (der) { I.v.push(t - der); if (t - der > 80) { const m = CL.renderer.info; I.longs.push([performance.now(), t - der, m.programs.length, m.memory.textures, m.memory.geometries]); window.__marqueurGel(4); } } der = t; if (I.marche) requestAnimationFrame(f); };
       requestAnimationFrame(f);
     });
-    const attendre = ms => new Promise(r => setTimeout(r, ms));
-    await attendre(1500);
-    for (let k = 0; k < 3; k++) { await ev(() => CL.jeu.basculerRadio()); await attendre(1500); }
-    await ev(() => CL.tel.ouvrir()); await attendre(1000); await ev(() => CL.tel.fermer()); await attendre(1000);
+    const attendre = ms => new Promise(r => setTimeout(r, ms)), marque = nom => ev(nom => { const m = CL.renderer.info; window.__int.marques.push([nom, performance.now(), m.programs.length, m.memory.textures, m.memory.geometries]); }, nom);
+    await marque('le départ'); await attendre(1500);
+    for (let k = 0; k < 3; k++) { await marque('la radio, ' + (k + 1)); await ev(() => CL.jeu.basculerRadio()); await attendre(1500); }
+    await marque('le téléphone ouvert'); await ev(() => CL.tel.ouvrir()); await attendre(1000); await marque('le téléphone fermé'); await ev(() => CL.tel.fermer()); await attendre(1000);
+    { const D = await ev(() => ({ longs: window.__int.longs, marques: window.__int.marques }));
+      for (const [t, d, pr, tx, ge] of D.longs) { const m = D.marques.filter(q => q[1] < t).pop() || ['avant le départ', t, pr, tx, ge]; console.log(`  intervalle de ${d.toFixed(0)} ms, ${(t - m[1]).toFixed(0)} ms après « ${m[0]} » ; depuis : programmes ${pr - m[2]}, textures ${tx - m[3]}, formes ${ge - m[4]}`); }
+      if (GEL) {
+        const { profile } = await cdp.send('Profiler.stop'), N = new Map(profile.nodes.map(n => [n.id, n])), par = new Map(); for (const n of profile.nodes) for (const c of n.children || []) par.set(c, n.id);
+        const nomDe = id => { const f = N.get(id).callFrame; return (f.functionName || '(anonyme)') + (f.url ? ':' + (f.lineNumber + 1) : ''); }, pile = id => { const q = []; for (let i = id; i && q.length < 7; i = par.get(i)) q.push(nomDe(i)); return q.join(' < '); };
+        let t = profile.startTime; const T = profile.timeDeltas.map(d => (t += d)), S = profile.samples; let k = 0, rang = 0;
+        while (k < S.length) { if (N.get(S[k]).callFrame.functionName !== '__marqueurGel') { k++; continue; }
+          const duree = (D.longs[rang++] || [0, 300])[1] * 1000; let a = k; while (a > 0 && T[k] - T[a - 1] < duree) a--;
+          const piles = new Map(); for (let i = a; i < k; i++) { const pl = pile(S[i]); piles.set(pl, (piles.get(pl) || 0) + (T[i + 1] - T[i]) / 1000); }
+          console.log(`    le profil de l'intervalle de ${(duree / 1000).toFixed(0)} ms :`); for (const [pl, d] of [...piles].sort((x, y) => y[1] - x[1]).slice(0, 7)) console.log(`      ${d.toFixed(0)} ms  ${pl}`);
+          while (k < S.length && N.get(S[k]).callFrame.functionName === '__marqueurGel') k++; }
+      } }
     const I = await ev(() => { window.__int.marche = false; const v = window.__int.v.slice().sort((a, b) => a - b); return { n: v.length, med: v[v.length >> 1], p99: v[Math.floor(v.length * 0.99)], max: v[v.length - 1], radio: CL.son.musique.radio.etat }; });
     console.log(`  en temps réel (${I.n} images) : intervalle médian ${I.med.toFixed(1)} ms, 99e centile ${I.p99.toFixed(1)}, le plus long ${I.max.toFixed(1)} (la radio : ${I.radio})`);
     ok(I.max < 250, `en temps réel, en changeant de station et au téléphone, aucun gel (le plus long intervalle ${I.max.toFixed(0)} ms, au plus 250)`);
@@ -21009,6 +21064,36 @@ if (scenario === 'chaisuivi') {
     void H; o.push([`la caméra suit dans la halle (${vus} images sur ${n}, à ${dmax.toFixed(1)} m au plus)${bloque ? ' ; BLOQUÉ ' + bloque : ''} : dans un mur ${mur}, trop loin ${loin}, sauts ${saut} (au pire ${pire.toFixed(2)} m, ${ou})`, !bloque && vus > 200 && !mur && !loin && !saut]);
     return o;
   }, process.env.DEFAUT || ''); for (const [m, c] of r) ok(c, m);
+  // (01/01/2027, audit CPT-6, 7, 8) la caméra à pied : devant le pressoir de la halle comme devant une cuve ; jamais masquée
+  // par ce qui n'est pas un bâtiment (un camion garé, une pile de palox, un mur de jardin : collisions.js masque) ; dos à
+  // un angle de mur, le personnage reste dans l'image. DEFAUT=pressoir|masque|cadre|corps : un défaut remis.
+  const r2 = await ev(DEFAUT => {
+    const o = [], J = CL.jeu, p = J.joueur.pos, C = CL.camera.position, col = CL.col, V = new CL.Vecteur();
+    if (DEFAUT === 'pressoir') { const H = CL.monde.halleChai.userData.hauts, i = H.findIndex(b => b[0] === -70.3); if (i >= 0) H.splice(i, 1); }
+    const masque0 = col.masque; if (DEFAUT === 'masque') col.masque = () => 0;
+    if (DEFAUT === 'cadre') CL.cam.cadre = 9;
+    const poser = (x, z, h) => { J.minutes = 11 * 60; CL.teleporter(x, z, h); CL.step(60); };
+    poser(-68, -44, Math.PI);
+    o.push([`dans la halle, dos au pressoir, la caméra reste devant lui (z = ${C.z.toFixed(2)}, le pressoir de -43,4 à -42)`, C.z < -43.3 && C.z > -46]);
+    const M = [['le camion du Relais de la Croisée', -179.9, 19.1, 1.59], ['les palox du pignon du hangar', -76.5, -95.5, 2.71], ['un mur de jardin, rue des Treilles', 112, 36, 0]].map(([nom, x, z, h]) => {
+      poser(x, z, h); let n = 0, vu = 0;
+      for (let k = 1; k < 40; k++) { const t = k / 40, H = masque0.call(col, C.x + (p.x - C.x) * t, C.z + (p.z - C.z) * t, p.y); if (H > 0) { vu++; if (C.y + (p.y + 0.9 - C.y) * t < p.y + H) n++; } }
+      return `${nom} ${n ? 'MASQUE (' + n + ' points sur 39)' : vu ? 'vu par-dessus' : 'devant'} (caméra ${C.x.toFixed(1)}, ${(C.y - p.y).toFixed(1)}, ${C.z.toFixed(1)})` + (n ? '' : ' ');
+    });
+    o.push([`rien d'autre qu'un bâtiment ne masque le personnage : ${M.join(' ; ')}`, M.every(m => m.endsWith(' '))]);
+    // (le tracteur du domaine entre la caméra et soi : main.js, cam.corps ; DEFAUT=corps)
+    { const corps = CL.cam.corps, tr = CL.tr; if (DEFAUT === 'corps') CL.cam.corps = null;
+      tr.placer(-95, -45, 0); CL.step(2); poser(-92.3, -45, Math.PI / 2); let n = 0, vu = 0;
+      for (let k = 1; k < 40; k++) { const t = k / 40, H = corps(C.x + (p.x - C.x) * t, C.z + (p.z - C.z) * t, p.y); if (H > 0) { vu++; if (C.y + (p.y + 0.9 - C.y) * t < p.y + H) n++; } }
+      o.push([`à pied derrière son tracteur, on se voit (${n ? 'MASQUÉ, ' + n + ' points sur 39' : vu ? 'par-dessus' : 'la caméra devant'} ; caméra ${C.x.toFixed(1)}, ${(C.y - p.y).toFixed(1)}, ${C.z.toFixed(1)})`, !n]); CL.cam.corps = corps; }
+    const K = [[42.1, 92.7, 2.36], [84.2, -45.9, -2.21], [-51.1, 136.2, -1.9], [42.1, 51.3, 0.79]].map(([x, z, h]) => {
+      poser(x, z, h); CL.camera.updateMatrixWorld(); CL.camera.matrixWorldInverse.copy(CL.camera.matrixWorld).invert(); let pire = 0;
+      for (const y of [0.05, 1.7]) { V.set(p.x, p.y + y, p.z).project(CL.camera); pire = Math.max(pire, Math.abs(V.x), Math.abs(V.y), V.z > 1 ? 9 : 0); }
+      return pire;
+    });
+    o.push([`dos à un angle de mur, le personnage reste dans l'image, des pieds à la tête (au plus loin du centre : ${K.map(k => k.toFixed(2)).join(', ')} ; le bord à 1)`, K.every(k => k < 0.97)]);
+    return o;
+  }, process.env.DEFAUT || ''); for (const [m, c] of r2) ok(c, m);
   if (!process.env.DEFAUT) { await ev(() => { CL.teleporter(-73.4, -51, 0.2); CL.step(5); CL.cam.yaw = 0.2; CL.step(80); }); await capture('chai-nord');
   await ev(() => { CL.teleporter(-72.5, -46, Math.PI); CL.cam.yaw = Math.PI; CL.step(80); }); await capture('chai-sud'); }
 }

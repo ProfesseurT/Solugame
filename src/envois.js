@@ -29,7 +29,10 @@ export class Envois {
     o.traverse(x => {
       const g = x.geometry, m = x.material;
       if (!g || !m || x === this.p) return; // (les os, les groupes)
-      const neuve = !this.faits.has(g), t = !Array.isArray(m) && m.map && m.map.isTexture && m.map.image && !this.faits.has(m.map) ? m.map : null;
+      // (01/01/2027 : ne jamais lire .image d'une texture peinte en code, modeles.js texturePeinte : la lire la peint. Lue
+      // ici avant de regarder la distance et si elle était déjà partie, puis après l'envoi pour sa taille, chaque texture
+      // était peinte deux fois, la seconde pour rien, dans une image du jeu (un atlas : 80 à 300 ms), et son canevas gardé)
+      const tx = !Array.isArray(m) && m.map && m.map.isTexture && !this.faits.has(m.map) ? m.map : null, neuve = !this.faits.has(g), t = tx && (tx.userData.octets || tx.image) ? tx : null;
       if (!neuve && !t) return;
       if (!g.attributes.position) return;
       if (!g.boundingSphere) g.computeBoundingSphere();
@@ -50,7 +53,7 @@ export class Envois {
     let reste = PAR_IMAGE;
     while (reste > 0 && this.file.length) {
       const x = this.file.shift();
-      if (x.isTexture) { this.r.initTexture(x); reste -= (x.image.width || 0) * (x.image.height || 0) * 4; continue; }
+      if (x.isTexture) { const o = x.userData.octets ? x.userData.octets * 0.75 : (x.image.width || 0) * (x.image.height || 0) * 4; this.r.initTexture(x); reste -= o; continue; } // (octets : une texture peinte, sa taille sans la lire)
       if (!x.attributes.position || this.partis.has(x)) continue; // (rendue entre-temps, ou demandée deux fois)
       this.partis.add(x); this.p.geometry = x; this.p.visible = true; break; // (une forme par image : un seul porteur)
     }

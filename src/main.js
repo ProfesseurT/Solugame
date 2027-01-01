@@ -8,7 +8,7 @@ import { UNI, compacter, indexer, MAT, B, RENDU, BRUME_PLEINE } from './modeles.
 import { Collisions } from './collisions.js';
 import { tracteur, van, voiture, voitureConduite, camionConduit, allumerPhares, geoCartonOuvert, casserVitres, jeterVitres, VITRES, modelesVoitures, affinerVoiture, electrique, COULEURS_E } from './engins.js';
 import { perso, HEROS, tirerApparence } from './perso.js';
-import { Pieton, Passant } from './pieton.js';
+import { Pieton, Passant, ECART } from './pieton.js';
 import { Tracteur, Voiture, natureSol, boutsD, boutDe, BOUTS, TEMPERAMENTS } from './vehicules.js';
 import { Camera } from './camera.js';
 import { Controles } from './controles.js';
@@ -754,6 +754,19 @@ cam.toits = L.toits; // (sous le toit du hangar, la caméra reste sous la charpe
 const hud = new Hud(monde.carte, tactile); hud.nationales = L.nationale.trace;
 const ctrl = new Controles(canvas, $('stick'));
 cam.lier(ctrl);
+// (01/01/2027) à pied, le tracteur, l'enjambeur ou le van entre la caméra et soi : elle passe par-dessus ou vient devant,
+// comme pour un camion garé (camera.js : corps ; collisions.js : masque). La hauteur du véhicule qui couvre ce point, 0 sinon.
+const H_CORPS = { tracteur: 3.3, enjambeur: 4, van: 2.5, camion: 3.2, car: 3.2 };
+cam.corps = (x, z, y) => {
+  let H = 0;
+  for (let i = 0; i < VEHICULES.length; i++) {
+    const v = VEHICULES[i], h = H_CORPS[v.genre] || 0, e = v.p;
+    if (h <= H || Math.abs(x - e.pos.x) > 4.5 || Math.abs(z - e.pos.z) > 4.5 || Math.abs(y - e.pos.y) > 2.5) continue;
+    const ax = Math.sin(e.h), az = Math.cos(e.h), off = e.d.off, r2 = e.d.r * e.d.r;
+    for (let k = 0; k < off.length; k++) { const dx = x - e.pos.x - ax * off[k], dz = z - e.pos.z - az * off[k]; if (dx * dx + dz * dz < r2) { H = h; break; } }
+  }
+  return H;
+};
 
 let dejaConduit = false;
 // (31/12/2026) Marcher n'était appris qu'à l'accueil, dans « Comment jouer », replié. Une fois par séance, à pied, dehors,
@@ -4546,7 +4559,7 @@ window.CL = {
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, souterrain, manege, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
   bout, gestes, BOUTS, camion6, RECUL6, habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos, verres,
-  perso, tirerApparence, Pieton, unPassant, // (les personnages : planches de visages, banc diversite)
+  perso, tirerApparence, Pieton, unPassant, ECART, // (les personnages : planches de visages, banc diversite ; l'écartement entre passants : banc rencontres)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
   versMission2() { mission.aller('dodo'); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); },
   // rentrer dormir d'un coup (essais) : devant la porte de la maison, le geste joué jusqu'au bout ; 7 h, le lendemain

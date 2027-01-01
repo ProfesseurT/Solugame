@@ -177,6 +177,28 @@ export class Collisions {
     return false;
   }
 
+  // Ce qui masque la caméra sans être un bâtiment (01/01/2027, audit CPT-7 : un camion garé, une pile de palox, un car, un
+  // mur de jardin) : la hauteur estimée (m) de la plus haute boîte qui contient le point, 0 sinon. Une boîte ne dit pas sa
+  // hauteur (b.h ne sert qu'à ce qu'on franchit) : on la devine à son emprise. Un véhicule de plus de 5,5 m (camion, car) et
+  // tout ce qui fait au moins 1 m sur 2,5 m : 3,2 m ; un mur ou une haie (long de 3 m au moins, mince) : 2,1 m ; le reste
+  // (voitures, bancs, poteaux, troncs, bornes, ce qu'on enjambe) ne masque pas. Rien d'alloué.
+  masque(x, z, y = 0) {
+    const l = this.cases.get(this.cle(Math.floor(x / CASE), Math.floor(z / CASE)));
+    if (!l) return 0;
+    let H = 0;
+    for (let i = 0; i < l.length; i++) {
+      const b = l[i];
+      if (b.haut || b.fantome || b.h > 0 || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || y >= b.sous || y < b.sur) continue;
+      const o = b.o;
+      let w = b.x1 - b.x0, d = b.z1 - b.z0;
+      if (o) { const dx = x - o.cx, dz = z - o.cz; if (Math.abs(dx * o.co - dz * o.si) >= o.hw || Math.abs(dx * o.si + dz * o.co) >= o.hd) continue; w = o.hw * 2; d = o.hd * 2; }
+      const grand = w > d ? w : d, petit = w > d ? d : w;
+      const h = b.vehicule ? (grand > 5.5 ? 3.2 : 0) : petit >= 1 && grand >= 2.5 ? 3.2 : grand >= 3 ? 2.1 : 0;
+      if (h > H) H = h;
+    }
+    return H;
+  }
+
   // Parcelle de vigne : rangs parallèles à z, espacés de « ecart »
   parcelle(x0, z0, x1, z1, ecart) {
     const larg = x1 - x0 - 1.2, n = Math.floor(larg / ecart) + 1;
