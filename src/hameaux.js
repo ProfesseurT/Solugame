@@ -22,7 +22,7 @@
 // de la nuit (lieux.flaques : monde.js).
 import { blanchir } from './blancs.js';
 import * as THREE from 'three';
-import { facades, souche, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
+import { facades, souche, futBombe, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier } from './engins.js';
 import { COTEAU, CLOS, COURS, NORD, GRILLE_N, ROUTE_C, VERGE, dansCoteau, procheCoop, terrain, dalle } from './relief.js';
 import { hasard, hache } from './outils.js';
@@ -241,8 +241,9 @@ export function* construireHameaux(K) {
   // une barrique debout ou couchée (le parvis d'une cave)
   yield;
   const barrique = (x, z, y, couchee = false, ry = 0) => {
-    if (couchee) { H.G.push(bois(C(0.3, 0.3, 0.92, 10, '#6e4227', x, y + 0.34, z, 'z', ry), '#6e4227')); for (const s of [-0.3, 0.3]) H.D.push(C(0.315, 0.315, 0.04, 10, '#3a3a3e', x + Math.sin(ry) * s, y + 0.34, z + Math.cos(ry) * s, 'z', ry, 0)); }
-    else { H.G.push(bois(C(0.27, 0.27, 0.9, 10, '#6e4227', x, y + 0.45, z), '#6e4227')); for (const yy of [0.2, 0.7]) H.D.push(C(0.285, 0.285, 0.04, 10, '#3a3a3e', x, y + yy, z, 'y', 0, 0)); }
+    // (01/01/2027 : bombées, modeles.js futBombe ; avant, des cylindres droits)
+    const [G, F] = couchee ? futBombe('#6e4227', x, y + 0.34, z, 'z', ry, 0.33, 0.92) : futBombe('#6e4227', x, y + 0.45, z, 'y', 0, 0.3, 0.9);
+    H.G.push(...G); H.D.push(...F);
     boite(x - 0.4, z - 0.4, x + 0.4, z + 0.4);
   };
 

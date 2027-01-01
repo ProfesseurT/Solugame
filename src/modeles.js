@@ -2301,3 +2301,16 @@ export function geoPlages(listes) {
   for (const l of listes) { let n = 0; for (const g of l) { n += g.attributes.position.count; L.push(g); } offs.push(offs[offs.length - 1] + n); }
   return { geo: compacter(indexer(fusion(L), true)), offs };
 }
+
+// (01/01/2027) Une barrique bombée, pour celles qu'on voit de près hors du domaine (hameaux, faubourg de la Croix, caves ;
+// avant, des cylindres droits) : trois troncs de cône (les bouts du milieu jamais dessinés) et deux cercles de fer.
+// Rend [le fût (du bois), les cercles] ; (x, y, z) : son milieu ; axe 'y' debout, 'z' ou 'x' couchée, tournée de ry.
+export function futBombe(c, x, y, z, axe = 'y', ry = 0, r = 0.3, l = 0.92, fer = '#3a3a3e') {
+  const ux = axe === 'y' ? 0 : axe === 'z' ? Math.sin(ry) : Math.cos(ry), uy = axe === 'y' ? 1 : 0, uz = axe === 'y' ? 0 : axe === 'z' ? Math.cos(ry) : -Math.sin(ry);
+  const P = s => [x + ux * s, y + uy * s, z + uz * s], re = r * 0.85, G = [], F = [];
+  // (C : rh du côté des grandes coordonnées le long de y et de z, des petites le long de x)
+  const k = axe === 'x' ? -1 : 1;
+  G.push(teinter(C(r, re, l * 0.34, 12, c, ...P(-k * l * 0.33), axe, ry, 2), c, T.bois), teinter(C(r, r, l * 0.32, 12, c, ...P(0), axe, ry, 0), c, T.bois), teinter(C(re, r, l * 0.34, 12, c, ...P(k * l * 0.33), axe, ry, 1), c, T.bois));
+  for (const s of [-0.36, 0.36]) F.push(C(r * 0.93 + 0.008, r * 0.93 + 0.008, 0.045, 12, fer, ...P(l * s), axe, ry, 0));
+  return [G, F];
+}
