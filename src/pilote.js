@@ -143,10 +143,7 @@ export class Pilote {
       if (ecart > 15) { this.i = -1; return null; }
     }
     // point visé à L mètres devant, le long de l'itinéraire
-    // (01/01/2027 : attelé, le point visé n'est jamais plus près que celui de 5,5 m/s. Reparti de l'arrêt juste avant un virage
-    // (un cycliste laissé passer sur la Levée, 5 m avant le pont), l'attelage visait trop près, tournait trop tard, au large,
-    // et touchait le treillis du pont (45,0 ; 230,4) ; lent, il frottait de même le coin de la rue de la place)
-    const av = Math.abs(tr.v), L = serre ? 2.6 + av * 0.45 : 5.5 + (tr.remorque && !this.demi ? Math.max(av, 5.5) : av) * 0.65;
+    const av = Math.abs(tr.v), L = serre ? 2.6 + av * 0.45 : 5.5 + av * 0.65;
     let i = this.i, t = borne(this.param(i, pos), 0, 1), reste = L;
     this.ici = t * Math.hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z);
     let x = P[i].x + (P[i + 1].x - P[i].x) * t, z = P[i].z + (P[i + 1].z - P[i].z) * t;
