@@ -21,7 +21,7 @@ const KM = [2000, 10000, 30000]; // (en mètres)
 const LISTE = [
   ['tournee', 'missions'], ['traitement', 'missions'], ['horsreseau', 'missions'], ['habillage', 'missions'], ['polyglotte', 'missions'],
   ['portes', 'missions'], ['caisseOr', 'missions'], ['vrac', 'missions'], ['mise', 'missions'], ['bouchons', 'missions'], ['cinq', 'missions'],
-  ['prospects', 'commerce', { paliers: [1, 6, 12] }], ['signe', 'commerce'], ['livres', 'commerce', { paliers: [1, 6, 12] }],
+  ['prospects', 'commerce', { paliers: [1, 6, 13] }], ['signe', 'commerce'], ['livres', 'commerce', { paliers: [1, 6, 13] }],
   ['cartons', 'commerce', { paliers: [10, 50, 150] }], ['verres', 'commerce', { paliers: [1, 10, 40] }],
   ['nuits', 'domaine', { paliers: [1, 5, 12] }], ['maison', 'domaine'], ['enjambeur', 'domaine'], ['domaine-nomme', 'domaine'],
   ['taille-cep', 'domaine'], ['taille-rang', 'domaine', { paliers: [1, 5, 20] }], ['taille-parcelle', 'domaine'],

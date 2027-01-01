@@ -2883,12 +2883,28 @@ export const RESTAURATEURS = {
         livree: 'Vos bouteilles sont dans les paniers, avec un ruban bleu. Mes clients les prennent en photo avant de les ouvrir.' },
       livraison: { arrivee: dit('Solange', 'Bienvenue ! Dans l\'entrée, s\'il vous plaît. Attention à la marche : elle est plus vieille que moi.'), merci: dit('Solange', 'J\'ai signé dans la case, pour une fois. Je fais les paniers ce soir. Avec un ruban bleu, forcément.') },
       horaire: 'tenancier' },
+    // (01/01/2027) Le treizième : l'Auberge du Moulin, le prospect de la tournée (PROSPECT ; DIALOGUES.degustation : il a goûté le
+    // rouge et demandé qu'on le rappelle). Pas de première visite : sa fiche s'ouvre au lendemain de la tournée
+    // (restaurateurs.js : pont ; tournee), il commande au premier appel ; ce qu'il dit suit la dégustation de la mission 1.
+    { id: 'auberge', nom: 'Auberge du Moulin', du: 'de l\'Auberge du Moulin', lieu: 'Les Grands Champs', genre: 'Auberge', qui: 'Mathurin', ini: 'AM', coul: '#5a6b2f', tournee: true,
+      vin: 'rouge', ...VINS.rouge, demande: 3, penchant: 1, heures: [[720, 840]],
+      perso: { peau: '#c5926c', cheveux: '#17120f', coiffure: 'degrade', haut: '#f4f1ea', col: '#f4f1ea', bas: '#2f2f35', tablier: '#5a6b2f' }, // (main.js : CLIENTS_3D.auberge, le même homme)
+      accroche: [], presentation: [], occupe: [], aime: [], mitige: [],
+      notes: { aime: 'A goûté le rouge pendant la tournée : du fruit, pas trop de bois. Il le voit sur sa carte d\'hiver.' },
+      proposer: 'la Cuvée du Clos, rouge, pour sa carte d\'hiver',
+      appel: {
+        commande: n => [...dit('Mathurin', 'Mathurin, de l\'Auberge du Moulin. Vous tombez bien : ma carte d\'hiver, je l\'ai refaite plus tôt que prévu, les habitués réclamaient le civet.', `Votre rouge est dessus. Mettez-m'en ${n} cartons, pour commencer.`)],
+      },
+      revoir: { attente: 'Le civet mijote, la carte s\'écrit. Votre rouge, on en reparle au téléphone.', signee: 'Merci pour la commande. La carte est chez l\'imprimeur, votre rouge est dessus.', fini: 'La porte est ouverte, quand vous passez aux Grands Champs.',
+        livree: 'Votre rouge sort avec le civet. À trois tables, on m\'a demandé le nom du domaine.' },
+      livraison: { arrivee: dit('Mathurin', 'Ah, le rouge de la tournée ! Par la salle : la cave est sous l\'escalier.'), merci: dit('Mathurin', 'Signé. Ce soir, je l\'ouvre une heure avant le service : il le mérite.') },
+      horaire: 'tenancier' },
   ],
   // le personnage, une fois le verre bu et l'avis donné (aime, mitige)
 // (un par client, dans l'ordre de la liste ; restaurateurs.js : noter)
   noter: ['Rillettes et vin rouge : c\'est dans le bureau. Je vous fais signe.', 'J\'écris votre nom dans le bureau, à côté du mot « coucher de soleil ».', 'Bulles et beurre salé, je le mets dans le bureau tout de suite.', 'Un pichet, un plat du jour : c\'est noté dans le bureau.', 'Je note tout dans le bureau, même l\'avis de votre papa.', 'Je le mets dans le bureau, avec les amitiés de Lucien.', 'Votre honnêteté, je la note dans le bureau. Mot pour mot.', 'Ça part dans le bureau : menu ouvrier, rouge sérieux.', 'Je vous ajoute dans le bureau. Rayon des vins, monsieur au badge.', 'Une note dans le bureau, et on trinquera aux discours courts.', 'Votre avis va dans le bureau. Les coups sur la table aussi.', 'Dans le bureau, j\'écris : volets bleus, paniers, cousin susceptible.'].map(txt => ({ qui: 'Vous', txt })),
 // il attend le lien (à tour de rôle : client et nombre de commandes)
-  attendLien: ['Parfait, j\'attends le lien.', 'Envoyez, je garde le téléphone en main.', 'D\'accord, je signe dès que ça sonne.', 'Allez-y, j\'ai mes lunettes.', 'Je surveille mon téléphone.', 'Très bien. Je relis, et je signe.', 'Ça marche, envoyez-moi ça.', 'C\'est entendu, j\'ouvre l\'œil.', 'Envoyez toujours, je m\'essuie les mains.', 'Impeccable. Je vous signe ça du doigt.', 'J\'attends votre message, alors.', 'Bon, où est mon téléphone ? Ah, je suis dessus.'],
+  attendLien: ['Parfait, j\'attends le lien.', 'Envoyez, je garde le téléphone en main.', 'D\'accord, je signe dès que ça sonne.', 'Allez-y, j\'ai mes lunettes.', 'Je surveille mon téléphone.', 'Très bien. Je relis, et je signe.', 'Ça marche, envoyez-moi ça.', 'C\'est entendu, j\'ouvre l\'œil.', 'Envoyez toujours, je m\'essuie les mains.', 'Impeccable. Je vous signe ça du doigt.', 'J\'attends votre message, alors.', 'Bon, où est mon téléphone ? Ah, je suis dessus.', 'Envoyez, je le lis entre deux casseroles.'],
   // le vigneron, quand la première commande se prépare (un par client)
   prepare: ['Je vous prépare la commande pendant qu\'on parle : vous la signez sur votre téléphone.', 'Je la remplis avec vous, là, tout de suite. Vous n\'aurez qu\'à signer sur votre téléphone.', 'Restez en ligne, je l\'écris. La signature se fait sur votre téléphone.', 'Je m\'y mets pendant que vous me racontez la suite. Vous signerez sur votre téléphone.', 'Je note tout ça dans une commande. Un lien, une signature sur le téléphone, et c\'est parti.', 'Ne raccrochez pas, je la prépare. Vous pourrez la relire, puis la signer sur votre téléphone.'],
   parti: 'Vous partez déjà ?',
@@ -3257,7 +3273,8 @@ export const JOURNEES = {
     habillage: [
       { h: 9 * 60 + 40, ini: 'LC', coul: '#1f3b4d', nom: 'Bar Le Cep', lieu: 'Le Bourg', txt: 'Facture F-2026-0128 réglée par carte : 165,60 €', tag: 'Réglée' },
       { h: 11 * 60 + 20, ini: 'LT', coul: '#2f5d50', nom: 'Restaurant La Treille', lieu: 'Le Bourg', txt: 'Facture F-2026-0129 réglée par virement : 192,24 €', tag: 'Réglée' },
-      { h: 15 * 60, ini: 'AM', coul: '#5a6b2f', nom: 'Auberge du Moulin', lieu: 'Les Grands Champs', txt: 'Prospection : le rappel planifié d\'ici quelques semaines, quand il refait sa carte', tag: 'Planifié' },
+      // (01/01/2027 : l'Auberge du Moulin a sa fiche dans « Prospects rencontrés », restaurateurs.js : plus de rappel fictif « d'ici quelques semaines » qui la contredirait)
+      { h: 15 * 60, ini: 'EB', coul: '#2f4a6b', nom: 'Épicerie du Bourg', lieu: 'Le Bourg', txt: 'Un rappel planifié après les fêtes : faire le point sur ses rayons', tag: 'Planifié' },
     ],
   },
   // ce que le jeu dit dans Ma journée (une consigne : c'est le jeu qui parle, pas l'appli), selon le jour

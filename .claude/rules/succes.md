@@ -23,3 +23,4 @@ Le carnet (24/12/2026) : 49 succès en sept familles et des statistiques, dans l
 
 (27/12/2026) Deux succès de plus : `mise` (la mission 6) et `bouchons` (les trois bouteilles mal bouchées) ; `cinq` garde sa clé et veut les six missions : 61 avant les deux des Caves (63).
 (27/12/2026) Un de plus dans la famille `village` : `manege` (un tour sur le manège de la place, manege.js) : 64.
+(01/01/2027) `prospects` et `livres` : paliers `[1, 6, 13]` (l'Auberge du Moulin, le treizième : restaurateurs.md) ; `prospects` compte 1 au réveil d'après la tournée (`restos.pont`).

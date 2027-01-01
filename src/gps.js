@@ -126,7 +126,7 @@ function existants(L) {
   for (const p of TRAITEMENT.parcelles) aj('vigne-' + p.id, p.nom, 'vigne', milieu(L.parcelles && L.parcelles[p.i]), p.cep);
   // les clients de la tournée, les prospects du coin (la mairie : un service)
   for (const c of [...CLIENTS, RETARD, PROSPECT]) aj('c-' + c.id, c.nom, 'client', L.arrets && L.arrets[c.id], c.lieu);
-  for (const r of RESTAURATEURS.liste) aj('h-' + r.id, r.nom, r.id === 'mairie' ? 'service' : 'commerce', L.arrets && L.arrets['h-' + r.id], r.genre);
+  for (const r of RESTAURATEURS.liste) if (!r.tournee) aj('h-' + r.id, r.nom, r.id === 'mairie' ? 'service' : 'commerce', L.arrets && L.arrets['h-' + r.id], r.genre);
   // les services, les lieux
   aj('ecole', N.ecole, 'service', L.ecole && L.ecole.portail && L.ecole.portail.dehors); aj('eglise', N.eglise, 'lieu', L.eglise && L.eglise.dehors);
   aj('gare', N.gare, 'service', L.quartier && L.quartier.gare); aj('tabac', N.tabac, 'commerce', L.quartier && L.quartier.tabac);

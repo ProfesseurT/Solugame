@@ -6828,7 +6828,7 @@ if (scenario === 'reassort') {
       });
       for (const x of [...C.resig, ...C.bavarde, ...C.suite.flatMap(e => [e.note, e.att, e.enc, ...e.dit, e.arr, e.mer, e.rev])]) if (x) { if (vues.has(x)) doubles.push(x); vues.set(x, id); }
     }
-    ok(Object.keys(RX).length === 12 && !mal.length && !doubles.length, `douze clients, ${vues.size} phrases, aucune en double${mal.length ? ' ; MAL : ' + mal.join(', ') : ''}${doubles.length ? ' ; DOUBLES : ' + doubles.join(' | ') : ''}`);
+    ok(Object.keys(RX).length === 13 && !mal.length && !doubles.length, `treize clients (l'Auberge du Moulin avec), ${vues.size} phrases, aucune en double${mal.length ? ' ; MAL : ' + mal.join(', ') : ''}${doubles.length ? ' ; DOUBLES : ' + doubles.join(' | ') : ''}`);
   }
   await ev(() => {
     const J = CL.jeu, R = CL.restos, T = J.tel, H = J.hud;
@@ -6836,7 +6836,7 @@ if (scenario === 'reassort') {
       dits: [], // tout ce qui passe dans les sous-titres
       heure(r) { for (let i = 0; i < 2000 && !(R.ouvertR(r, J.minutes) && !R.occupe(r) && J.minutes % 1440 < 1080); i++) J.minutes += 15; },
       parler(fin) { for (let i = 0; i < 400 && !fin(); i++) { H.tLigne = 0; CL.step(1); } },
-      premiere(id, n) { const r = R.get(id); r.statut = 'envoyee'; r.gout = 'aime'; r.motif = 'degustation'; r.numero = 'C-' + (1197 + R.nCmd++); r.cartons = r.demande = n || r.F.demande; r.signera = true; r.tSign = 0.02; CL.step(5); return r; },
+      premiere(id, n) { const r = R.get(id); if (r.F.tournee) { const f = CL.clients.liste.find(x => x.id === id); f.etat = 'dedans'; f.p.m.groupe.visible = false; } /* (l'Auberge du Moulin : l'aubergiste de la mission 1 rentré, sa visite faite) */ r.statut = 'envoyee'; r.gout = 'aime'; r.motif = 'degustation'; r.numero = 'C-' + (1197 + R.nCmd++); r.cartons = r.demande = n || r.F.demande; r.signera = true; r.tSign = 0.02; CL.step(5); return r; },
       livrer(r) { const c = r.cmd; c.jourL = c.jourF = Math.floor(J.minutes / 1440); const a = c.arrivee('Bonjour'), l = c.livre; c.statut = 'livree'; R.livree(r, []); c.statut = 'transmise'; return { arr: a, mer: l.slice(1) }; },
       signer(r) { R.quantite(r.id, r.demande); const e = R.envoyer(r.id); for (let i = 0; i < 4000 && r.statut === 'envoyee'; i++) CL.step(1); return e; },
       // la tâche arrive ; on appelle, ou l'on passe le voir ; jusqu'à la commande signée
@@ -6898,7 +6898,7 @@ if (scenario === 'reassort') {
     for (const r of R.liste) { r.tRea = J.minutes; }
     const ouv = () => R.liste.filter(r => r.statut === 'a_rappeler').length, n = [];
     CL.step(5); n.push(ouv()); J.minutes += 91; CL.step(5); n.push(ouv()); J.minutes += 91; CL.step(5); n.push(ouv()); J.minutes += 91; CL.step(5); n.push(ouv());
-    log.push([`douze réassorts dus à la même heure : ${n.join(', ')} tâches ouvertes, une et demie d'heure après l'autre`, n.join() === '1,2,3,3']);
+    log.push([`treize réassorts dus à la même heure : ${n.join(', ')} tâches ouvertes, une et demie d'heure après l'autre`, n.join() === '1,2,3,3']);
     const m = J.mission, t0 = m.tour; Object.defineProperty(m, 'tour', { configurable: true, writable: true, value: ['cave'] }); const h0 = m.hors; m.hors = () => {}; const u0 = m.update; m.update = () => {};
     T.notifier(null); R.message = ''; CL.step(60 * 5); const tu = R.message; m.hors = h0; m.update = u0; Object.defineProperty(m, 'tour', { configurable: true, writable: true, value: t0 });
     CL.step(60 * 5); log.push([`pendant une tournée, aucune relance ; rentré : « ${R.message} »`, !tu && !!R.message]);
@@ -7606,7 +7606,7 @@ if (scenario === 'restaurateurs') {
   const r1 = await ev(() => {
     const q = s => document.querySelector(s), R = CL.restos, T = CL.jeu.tel, log = [];
     CL.jouer(); CL.step(260);
-    log.push(['douze prospects cachés, chacun sa place (quatre devantures au bourg, le relais, trois au château ; le supermarché, la mairie, la tonnellerie, les chambres d\'hôtes)', R.liste.length === 12 && R.liste.every(r => r.L && Number.isFinite(r.L.x)) && ['mariniers', 'bellavigna', 'paulette', 'clemence', 'croisee'].every(id => CL.jeu.lieux.portes[id])]);
+    log.push(['douze prospects cachés, chacun sa place (quatre devantures au bourg, le relais, trois au château ; le supermarché, la mairie, la tonnellerie, les chambres d\'hôtes), et le treizième, celui de la tournée', R.liste.length === 13 && R.liste.filter(r => !r.F.tournee).length === 12 && R.liste.every(r => r.L && Number.isFinite(r.L.x)) && ['mariniers', 'bellavigna', 'paulette', 'clemence', 'croisee'].every(id => CL.jeu.lieux.portes[id])]);
     T.ouvrir('bureau');
     log.push(['avant d\'aller les voir : rien dans le bureau, ni balise ; l\'app Missions ne parle jamais des prospects', !q('#app').textContent.includes('Prospects rencontrés') && !T.missions().includes('Hors mission') && R.liste.every(r => r.statut === 'inconnu') && !R.file.length]);
     T.fermer();
@@ -7761,7 +7761,7 @@ if (scenario === 'prospects') {
   const NOUVEAUX = ['grandpanier', 'mairie', 'tonnellerie', 'voletsbleus'];
   await ev(() => {
     window.TP = {
-      arret(id) { const L = CL.jeu.lieux; return (L.restaurateurs[id] && L.restaurateurs[id].arret) || (L.arretsChateau || {})[id]; },
+      arret(id) { const L = CL.jeu.lieux; return (L.restaurateurs[id] && L.restaurateurs[id].arret) || (L.arretsChateau || {})[id] || (CL.restos.get(id)?.F.tournee ? L.arrets['h-' + id] : null); }, // (le treizième : l'arrêt de la tournée)
       // la conduite assistée vers c (comme le banc quartier : TQ.aller)
       aller(c, max = 60 * 180) {
         const J = CL.jeu, M = CL.mission, C = CL.ctrl, R = J.reseau;
@@ -7825,7 +7825,7 @@ if (scenario === 'prospects') {
     const r = await ev(() => {
       CL.jouer(); CL.step(60); CL.jeu.minutes = 15 * 60; CL.step(5); // (le mardi 8 décembre, 15 h : ouverts, hors de leur coup de feu)
       const R = CL.restos, J = CL.jeu, res = J.reseau, log = [];
-      log.push([`douze prospects (${R.liste.map(r => r.id).join(', ')}), chacun sa place`, R.liste.length === 12 && R.liste.every(r => r.L && Number.isFinite(r.L.x))]);
+      log.push([`treize prospects, les douze cachés et l'Auberge du Moulin, celui de la tournée (${R.liste.map(r => r.id).join(', ')}), chacun sa place`, R.liste.length === 13 && R.liste.filter(r => r.F.tournee).map(r => r.id).join() === 'auberge' && R.liste.every(r => r.L && Number.isFinite(r.L.x))]);
       const champs = R.liste.filter(r => !(typeof r.F.horaire === 'string' && Array.isArray(r.F.livraison?.arrivee) && r.F.livraison.arrivee.every(l => l.qui && l.txt) && Array.isArray(r.F.livraison?.merci) && r.F.livraison.merci.every(l => l.qui && l.txt) && typeof r.F.revoir?.livree === 'string'));
       log.push([`chez les douze : horaire, livraison (arrivée, merci), revoir.livree${champs.length ? ' ; il manque chez ' + champs.map(r => r.id).join(', ') : ''}`, !champs.length]);
       const heures = R.liste.filter(r => !(r.F.horaire in { tenancier: 1, supermarche: 1, mairie: 1, tonnellerie: 1 }));
@@ -7904,6 +7904,50 @@ if (scenario === 'prospects') {
     // sur deux ou trois selon la circulation : pilote.js, comme après La Treille dans la mission 1 ; un gag que les services
     // techniques réparent, compté mais pas un échec ; un choc, si)
     ok(b.sansChoc, `et de ${id}, retour au domaine (${b.t} s ; à ${b.d} m) ; aucun choc (${b.chocs})`);
+  }
+  // (01/01/2027, l'audit ANX-10) Le treizième : l'Auberge du Moulin, le prospect de la tournée. Pendant la mission 1, rien
+  // (ni fiche, ni second aubergiste) ; au réveil d'après (CL.versMission2 : le vrai « dormir »), sa fiche au statut
+  // rencontré, « n sur 13 » ; le lendemain à 10 h, le bureau propose de le rappeler ; il commande 3 cartons de rouge, signe ;
+  // la commande se livre à l'arrêt de la tournée, aux Grands Champs ; rechargée, la fiche est gardée.
+  if (!process.env.TRAJETS || process.env.TRAJETS === 'aucun') { // (TRAJETS=aucun : sans les trajets en van)
+    await page.reload(); await page.waitForFunction(() => window.CL, { timeout: 180000 }); // (une page neuve : la mission 1 au début)
+    const a = await ev(() => {
+      const R = CL.restos, J = CL.jeu, T = J.tel, r = R.get('auberge'), q = s => document.querySelector(s), log = [];
+      const n0 = R.rencontres.length;
+      CL.jouer(); CL.step(120); J.minutes = 15 * 60; CL.step(30);
+      CL.teleporter(r.L.x - 6, r.L.z, Math.PI / 2); CL.step(60);
+      log.push([`pendant la tournée : l'aubergiste de la mission 1 dehors (${J.aubergisteDehors()}), pas de second (${!!(r.p && r.p.m.groupe.visible)}), la fiche pas encore ouverte (${r.statut}), rien à lui présenter`, J.aubergisteDehors() && !(r.p && r.p.m.groupe.visible) && r.statut === 'inconnu' && R.presentable !== r]);
+      CL.versMission2(); CL.step(60 * 3);
+      T.ouvrir('bureau'); const txt = q('#app').textContent; T.fermer();
+      const titre = (txt.match(/Prospects rencontrés : \d+ sur \d+/) || [''])[0];
+      log.push([`au réveil d'après la tournée : la fiche au statut « ${r.statut} », « ${titre} », sa note (« ${R.fil(r)} »)`, r.statut === 'rencontre' && r.gout === 'aime' && titre === `Prospects rencontrés : ${n0 + 1} sur 13` && txt.includes('Auberge du Moulin') && txt.includes('carte d\'hiver') && !txt.includes('quelques semaines')]);
+      const du = Math.round(r.tRel), jour = Math.floor(J.minutes / 1440);
+      log.push([`le bureau proposera de le rappeler le lendemain à 10 h (jour ${Math.floor(du / 1440)}, ${Math.floor(du % 1440 / 60)} h ${du % 60})`, Math.floor(du / 1440) === jour + 1 && du % 1440 >= 595 && du % 1440 <= 605]);
+      // la relance, l'appel, la commande
+      CL.traitement.aller('libre'); // (la journée de traitement mise de côté : ce banc suit le prospect)
+      J.minutes = du + 2; CL.step(60 * 5);
+      const relance = { st: r.statut, msg: R.msgRelance(r) }; // (ce que le bureau notifie ; une notification de mission passe devant : telephone.js)
+      T.ouvrir('bureau'); T.action('r-appel:auberge'); CL.step(5);
+      const dits = []; for (let i = 0; i < 4000 && r.statut === 'appel'; i++) { const d = q('#sous-titre')?.textContent || ''; if (d && dits[dits.length - 1] !== d) dits.push(d); CL.step(1); }
+      log.push([`le lendemain à 10 h : « ${relance.msg} » ; l'appel (${dits.length} répliques vues) finit par une commande de ${r.demande} cartons (${r.statut}, ${r.numero})`, relance.st === 'a_rappeler' && /Auberge du Moulin : à rappeler/.test(relance.msg) && r.statut === 'commande' && r.demande === 3 && r.signera === true]);
+      for (let k = 0; k < 3; k++) T.action('r-qte:1'); T.action('r-signer'); T.fermer();
+      for (let i = 0; i < 60 * 60 && r.statut !== 'signee'; i++) CL.step(1);
+      const c = r.cmd, A = J.lieux.arrets['h-auberge'], A0 = J.lieux.arrets.auberge;
+      log.push([`signée en ligne (${r.statut}) : une commande à livrer (${c && c.id}, ${c && c.cartons} cartons de ${c && c.produit}, pour ${c && c.du}), à l'arrêt de la tournée, aux Grands Champs (${A && A.x}, ${A && A.z})`, r.statut === 'signee' && !!c && c.id === 'h-auberge' && c.cartons === 3 && c.produit === 'Cuvée du Clos, rouge' && c.du === 'l\'Auberge du Moulin' && A === A0 && CL.mission.extras.includes(c)]);
+      // il est là, à la place de l'aubergiste de la tournée (rentré), on lui parle
+      CL.teleporter(0, 0, 0); CL.step(30); CL.teleporter(r.L.x - 1.8, r.L.z, Math.PI / 2); CL.step(120);
+      const etq = [...document.querySelectorAll('.etiquette.action')].find(e => !e.hidden && /Parler à Mathurin/.test(e.textContent));
+      log.push([`devant l'auberge : lui seul (${!!(r.p && r.p.m.groupe.visible)}, l'autre rentré : ${!J.aubergisteDehors()}), « ${etq ? etq.textContent : ''} »`, !!(r.p && r.p.m.groupe.visible) && !J.aubergisteDehors() && !!etq]);
+      R.sauver(); log.push([`(à ${Math.floor(J.minutes % 1440 / 60)} h ${Math.floor(J.minutes % 60)})`, true]);
+      CL.photo(r.L.x - 0.9, 2.1, r.L.z + 5.5, r.L.x - 0.9, 1.1, r.L.z); CL.step(2);
+      return log;
+    });
+    for (const [msg, c] of a) ok(c, msg);
+    await capture('prospect-auberge');
+    await ev(() => CL.photo());
+    await page.reload(); await page.waitForFunction(() => window.CL, { timeout: 180000 });
+    const b = await ev(() => { const r = CL.restos.get('auberge'); return { st: r.statut, n: r.cmd && r.cmd.cartons, nb: r.nb }; });
+    ok(b.st === 'signee' && b.n === 3 && b.nb === 1, `la page rechargée : la fiche et sa commande gardées (${JSON.stringify(b)})`);
   }
 }
 
@@ -16502,7 +16546,7 @@ if (scenario === 'fin') {
   r = await ev(new Function(`
     const J = CL.jeu, log = []; J.tel.basculer(); CL.step(2);
     const b = (${BRIGITTE.toString()})();
-    log.push(['les prospects à découvrir : Brigitte, à la mairie, le mercredi à 9 h 30 : « ' + b.etq + ' »', b.present && b.presentable && b.etq.startsWith('Présenter nos vins') && CL.restos.liste.every(r => r.statut === 'inconnu') && CL.mission.extras.length === 0]);
+    log.push(['les prospects à découvrir : Brigitte, à la mairie, le mercredi à 9 h 30 : « ' + b.etq + ' »', b.present && b.presentable && b.etq.startsWith('Présenter nos vins') && CL.restos.liste.every(r => r.statut === (r.F.tournee ? 'rencontre' : 'inconnu')) && CL.mission.extras.length === 0]); // (01/01/2027 : l'Auberge du Moulin, celui de la tournée, a déjà sa fiche)
     // rien ne s'écrit : la sauvegarde de toutes les 4 s, quitter la page
     for (let k = 0; k < 60 * 12; k++) CL.step(1);
     CL.sauver(); dispatchEvent(new Event('pagehide'));
@@ -16521,12 +16565,12 @@ if (scenario === 'fin') {
   r = await ev(() => {
     const J = CL.jeu, R = CL.restos, m = CL.mission, q = s => document.querySelector(s), log = [];
     const E = m.extras, num = E.map(c => c.numero), fac = E.map(c => c.facture);
-    log.push([`les douze prospects rencontrés, leurs commandes signées (${num[0]} à ${num[11]}), livrées, facturées (${fac[0]} à ${fac[11]}), transmises ; aucune à livrer, leurs réassorts pour plus tard`,
-      R.liste.length === 12 && R.rencontres.length === 12 && R.liste.every(r => r.statut === 'signee' && r.cmd && r.cmd.statut === 'transmise' && r.tRea > J.minutes && r.cmd.cartons === r.F.demande)
-      && E.length === 12 && E.every(c => c.statut === 'transmise' && Number.isFinite(c.jourF) && c.jourF === c.jourL && c.jourL <= 10) && m.horsALivrer.length === 0 && new Set(num).size === 12 && num[0] === 'C-1197']);
+    log.push([`les treize prospects rencontrés, leurs commandes signées (${num[0]} à ${num[12]}), livrées, facturées (${fac[0]} à ${fac[12]}), transmises ; aucune à livrer, leurs réassorts pour plus tard`,
+      R.liste.length === 13 && R.rencontres.length === 13 && R.liste.every(r => r.statut === 'signee' && r.cmd && r.cmd.statut === 'transmise' && r.tRea > J.minutes && r.cmd.cartons === r.F.demande)
+      && E.length === 13 && E.every(c => c.statut === 'transmise' && Number.isFinite(c.jourF) && c.jourF === c.jourL && c.jourL <= 10) && m.horsALivrer.length === 0 && new Set(num).size === 13 && num[0] === 'C-1197']);
     q('#poche').click(); J.tel.action('ouvrir:bureau'); CL.step(2);
     const lignes = [...document.querySelectorAll('#app .rappel.resto')], tags = lignes.map(l => l.querySelector('.tag')?.textContent);
-    log.push([`le bureau, « Prospects rencontrés » : ${lignes.length} lignes, ${tags.filter(t => t === 'Facturée').length} « Facturée »`, lignes.length === 12 && tags.every(t => t === 'Facturée')]);
+    log.push([`le bureau, « Prospects rencontrés » : ${lignes.length} lignes, ${tags.filter(t => t === 'Facturée').length} « Facturée »`, lignes.length === 13 && tags.every(t => t === 'Facturée')]);
     return log;
   });
   for (const [msg, c] of r) ok(c, msg);
@@ -16552,9 +16596,9 @@ if (scenario === 'fin') {
   r = await ev(() => {
     const J = CL.jeu, log = [];
     CL.step(60);
-    log.push([`rejouée depuis le téléphone : la mission 1 tout de suite (${J.enCoursId}, ${CL.mission.etape}), l'adresse gardée (${location.search}), toujours un essai, les six gagnées, les douze prospects livrés`,
+    log.push([`rejouée depuis le téléphone : la mission 1 tout de suite (${J.enCoursId}, ${CL.mission.etape}), l'adresse gardée (${location.search}), toujours un essai, les six gagnées, les treize prospects livrés`,
       document.querySelector('#accueil').hidden && J.enCoursId === 'tournee' && CL.mission.etape !== 'libre' && location.search.includes('fin=tout') && CL.SAUVE.essai === 'tout'
-      && Object.keys(CL.SAUVE.gagnees).length === 6 && CL.restos.signees.length === 12]);
+      && Object.keys(CL.SAUVE.gagnees).length === 6 && CL.restos.signees.length === 13]);
     for (let k = 0; k < 60 * 8; k++) CL.step(1);
     CL.sauver(); dispatchEvent(new Event('pagehide'));
     return log;

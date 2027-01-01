@@ -1743,7 +1743,7 @@ ETQ_ACTION.push(...manege.etiquettes);
 // les restaurateurs du coin (restaurateurs.js) : huit tenanciers devant leur restaurant, à découvrir à pied ; le bureau les
 // relance, ils commandent (ou pas) ; des missions cachées, hors des trois missions
 const restos = new Restaurateurs({ jeu, scene, hud, camera, col });
-if (SAUVE.essai === 'tout') restos.toutFait(); // (le jeu fini, les douze prospects aussi : sauvegarde.js, ESSAI)
+if (SAUVE.essai === 'tout') restos.toutFait(); // (le jeu fini, les treize prospects aussi : sauvegarde.js, ESSAI)
 jeu.restos = restos;
 // (Sabine et son chariot restent quand l'extérieur quitte la scène : missions 3 et 6)
 GARDES.add(mCaves.groupe);
@@ -2596,6 +2596,7 @@ function horsDesVoitures() {
 await charge.souffle();
 const verres = new Verres({ jeu, hud, mission, hasard: rnd,
   candidats(f) { for (const p of passants) if (p.present) f(p.p, 2.1); for (const p of assis) if (p.m.groupe.visible) f(p, 2.5); for (const x of clients.liste) if (x.p.servable) f(x.p, 2.4); restos.candidats(f); visiteurs.candidats(f); habitants.candidats(f); travaux.candidats(f); } });
+jeu.aubergisteDehors = () => clients.liste.some(x => x.id === 'auberge' && x.p.m.groupe.visible); // (restaurateurs.js : le treizième prospect n'est pas là en double)
 jeu.prospectServable = on => { for (const x of clients.liste) if (x.id === 'auberge') x.p.servable = on; };
 /* les rencontres (rencontres.js, 27/12/2026) : les gens vous voient, on leur parle, ils se parlent. gens(f) : tous ceux qui
    sont dehors et se voient, f(personne, passant ou null, sorte, rang, objet de son module) */
@@ -3156,7 +3157,7 @@ let mission2 = false, mission3 = false, mission4 = false, mission5 = false, miss
 function lendemain() {
   mission.aller('libre');
   mission.valider(); clients.reprendre(); // (la tournée derrière nous, jouée ou non : faite ; ses clients rentrés chez eux)
-  parvis.lendemain();
+  parvis.lendemain(); restos.pont(); // (l'Auberge du Moulin, rencontrée à la tournée : sa fiche dans Le bureau)
   vTracteur.p.placer(L.tracteur.x, L.tracteur.z, L.tracteur.h);
   const vv = VEHICULES.find(v => v.genre === 'van'); vv.p.placer(L.van.x, L.van.z, L.van.h);
   vEnjambeur.p.placer(L.enjambeur.x, L.enjambeur.z, L.enjambeur.h);
@@ -3166,7 +3167,7 @@ function lendemain() {
 function traitementCeMatin() {
   mission.matin = false; mission.aller('libre');
   mission.valider(); clients.reprendre();
-  parvis.lendemain();
+  parvis.lendemain(); restos.pont();
   hud.vider(); traitement.demarrer(true); // (le matin même où la tournée finit : on ne dit pas « le lendemain »)
 }
 // Après la journée de traitement (mission2.js : dodo), le réveil se fait le jeudi (Teddy, 24/11/2026) : les véhicules à
@@ -4109,6 +4110,8 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
   else if (m === 'vrac') lancerVrac(); // le lundi après les portes ouvertes, 7 h
   else if (m === 'mise') lancerMise(); // le mardi, 7 h
   else mission.demarrer();
+  // (la tournée derrière nous, dans cette partie ou gagnée un jour : l'Auberge du Moulin est dans Le bureau ; une partie d'avant aussi)
+  if (SAUVE.gagnees.tournee || enCours() !== mission || m === 'fin') restos.pont();
   // (la taille et la galerie murée : acquises au domaine, quelle que soit la partie lancée, rejouée ou reprise)
   reprendreAcquis(m === 'reprendre' ? SAUVE.partie && SAUVE.partie.monde : m === 'domaine' ? SAUVE.libre && SAUVE.libre.monde : null);
   dernier = performance.now();
