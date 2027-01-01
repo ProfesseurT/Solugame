@@ -2067,3 +2067,18 @@ Huit audits en lecture seule (rapports gardés hors dépôt), puis sept lots de 
 
 
 **`npm run verifie` au calme (01/01/2027, 4 h 30)** : 120 bancs verts sur 125. Rejoués seuls, `partage`, `musique`, `carfluide`, `carrosseries` sont verts (tombés à trois de front). `lissage-rendu` : l'image « route » de 600 ms au processeur ne vient qu'avec la machine chargée (trois bancs de front, ou un agent au travail) ; seul et au calme, 28 ms et le banc est vert (`MINUTES=8`). Non reproduit hors du banc (19 à 50 ms, trois essais). `PROFIL_ROUTE=1` : le profil de cette étape. À garder en tête : sous `PARALLELE=3`, ce contrôle peut tomber sans défaut du jeu.
+
+## 01/01/2027 · La troisième vague : « encore meilleur »
+
+**Demande de Teddy** : « tu restes autonome et tu vas vraiment rendre ce jeu ensuite encore meilleur ».
+
+- **Le premier quart d'heure**, rejoué au doigt en 390x844 avec de vrais touchers : le bandeau de la radio ne prend plus le pouce (le van ne partait pas), le doigt resté posé après le chargement ne fait plus repartir le van sans itinéraire (`jeu.tenu`), « Tout est traité » et « Ranger le téléphone » après les cinq tâches, le téléphone ouvert sur la tournée prête, la bannière « Livraison signée », deux objectifs raccourcis, « Votre domaine » n'ouvre que le nom, la première image sur le van. Banc neuf `debut`. Du premier pas au premier bon signé : environ 5 min 30 avant, 4 min après (navigateur piloté, pas un vrai téléphone).
+- **La boucle du jeu libre** : l'Auberge du Moulin, treizième prospect (`restos.pont`, au lendemain de la tournée ; paliers 1, 6, 13) ; le bilan du soir (bilan.js, banc `bilan`) ; les pistes de prospects par les passants qui nous connaissent (une par jour) ; la taille au tableau du chai ; la jauge « Le domaine : n % » du carnet ; « puis rentrez dormir » quand une mission est finie en pleine journée.
+- **Finitions du monde** : les enfants de l'école en couloirs (sortie de 16 h 30 : 240 à 264 paires × secondes avant, 11 à 20 après, même débit) ; `lieux.fermer` éteint l'auvent du Grand Panier et la vitrine du caveau de la coopérative ; la vue des fenêtres de Solumatic sous la neige et la brume ; sur le trajet de la mission 1 : fenêtres à l'étage de l'auberge, pavé jusqu'aux devantures de la place, seuils de pierre aux bouts du bourg pavé, lanternes et enseigne du chai.
+- **Trouvé en route** : chez Solumatic, deux clés `visite` dans `SOLUMATIC` (textes.js) : la réplique de qui passe voir un collègue s'affichait « undefined » depuis le 31/12 ; renommée `passage`.
+- **Environnement** : Google Drive miroite `~/Projets` et relie chaque fichier de `.git` modifié ; l'isolation des agents en copie de travail est refusée. Les copies se créent à la main hors du dossier (`git worktree add` dans le dossier temporaire de la session).
+
+**Laissé** : les voitures du parking du supermarché fermé (on peut les prendre, elles sont dans la sauvegarde) ; les façades nord de la Levée (`cl_murVieux`, commun) ; « Ma journée » qui ne suit pas les tâches faites ; « Prendre la voiture » proposé dans la cour pendant qu'on cherche le van ; après un secours, rien ne dit de reposer le doigt ; une notification du bureau non ouverte retient la suivante ; `mesures.md` dépasse 40 000 caractères.
+
+
+**`npm run verifie` au calme, après la troisième vague (01/01/2027)** : 121 bancs verts sur 126. `securite` avait raison : bilan.js écrivait ses lignes en HTML (échappé) hors de la liste permise ; il pose maintenant des nœuds de texte. Rejoués seuls, `chateau`, `habillage`, `velo`, `services` sont verts (tombés à trois de front : un choc ou un lampadaire renversé en conduite assistée quand le jeu tourne par à-coups).

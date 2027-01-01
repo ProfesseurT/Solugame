@@ -83,11 +83,11 @@ export class Bilan {
       for (const t of ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'wheel', 'contextmenu']) D.addEventListener(t, e => e.stopPropagation());
       $('bilan-dormir').addEventListener('click', () => D.close());
     }
-    const X = this.vu = this.lignes(suite), li = l => l.map(x => `<li>${esc(x)}</li>`).join('');
+    const X = this.vu = this.lignes(suite), li = (e, l) => e.replaceChildren(...l.map(x => { const n = document.createElement('li'); n.textContent = x; return n; })); // (des nœuds, pas de HTML écrit : le banc securite les compte)
     $('bilan-h').textContent = X.date; $('bilan-sur').textContent = T.sur;
-    $('bilan-jour').innerHTML = li(X.jour);
+    li($('bilan-jour'), X.jour);
     $('bilan-r').textContent = T.reveil; $('bilan-r').hidden = $('bilan-reveil').hidden = !X.reveil.length;
-    $('bilan-reveil').innerHTML = li(X.reveil);
+    li($('bilan-reveil'), X.reveil);
     $('bilan-dormir').textContent = T.bouton;
     D.showModal(); D.scrollTop = 0; $('bilan-dormir').focus({ preventScroll: true });
     return true;
