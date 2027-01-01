@@ -77,7 +77,7 @@ const STATUTS = {
 export class Telephone {
   constructor(jeu) {
     this.jeu = jeu; this.el = $('tel'); this.app = 'accueil'; this.ouvert = false;
-    this.notif = null; this.fil = null; this.tAppel = 0; this.client = 'cave'; this.encre = 0;
+    this.notif = null; this.fil = null; this.tAppel = 0; this.client = 'cave'; this.encre = 0; this.rangeVu = false;
     this.el.addEventListener('click', e => {
       const b = e.target.closest('[data-a]');
       if (!b || b.disabled) return;
@@ -94,6 +94,9 @@ export class Telephone {
     if (app) this.app = app;
     else if (m.attenteBL && m.blPret) this.app = 'bl';
     else if (this.notif) this.app = this.notif;
+    // (01/01/2027) tout est chargé, l'objectif dit de lancer la tournée : le téléphone s'ouvre sur l'écran Tournée, son
+    // bouton en haut (avant : Ma journée, puis « Voir la tournée », puis « Démarrer la tournée »)
+    if (!app && this.app === 'bureau' && this.notif === 'bureau' && m.tourneePrete) { this.notifier(null); this.app = 'tournee'; }
     if (this.app === this.notif) this.notifier(null);
     this.ouvert = true;
     this.el.classList.add('ouvert'); this.el.setAttribute('aria-hidden', 'false');
@@ -126,7 +129,9 @@ export class Telephone {
     if (nom.startsWith('v6-')) { if (this.jeu.mise && this.jeu.mise.action(this, nom, arg)) this.afficher(); return; } // la mission 6 : L'Embouteillade (mission6.js)
     if (nom.startsWith('v5-')) { if (this.jeu.vrac && this.jeu.vrac.action(this, nom, arg)) this.afficher(); return; } // la mission 5 : la coopérative (mission5.js)
     switch (nom) {
-      case 'accueil': this.app = 'accueil'; this.fil = null; break;
+      // (01/01/2027) la barre du bas : l'écran d'accueil du téléphone ; déjà dessus, elle le range (comme on quitte une appli)
+      case 'accueil': if (this.app === 'accueil' && this.ouvert && !this.surPortable) { this.fermer(); return; } this.app = 'accueil'; this.fil = null; break;
+      case 'ranger': this.fermer(); return;
       // l'appareil photo (photo.js) : le téléphone se range, on cadre le monde ; refusé pendant un geste (un mot le dit)
       case 'ouvrir': if (arg === 'photo') { this.fermer(); if (!this.jeu.photo()) { this.ouvrir('accueil'); this.toast(PARTAGE.refus); } return; }
         this.app = arg; this.fil = null; this.confirme = null; if (arg === this.notif) this.notifier(null); break;
@@ -249,6 +254,7 @@ export class Telephone {
     ecran.className = 'app app-' + this.app;
     ecran.innerHTML = this[this.app]() + '<p class="ph-toast" role="status"></p>';
     if (avant !== this.app) { ecran.scrollTop = 0; this.dernier = this.app; }
+    { const r = !!ecran.querySelector('[data-a="ranger"]'); if (r && !this.rangeVu) ecran.scrollTop = 0; this.rangeVu = r; } // (« Ranger le téléphone » vient d'arriver en haut de Ma journée : on le montre)
     if (this.app === 'bl') this.brancherPad();
     if (this.app === 'gps') this.jeu.gps.brancher(ecran); // (gps.js : la carte, gardée d'une ouverture à l'autre)
   }
@@ -341,6 +347,9 @@ export class Telephone {
     let carte = '';
     const prets = m.arretsPrets.length, aCharger = m.aCharger.length;
     if (m.attenteBL && m.blPret) carte = `<div class="carte-a-faire bureau"><p class="ap-sur">Livraison en cours</p><b>${esc(m.client(m.attenteBL).nom)}</b><button class="ap-bt plein" data-a="bl">Faire signer le bon de livraison</button></div>`;
+    // (01/01/2027) les cinq tâches faites, plus rien à toucher dans le téléphone : la carte le dit et le range (avant,
+    // une carte muette en haut d'un écran resté défilé en bas ; ranger le téléphone, c'était toucher le monde derrière lui)
+    else if (aCharger && m.nbTaches >= 5 && !m.jour && !this.surPortable) carte = `<div class="carte-a-faire bureau"><p class="ap-sur">Tout est traité</p><b>${aCharger} commande${aCharger > 1 ? 's' : ''} signée${aCharger > 1 ? 's' : ''} à charger au chai</b><button class="ap-bt plein" data-a="ranger">Ranger le téléphone</button></div>`;
     else if (aCharger) carte = `<div class="carte-a-faire bureau"><p class="ap-sur">Commande${aCharger > 1 ? 's' : ''} signée${aCharger > 1 ? 's' : ''}</p><b>${aCharger} à charger au chai</b></div>`;
     else if (e === 'journee' && prets) carte = `<div class="carte-a-faire bureau"><p class="ap-sur">Tournée du jour</p><b>${prets} arrêt${prets > 1 ? 's' : ''} prêt${prets > 1 ? 's' : ''}</b><button class="ap-bt plein" data-a="ouvrir:tournee">Voir la tournée</button></div>`;
     else if (m.pcDispo && !this.surPortable) carte = `<p class="consigne">${esc(CONSIGNE_RETOUR)}</p>`;

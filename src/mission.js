@@ -724,6 +724,9 @@ export class Mission {
   // La tournée : tous les arrêts prêts, dans l'ordre (une tournée complète, ou avec ce qui est déjà signé et chargé) ;
   // ou un seul arrêt (id). Lancée pendant une autre, elle la remplace.
   // (Hors de la journée, une tournée des commandes hors tournée : l'étape ne change pas, elle mène la balise : horsActif.)
+  // (01/01/2027) la tournée du premier jour prête à lancer, plus rien à traiter ni à charger : le téléphone s'ouvre sur
+  // l'écran Tournée (telephone.js, ouvrir)
+  get tourneePrete() { return this.etape === 'journee' && !this.jour && !this.horsActif && this.nbTaches >= 5 && !this.aCharger.length && this.arretsPrets.length > 0 && !this.nuit && this.tourneePossible; }
   get tourneePossible() { return (this.menee ? ['journee', 'livraisons'].includes(this.etape) : true) && !this.attenteBL && !this.attenteCheque && !this.enChargement; }
   demarrerTournee(id) {
     if (!this.tourneePossible) return;
