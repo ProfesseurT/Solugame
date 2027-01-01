@@ -100,7 +100,7 @@ export const maPartie = {
     $('mp-coller').addEventListener('click', () => proposer($('mp-texte').value));
     $('mp-zero').addEventListener('click', () => confirmer(T.zero.titre, T.zero.texte, T.zero.oui, () => { SAUVE.toutEffacer(); location.reload(); }));
     $('mp-non').addEventListener('click', () => { if (seule) { seule = false; D.close(); } else { choix(); dire(''); } });
-    D.addEventListener('close', () => { seule = false; $('mp-fermer').hidden = false; $('mp-h').hidden = false; });
+    D.addEventListener('close', () => { seule = false; $('mp-fermer').hidden = false; $('mp-h').hidden = false; D.classList.remove('nom'); $('mp-h').textContent = T.titre; });
   },
   // une seule question dans la fenêtre (main.js : une carte de mission touchée à l'accueil, une partie en cours) ; oui : f
   confirmer(titre, texte, oui, f) {
@@ -110,7 +110,11 @@ export const maPartie = {
   },
   // quoi : 'domaine', le nom du domaine sous le doigt (le lien de l'accueil, les Réglages du téléphone)
   ouvrir(quoi) {
-    C.sauver(); choix(); dire(''); const D = $('ma-partie'); if (!D.open) D.showModal(); D.scrollTop = 0;
+    C.sauver(); choix(); dire(''); const D = $('ma-partie');
+    // (01/01/2027) « Votre domaine » : le nom seul, et « Fermer » juste dessous (avant, toute la fenêtre « Ma partie » :
+    // exporter, importer, recommencer, et « Fermer » sous le bas d'un téléphone)
+    D.classList.toggle('nom', quoi === 'domaine'); $('mp-h').textContent = quoi === 'domaine' ? T.domaine.titre : T.titre;
+    if (!D.open) D.showModal(); D.scrollTop = 0;
     if (quoi === 'domaine') { try { localStorage.setItem(VU, '1'); } catch (_) { /* navigation privée */ } lien(); $('mp-domaine').focus(); $('mp-domaine').select(); } else $('mp-fermer').focus();
   },
 };

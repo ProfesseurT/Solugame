@@ -1110,6 +1110,8 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 #panne .bt{width:100%;margin-top:16px} #panne #pn-v{margin-top:14px;font-size:13px;color:var(--encre2)}
 #panne :is(button):focus-visible{outline:3px solid var(--encre);outline-offset:3px;box-shadow:0 0 0 3px #fff}
 #mp-fermer{width:100%;margin-top:20px}
+/* (01/01/2027) ouverte sur « Votre domaine » : le nom seul */
+#ma-partie.nom #mp-etat,#ma-partie.nom #mp-choix>.mp-l:first-of-type~*{display:none} #ma-partie.nom #mp-choix>h3:first-child{margin-top:12px}
 /* « À propos » (main.js aPropos) : qui a fait le jeu, les quatre outils et leur lien, la version */
 #a-propos{max-height:calc(100% - 20px - var(--st) - var(--sb));padding:20px 22px 16px} #a-propos h3{margin-top:14px} #apr-outils{margin-top:8px} #apr-outils .outil+.outil{margin-top:4px} #apr-visite{margin-top:12px!important} #apr-version{margin-top:10px!important;font-size:15px;color:var(--encre2)}
 #apr-fermer{width:100%;margin-top:12px}
