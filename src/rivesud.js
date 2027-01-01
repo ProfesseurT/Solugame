@@ -247,7 +247,8 @@ export function* construireRiveSud(K, loire) {
     plan.push({ t: 'l', pts: ligne(V, 0, X0, X1, 12).map(q => [q[0], q[1]]), c: '#8f8a80', w: 5 }, { t: 'l', pts: ligne(116.2, 0, X0 - 8, X1 + 8, 12).map(q => [q[0], q[1]]), c: '#d9c08a', w: 2.2 });
     lieux.garees.push([-143, zS(-143, 126.2), PI / 2, '#8a3a32', Y + 0.02], [-63, zS(-63, 126.2), -PI / 2, '#e9e6de', Y + 0.02], [62.5, zS(62.5, 126.2), PI / 2, '#3b5d7a', Y + 0.02], [129, zS(129, 126.2), -PI / 2, '#6c8f4e', Y + 0.02]);
     repere('quai-troglodytes', NOMS_S.quai, 'rue', 100, zS(100, V)); repere('troglodytes', NOMS_S.rive, 'quartier', -60, zS(-60, V));
-    for (const [x, s] of [[PONT.x - 8.6, -1], [PONT.x + 8.6, 1]]) { en(1); const z = zS(x, 124.7); atlas.poser(256, 96, PLAQUE('QUAI DES', 'TROGLODYTES'), 0.9, 0.32, x, Y + 2.5, z - 0.03, PI); panneau(x, z, [atlas.dernier], B(0.06, 2.7, 0.06, '#8d9196', x, Y + 1.35, z), B(0.92, 0.34, 0.03, '#8d9196', x, Y + 2.5, z)); void s; }
+    for (const [x, s] of [[PONT.x - 8.6, -1], [PONT.x + 8.6, 1]]) { en(1); const z = zS(x, 125.8); // (01/01/2027 : à 4,4 m de l'axe, 3,3 avant ; le tracteur attelé qui sort du pont, au large, couchait celui de l'ouest : banc saccade)
+      atlas.poser(256, 96, PLAQUE('QUAI DES', 'TROGLODYTES'), 0.9, 0.32, x, Y + 2.5, z - 0.03, PI); panneau(x, z, [atlas.dernier], B(0.06, 2.7, 0.06, '#8d9196', x, Y + 1.35, z), B(0.92, 0.34, 0.03, '#8d9196', x, Y + 2.5, z)); void s; }
   }
 
   /* ================================================================ ce qui est creusé dans la falaise

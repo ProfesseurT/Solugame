@@ -104,6 +104,12 @@ export const NOTIFS = {
     ...(r.livraisons ? [`${r.livraisons} livraison${s(r.livraisons)}`] : []), ...(r.cheque ? ['le chèque de l\'Épicerie du Bourg'] : []),
     ...(r.prospect ? ['la visite de l\'Auberge du Moulin'] : []), ...(r.pc ? ['Vitisoft, au bureau du chai'] : []),
   ]) || 'rien de prévu'}.`,
+  // (01/01/2027) le sous-titre de Ma journée suit ce qui reste (il restait figé sur le message du matin, les tâches faites)
+  reste: r => { const l = liste([
+    ...(r.appels ? [`${r.appels} rappel${s(r.appels)}`] : []), ...(r.commandes ? [`${r.commandes} commande${s(r.commandes)} à préparer`] : []),
+    ...(r.livraisons ? [`${r.livraisons} livraison${s(r.livraisons)}`] : []), ...(r.cheque ? ['le chèque de l\'Épicerie du Bourg'] : []),
+    ...(r.prospect ? ['la visite de l\'Auberge du Moulin'] : []), ...(r.pc ? ['Vitisoft, au bureau du chai'] : []),
+  ]); return l ? `Reste : ${l}.` : 'Tout est fait pour aujourd\'hui.'; },
 };
 
 export const OBJECTIFS = {

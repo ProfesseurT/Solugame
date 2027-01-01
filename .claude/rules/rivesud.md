@@ -34,3 +34,5 @@ Quai des Troglodytes : parapet (on l'enjambe), voie cyclable (v = 116,2), platan
 (28/12/2026) Les arbres du bois du coteau arrêtent (`hautes`, 64 cm de côté), là-haut seulement au-dessus des Caves (`sur = 12`). Banc `lissage-peripherie`.
 
 (29/12/2026) La falaise refaite : `falaise(o)` monte la charpente et une grille fine de roche (tuffeau.js), avec ses feuillages (feuillages.js) ; elle rend `{ G, saillie, nu, R, F, LO }`. `platsDe` : les pans dégagés autour de chaque ouverture ; une ouverture neuve y passe, sinon la roche la mange. Les lanternes sont à côté des portes. Les couleurs de l'herbe sont celles de décembre (`HERBE`, la même que loire.js).
+
+(01/01/2027) Les deux plaques « Quai des Troglodytes » à 4,4 m de l'axe (3,3 avant) : le tracteur attelé qui sort du pont au large couchait celle de l'ouest à chaque passage (missions 3 et 6 ; banc `saccade`).

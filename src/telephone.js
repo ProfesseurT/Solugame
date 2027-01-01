@@ -77,7 +77,7 @@ const STATUTS = {
 export class Telephone {
   constructor(jeu) {
     this.jeu = jeu; this.el = $('tel'); this.app = 'accueil'; this.ouvert = false;
-    this.notif = null; this.fil = null; this.tAppel = 0; this.client = 'cave'; this.encre = 0; this.rangeVu = false;
+    this.notif = null; this.notifN = 0; this.fil = null; this.tAppel = 0; this.client = 'cave'; this.encre = 0; this.rangeVu = false;
     this.el.addEventListener('click', e => {
       const b = e.target.closest('[data-a]');
       if (!b || b.disabled) return;
@@ -112,8 +112,9 @@ export class Telephone {
   }
   basculer() { if (this.ouvert) { if (this.jeu.mission.peutFermer()) this.fermer(); } else this.ouvrir(); }
   // resto : une relance des restaurateurs du coin (restaurateurs.js) ; celle d'une mission la remplace
-  notifier(app, resto = false) {
-    this.notif = app; this.notifResto = !!(app && resto); this.jeu.hud.notifier(app ? 1 : 0);
+  // (n : combien de nouvelles attendent, la pastille les compte ; restaurateurs.js, 01/01/2027)
+  notifier(app, resto = false, n = 1) {
+    this.notif = app; this.notifResto = !!(app && resto); this.notifN = app ? n : 0; this.jeu.hud.notifier(this.notifN);
     if (this.ouvert && ['accueil', 'bureau', 'commande', 'tournee'].includes(this.app)) this.afficher();
   }
 
@@ -328,7 +329,7 @@ export class Telephone {
     const lieu = m2 ? `${date} · ${R.reseau ? 'temps sec' : 'pas de réseau'}` : `${date} · ciel dégagé`;
     return `<div class="ph-accueil">
       <p class="ph-gheure">${esc(this.jeu.heureTxt)}</p><p class="ph-lieu">${lieu}</p>${n}
-      <div class="ph-grille">${APPS.map(([id, nom]) => `<button class="ph-ico${id === voulue ? ' conseil' : ''}" data-a="ouvrir:${id}"><span class="ic ${id}">${ICONES[id]}${this.notif === id ? '<b class="pastille">1</b>' : ''}</span><span class="nom">${esc(nom)}</span></button>`).join('')}</div>
+      <div class="ph-grille">${APPS.map(([id, nom]) => `<button class="ph-ico${id === voulue ? ' conseil' : ''}" data-a="ouvrir:${id}"><span class="ic ${id}">${ICONES[id]}${this.notif === id ? `<b class="pastille">${this.notifN || 1}</b>` : ''}</span><span class="nom">${esc(nom)}</span></button>`).join('')}</div>
     </div>`;
   }
   // Ma journée : les 3 rappels, avec l'action du moment pour chacun ; le bureau appelle les clients de 8 h à 20 h (outils.js :
@@ -367,7 +368,7 @@ export class Telephone {
     const prospect = `<div class="rappel"><span class="av" style="background:${p.coul}">${p.ini}</span><div class="rq"><b>${esc(p.nom)} · ${esc(p.lieu)}</b>
       <span>${esc(p.statut === 'a_rappeler' ? p.fil : p.note)}</span><div class="rl">${etatP}</div></div></div><p class="ap-note">${esc(BUREAU.prospect)}</p>`;
     return this.entete('Le bureau', 'bureau') + this.onglets('bureau') + `<div class="ap-corps">${carte}
-      <p class="ap-sur">Ma journée</p><h3>${m.salut}.</h3><p class="ap-sous">${esc(m.resume)}</p>
+      <p class="ap-sur">Ma journée</p><h3>${m.salut}.</h3><p class="ap-sous">${esc(m.resumeVif)}</p>
       <div class="tuiles">${(() => {
         // (les tuiles d'après la journée : le rappel en retard, la Cave ; ceux du jour, le bar et La Treille ; le règlement en
         // retard, tant que le chèque n'est pas récupéré)
