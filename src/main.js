@@ -2817,6 +2817,7 @@ function conduire(dt, dtm, dernier = true) {
   const libre = !tel.ouvert && !pc.ouvert && !jeu.finVue;
   const M = enCours(), G = NAV || jeu.guide; // (le GPS d'abord : gps.js)
   if (gps.halte && ctrl.id === null) gps.halte = false;
+  pilote.dt = dtm; // (ses délais et ses décalages suivent le temps de l'image : pilote.js)
   pilote.prendre(G ? G.route : (mission.horsActif ? mission : M).route); // (dans le mauvais véhicule : vers le bon ; une tournée hors tournée : mission.js)
   jeu.pilote = false;
   // mission 2 : l'enjambeur engagé dans un rang fait toute la parcelle tout seul (passages, demi-tours) ; on ne gère que

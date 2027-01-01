@@ -9427,7 +9427,7 @@ if (scenario === 'livraisonsgens') {
     window.atteler = (x, z, h) => { if (a.attelee) a.deteler(); CL.tr.placer(x, z, h); a.atteler(CL.tr); a.aligner(); CL.mRem.groupe.visible = true; CL.step(1); };
     window.rouler = (but, s) => { const ct = CL.ctrl, S0 = CL.jeu.secouru || 0; let t = 0, bute = 0; CL.gps.aller({ nom: 'essai', ...but });
       for (; t < s * 60 && CL.gps.nav; t++) { if (ct.id === null && !CL.jeu.gestes.actif) { ct.id = 1; ct.jx = ct.jy = 0; } if (t % 30 === 0) vide(); CL.step(1); if (a.bute) bute++; }
-      const fini = !CL.gps.nav; ct.id = null; CL.gps.arreter(true); for (let i = 0; i < 400 && CL.jeu.gestes.actif; i++) CL.step(1); CL.step(5);
+      ct.id = null; delete M.route; delete M.cible; for (let i = 0; i < 400 && CL.jeu.gestes.actif; i++) CL.step(1); CL.step(5);
       return { fini, t: +(t / 60).toFixed(1), bute, sec: (CL.jeu.secouru || 0) - S0, x: +CL.tr.pos.x.toFixed(1), z: +CL.tr.pos.z.toFixed(1) }; };
   }, DEF);
   // 1. l'attelage
@@ -25878,6 +25878,82 @@ if (scenario === 'panne') {
     ok(n0.nom === 'minimal' && n1.nom === 'faible' && k4 >= 30 && n1.compil === n0.compil && n2.nom === 'faible' && k5 === 300, `du minimal, on remonte au faible (à la ${k4}e mesure, sans recompiler), pas plus haut`);
   }
   for (let i = erreurs.length - 1; i >= 0; i--) if (/essai-panne|Context Lost|CONTEXT_LOST|context lost/i.test(erreurs[i])) erreurs.splice(i, 1);
+}
+
+if (scenario === 'saccade') {
+  // La conduite assistée quand le jeu tourne par à-coups (01/01/2027). Les trajets tombés à la vérification complète (trois
+  // bancs de front), rejoués dans un monde vide à 60 images par seconde, à 20 (le plus grand pas de la boucle : 50 ms) et à
+  // cadence irrégulière (de 16 à 50 ms, tirés d'une suite fixe) : les mêmes trajets, sans choc, sans butée, rien de renversé.
+  // Puis, à 60 images par seconde, le tracteur attelé qui tourne à gauche devant une voiture d'en face (la rue des Carriers,
+  // la rue de la place), la voiture posée de plus en plus près : ni choc, ni dernier recours, jamais arrêté plus de 12 s.
+  // CADENCES=60,20,irr ; TRAJETS=mairie,pont,rocade,carriers,place ; PHASES=n ; VIE=1 : les cyclistes et les voitures
+  // laissés (au hasard de la circulation : pour chercher, pas pour trancher) ; DEFAUT=pas : le pilotage d'avant, ses délais et
+  // ses décalages comptés par image (le choc dans le portail des Caves revient à 20 images par seconde et par à-coups).
+  const CAD = (process.env.CADENCES || '60,20,irr').split(','), TRJ = (process.env.TRAJETS || 'mairie,pont,rocade,carriers,place').split(',');
+  const r = await ev((CAD, TRJ, VIE, DEF, PH) => {
+    CL.jouer(); CL.step(30); CL.mission.aller('libre'); CL.step(30);
+    const J = CL.jeu, L = J.lieux, a = CL.attelage, ct = CL.ctrl, P_ = CL.pilote, o = [];
+    if (DEF === 'pas') { const c0 = P_.commande; P_.commande = function (...q) { this.dt = 1 / 60; return c0.apply(this, q); }; }
+    let garde = null;
+    const vide = () => { if (VIE) return; for (const w of CL.voitures()) if (w !== garde) w.x = w.sens > 0 ? -330 : 330; for (const c of CL.velos.cyclistes) { c.actif = c.present = false; c.x = c.z = 1e5; } };
+    const pas = cad => { let g = 12345; const al = () => (g = (g * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+      return cad === '60' ? () => 1 / 60 : cad === '30' ? () => 1 / 30 : cad === '20' ? () => 0.05 : () => (al() < 0.3 ? 0.05 : 0.016 + al() * 0.02); };
+    // (comme la mission : l'itinéraire du réseau, celui de l'attelage s'il y en a un, suivi le doigt posé)
+    const suivre = (c, attele, max, dt, vu) => {
+      const M = CL.mission, tr = CL.tr, pts = (attele ? J.reseauAttele : J.reseau).itineraire(tr.pos, c); let t = 0, arret = 0, fini = false;
+      Object.defineProperty(M, 'route', { configurable: true, get: () => pts }); Object.defineProperty(M, 'cible', { configurable: true, get: () => c });
+      for (let k = 0; t < max && !fini; k++) {
+        if (ct.id === null && !J.gestes.actif) { ct.id = 1; ct.jx = ct.jy = 0; }
+        if (k % 30 === 0) vide();
+        const d = dt(); CL.step(1, d); t += d; arret = Math.abs(tr.v) < 0.2 ? arret + d : 0; if (vu) vu(t, arret);
+        fini = Math.hypot(tr.pos.x - c.x, tr.pos.z - c.z) < 7 && arret > 0.6;
+      }
+      ct.id = null; delete M.route; delete M.cible; for (let i = 0; i < 400 && J.gestes.actif; i++) CL.step(1); CL.step(5);
+      return { t, fini };
+    };
+    const AP = L.remorque.approche;
+    const T = {
+      mairie: { genre: 'tracteur', attele: true, de: [AP.x, AP.z, AP.h || 0], but: L.portesOuvertes.mairie, max: 170 },
+      pont: { genre: 'tracteur', attele: true, de: [AP.x, AP.z, AP.h || 0], but: L.souterrain.stock, max: 220 },
+      rocade: { genre: 'van', de: [160, 11.6, Math.PI / 2], pre: () => suivre({ x: 194, z: 29 }, false, 60, pas('60')), but: { x: 47.35, z: 90 }, max: 120 },
+      // (auto : une voiture de la départementale gardée, son sens, d'où elle part, de combien on la rapproche à chaque essai)
+      carriers: { genre: 'tracteur', attele: true, de: [-100, 8.4, -Math.PI / 2], but: { x: -162, z: 80 }, max: 120, auto: [1, -330, 8], n: 20 },
+      place: { genre: 'tracteur', attele: true, de: [20, 11.6, Math.PI / 2], but: L.portesOuvertes.mairie, max: 120, auto: [-1, 330, -16], n: 12 },
+    };
+    for (const nom of TRJ) for (const cad of T[nom].auto ? ['60'] : CAD) for (let ph = 0; ph < (T[nom].n || PH); ph++) {
+      const t_ = T[nom], dt = pas(cad); J.minutes = 2 * 1440 + 600; garde = null;
+      if (ph && !t_.auto) { ct.id = null; CL.step(60 * 7 * ph); }
+      if (a.attelee) a.deteler();
+      CL.remonter(t_.genre); const tr = CL.tr; tr.placer(...t_.de); tr.v = 0; CL.step(3);
+      if (t_.pre) { vide(); t_.pre(); }
+      if (t_.attele) { a.atteler(tr); a.aligner(); CL.mRem.groupe.visible = true; CL.step(1); }
+      if (t_.auto) { garde = CL.voitures().find(w => w.sens === t_.auto[0]); garde.x = t_.auto[1] + ph * t_.auto[2]; }
+      vide();
+      const debout = CL.mobilier.liste.filter(it => it.etat === 'debout'), S0 = J.secouru || 0;
+      let ch = 0, bu = 0, ou = '', sec = S0, long = 0, ouL = '';
+      const pres = () => ` ; cap ${tr.h.toFixed(2)}, décalé de ${P_.decal.toFixed(2)}, au large de ${P_.large.toFixed(2)}, choc ${(tr.chocVu || 0).toFixed(2)}, frotte ${(tr.frotte || 0).toFixed(2)}${P_.demi ? ', en demi-tour' : ''}${P_.cede ? ', cède' : ''} ; près : ${CL.autos.filter(q => Math.hypot(q.x - tr.pos.x, q.z - tr.pos.z) < 40).map(q => `${q.velo ? 'vélo' : q.pieton ? 'piéton' : q.demiCar ? 'car' : 'voiture'} ${q.x.toFixed(1)}, ${q.z.toFixed(1)} (${(q.v || 0).toFixed(1)} m/s)`).join(' ; ') || 'rien qui roule'}`;
+      const g = suivre(t_.but, t_.attele, t_.max, dt, (t, arret) => {
+        if (tr.chocVu > 0.15 || tr.frotte > 0.5) { ch++; if (!ou) ou = ` (premier choc en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)} à ${tr.v.toFixed(1)} m/s, t = ${t.toFixed(1)} s${pres()})`; }
+        if ((J.secouru || 0) > sec) { sec = J.secouru; ou += ` (dernier recours en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)}, t = ${t.toFixed(1)} s${pres()})`; }
+        if (a.attelee && a.bute) { bu++; if (!ou) ou = ` (première butée en ${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)} à ${tr.v.toFixed(1)} m/s, t = ${t.toFixed(1)} s)`; }
+        if (arret > long) { long = arret; ouL = `${tr.pos.x.toFixed(1)}, ${tr.pos.z.toFixed(1)}${pres()}`; }
+      });
+      const tombes = debout.filter(it => it.etat !== 'debout').map(it => it.genre + ' ' + it.x.toFixed(1) + ', ' + it.z.toFixed(1));
+      if (long > 12) ou += ` (arrêté ${long.toFixed(0)} s en ${ouL})`;
+      o.push({ nom, cad, ph, auto: !!t_.auto, fini: g.fini, t: g.t, ch, bu, ou, long, sec: (J.secouru || 0) - S0, tombes, x: tr.pos.x, z: tr.pos.z });
+      for (const it of CL.mobilier.liste) if (it.etat !== 'debout') CL.mobilier.remettre(it);
+    }
+    if (a.attelee) a.deteler();
+    return o;
+  }, CAD, TRJ, !!process.env.VIE, process.env.DEFAUT || '', Number(process.env.PHASES) || 1);
+  const NOMS = { mairie: 'le tracteur attelé, du domaine à la mairie', pont: 'le tracteur attelé, du domaine aux Caves du domaine par le pont', rocade: 'le van, de la station à la rue des Vendangeurs par la rocade',
+    carriers: 'le tracteur attelé tourne à gauche dans la rue des Carriers, une voiture en face', place: 'le tracteur attelé tourne à gauche dans la rue de la place, une voiture en face' };
+  const CADS = { 60: 'à 60 images par seconde', 30: 'à 30 images par seconde', 20: 'à 20 images par seconde (le plus grand pas)', irr: 'par à-coups (de 16 à 50 ms)' };
+  const bon = c => c.fini && !c.ch && !c.bu && !c.sec && !c.tombes.length && c.long <= 12;
+  const dit = c => `${c.fini ? 'arrivé' : `PAS ARRIVÉ (en ${c.x.toFixed(1)}, ${c.z.toFixed(1)})`} en ${c.t.toFixed(0)} s, ${c.ch} chocs, ${c.bu} butées, ${c.sec} dernier recours${c.ou}${c.tombes.length ? ' ; RENVERSÉ : ' + c.tombes.join(' ; ') : ''}`;
+  for (const c of r.filter(c => !c.auto)) ok(bon(c), `${NOMS[c.nom]}, ${CADS[c.cad]}${c.ph ? ` (essai ${c.ph + 1})` : ''} : ${dit(c)}`);
+  for (const nom of ['carriers', 'place']) { const l = r.filter(c => c.nom === nom); if (!l.length) continue; const m = l.filter(c => !bon(c));
+    ok(!m.length, `${NOMS[nom]}, posée de plus en plus près (${l.length} essais) : ${m.length} ratés, au plus ${Math.max(...l.map(c => c.long)).toFixed(0)} s d'arrêt${m.map(c => ` ; essai ${c.ph + 1} : ${dit(c)}`).join('')}`); }
 }
 
 // l'heure du jeu à la fin du banc (les professionnels ferment le soir : un banc qui déborde sur la nuit doit le prévoir)
