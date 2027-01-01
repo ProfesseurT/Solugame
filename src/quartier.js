@@ -681,7 +681,7 @@ function supermarche(X) {
     const za = z1, zb = SP.park.z1 - 0.3, zm = (za + zb) / 2, xa = x0 - 1, xb = SP.service - 3.2, xmA = (xa + xb) / 2, zp = zb - 0.45;
     L.push(B(xb - xa, 0.22, za - zb + 0.2, '#dfe2e4', xmA, 4.05, zm), B(xb - xa, 0.05, za - zb, BOIS_Q, xmA, 3.92, zm), B(xb - xa + 0.06, 0.38, 0.08, ANTH, xmA, 4.0, zb + 0.06));
     for (let x = xa + 1.2; x < xb - 0.5; x += 5.9) { L.push(C(0.09, 0.09, 3.9, 10, ANTH, x, 1.95, zp), C(0.16, 0.18, 0.16, 10, ANTH, x, 0.12, zp)); X.boiteC(x, zp, 0.3, 0.3); }
-    for (let x = xa + 3.3; x < xb - 1; x += 5.9) L.push(B(0.22, 0.04, 0.22, LAMPE, x, 3.88, zm));
+    for (let x = xa + 3.3; x < xb - 1; x += 5.9) { const g = B(0.22, 0.04, 0.22, LAMPE, x, 3.88, zm); g.userData.ferme = 'supermarche'; L.push(g); } // (leurs flaques s'éteignent à la fermeture : monde.js, lieux.fermer)
   }
   // dedans (un maillage à part, X.INT : éteint quand le magasin est fermé) : le sol, le faux plafond et ses néons (dans les
   // vitrines allumées), les murs, les caisses, les gondoles ; l'éclairage : definirInterieur
@@ -1504,7 +1504,7 @@ export class Quartier {
     const cam = this.c.camera.position, dc = Math.hypot(cam.x - this.centre.x, cam.z - this.centre.z), m = ((c.minutes % 1440) + 1440) % 1440;
     // les vitrines : allumées aux heures d'ouverture (une fois par minute de jeu)
     const mi = Math.floor(c.minutes);
-    if (mi !== this.minute) { this.minute = mi; const V = this.L.vitrines; V.allumer('super', ouvertQ(c.minutes, 'supermarche') ? 1 : 0.025); V.allumer('tabac', ouvertQ(c.minutes, 'tabac') ? 1 : 0.08); }
+    if (mi !== this.minute) { this.minute = mi; const V = this.L.vitrines; V.allumer('super', ouvertQ(c.minutes, 'supermarche') ? 1 : 0.025); V.allumer('tabac', ouvertQ(c.minutes, 'tabac') ? 1 : 0.08); this.c.lieux.fermer('supermarche', !ouvertQ(c.minutes, 'supermarche')); }
     // l'intérieur du supermarché : de près seulement (on ne le voit que par la vitrine)
     { const I = this.L.vitrines.interieur, vis = (cam.x + 61) ** 2 + (cam.z + 161) ** 2 < 4900; if (I && I.visible !== vis) I.visible = vis; }
     // les gens : seulement quand on approche

@@ -17448,6 +17448,7 @@ if (scenario === 'musique') {
 }
 
 if (scenario === 'quartier') {
+  await ev(d => { window.__defaut = d; if (d === 'allume') { const F = CL.monde.lieux.fermer, f = () => {}; f.morceaux = F.morceaux; f.etat = F.etat; CL.monde.lieux.fermer = f; } }, process.env.DEFAUT || ''); // (DEFAUT=allume : rien ne s'éteint à la fermeture, lieux.fermer)
   // Le quartier des Varennes (quartier.js ; Teddy, 29/11/2026 : « une nouvelle route derrière le domaine, en retrait, avec
   // un joli supermarché inclu dans une petite zone d'habitations à immeubles, pas très hautes. avec un tabac et une gare de
   // bus ») : le décor (la rue dans le réseau, pas un raccourci vers le château ; les bâtiments arrêtent) ; en van, en conduite assistée, du
@@ -17683,6 +17684,14 @@ if (scenario === 'quartier') {
       J.minutes = Math.floor(J.minutes / 1440) * 1440 + 23 * 60; CL.teleporter(-90, -20, 0); CL.step(60 * 3);
       CL.teleporter(-50, -127, Math.PI); CL.step(60 * 2);
       log.push([`la nuit (23 h) : personne dans le quartier (${TQ.presents()}), les vitrines éteintes, plus de car (${car.etat})`, TQ.presents() === 0 && L.vitrines.etat.super < 0.2 && L.vitrines.etat.tabac < 0.2 && car.etat === 'absent']);
+      // (01/01/2027) le magasin fermé, les six spots de l'auvent n'éclairent plus le parvis (leurs flaques, dans le maillage
+      // commun des réverbères, réunies en un point : monde.js lieux.fermer) ; rouvert le lendemain, elles reviennent
+      {
+        const M = CL.monde.lieux.fermer.morceaux.filter(m => m.qui === 'supermarche'), plat = m => { const a = m.m.geometry.attributes.position.array; let e = 0; for (let i = 1; i < m.n; i++) for (let j = 0; j < 3; j++) e = Math.max(e, Math.abs(a[(m.i0 + i) * 3 + j] - a[m.i0 * 3 + j])); return e < 1e-6; };
+        const nuit = M.filter(plat).length;
+        J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1440 + 19 * 60 + 30; CL.step(90); const soir = M.filter(plat).length; // (19 h 30, ouvert, la nuit tombée)
+        log.push([`les spots de l'auvent du Grand Panier : ${M.length} flaques (6), ${nuit} éteintes à 23 h, le magasin fermé (6), ${soir} à 19 h 30, ouvert (0)`, M.length === 6 && nuit === 6 && soir === 0]);
+      }
       J.minutes = 5 * 1440 + 14 * 60; CL.teleporter(-90, -20, 0); CL.step(60 * 3); // (le dimanche 13 décembre, 14 h)
       CL.teleporter(-50, -127, Math.PI); CL.step(60 * 2);
       log.push([`le dimanche, 14 h : le supermarché et le tabac fermés (${TQ.presents('client')} client), pas de car (${car.etat}) ; des habitants se promènent (${TQ.presents('habitant')})`, TQ.presents('client') === 0 && L.vitrines.etat.super < 0.2 && car.etat === 'absent' && TQ.presents('habitant') >= 3]);
@@ -18590,6 +18599,7 @@ if (scenario === 'tunnel') {
 }
 
 if (scenario === 'cooperative') {
+  await ev(d => { window.__defaut = d; if (d === 'allume') { const F = CL.monde.lieux.fermer, f = () => {}; f.morceaux = F.morceaux; f.etat = F.etat; CL.monde.lieux.fermer = f; } }, process.env.DEFAUT || ''); // (DEFAUT=allume : rien ne s'éteint à la fermeture, lieux.fermer)
   // La cave coopérative et sa CUMA (cooperative.js ; relief.js : COOP, ROUTE_C ; Teddy, 09/12/2026 : « tu vas créer une
   // ferme derrière la zone d'habitation bien plus loin qui va gérer justement toutes ces parcelles. tu vas faire attention
   // aux détails. » ; « coopérative, grande avec des cuves, et du matériel, qui fait aussi office de CUMA/ETA ») : la route
@@ -18821,6 +18831,12 @@ if (scenario === 'cooperative') {
       J.minutes = 22 * 60; CL.photo(124, 40, -260, 124, 20, -200); CL.step(60 * 2); CL.photo(124, 40, -260, 124, 20, -300); CL.step(30);
       const nuit = Co.gens.filter(o => o.p.m.groupe.visible).length;
       log.push([`à 22 h : personne (${nuit} visibles)`, !Co.present && nuit === 0]);
+      // (01/01/2027) le caveau fermé, la nuit : sa vitrine peinte est éteinte (monde.js lieux.fermer) ; le jour, elle revient
+      {
+        const M = CL.monde.lieux.fermer.morceaux.filter(m => m.qui === 'caveau'), plat = m => { const a = m.m.geometry.attributes.position.array; let e = 0; for (let i = 1; i < m.n; i++) for (let j = 0; j < 3; j++) e = Math.max(e, Math.abs(a[(m.i0 + i) * 3 + j] - a[m.i0 * 3 + j])); return e < 1e-6; };
+        const nuit = M.filter(plat).length; J.minutes = 15 * 60; CL.step(30); const jour = M.filter(plat).length; J.minutes = 22 * 60; CL.step(30);
+        log.push([`la vitrine du caveau : éteinte à 22 h (${nuit} sur ${M.length}), allumée à 15 h (${jour} éteinte)`, M.length === 1 && nuit === 1 && jour === 0]);
+      }
       J.joueur.placer(40, -240, 0); CL.photo(40, 30, -230, 40, 20, -200); CL.step(60 * 12);
       const ferme = J.lieux.cooperative.portailM.userData.ouvert, bo = J.lieux.cooperative.portailB.ferme;
       J.joueur.placer(96, -277.5, Math.PI / 2); CL.photo(); CL.step(60 * 12);
