@@ -112,3 +112,5 @@ La maison du domaine (18/12/2026) : `maison({ ..., creux: true })` creuse le rez
 (01/01/2027) La vigne vierge nue des pignons : en brun d'écorce ('#5a4535'), le pied de 5 cm (elle se lisait, dans la lumière dorée, comme des traînées rouges).
 
 (01/01/2027) Les poteaux de bois de la départementale ont leur ombre de contact (`it.tache`, comme les réverbères).
+
+(01/01/2027, le trajet de la mission 1 revu en captures à 15 h, 16 h, 17 h, beau et neige) Quatre retouches : l'Auberge du Moulin a des fenêtres à l'étage (`etages: 2`, `etageAPart` : une graine à part pour cet étage, le tirage du hameau ne bouge pas) ; le pavé de la place va jusqu'à la devanture de la Cave du Pressoir et du Bar Le Cep (deux dalles dans `surf`, 1 mm sous la place ; la terrasse du bar n'est plus dans l'herbe) ; un seuil de pierre en travers de la départementale aux deux bouts du bourg pavé (x = 70 et 120) ; au chai, deux lanternes de part et d'autre de la grande porte (lx ±4,2, hors de la course des vantaux ; leur flaque la nuit) et l'enseigne à 2,7 x 0,76 m (la même case de l'atlas). `lieux.fermer(qui, ferme)` : éteindre ce qui est fermé (quartier.md, cooperative.md).
