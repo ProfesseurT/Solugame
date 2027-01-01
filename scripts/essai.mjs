@@ -148,6 +148,8 @@
 //             téléphone (aucun gel), puis MINUTES (12) de jeu accéléré en tours : rien qui grossisse (programmes,
 //             géométries et textures sorties de la scène sans être libérées, objets, tas, document, sons, écouteurs),
 //             aucune position folle
+//   bilan     le bilan du soir (01/01/2027, bilan.js) : pas de carte au milieu d'une mission ; la journée finie, la carte sur le noir
+//             (la date, ce que la journée a vu, ce qui attend au réveil), passée du bouton, d'Entrée, de A ; le relevé du matin gardé
 //   reassort  le réassort des douze prospects (26/12/2026) : six commandes de suite chacun, ni redite ni même quantité, les relances
 //   livraisonsgens livrer au milieu des gens, l'attelage jamais bloqué (26/12/2026 ; DEFAUT=patience|ruelle|secours|chevauche|
 //             aligner|passage|causer|rang : un défaut remis) ; captures
@@ -7949,6 +7951,79 @@ if (scenario === 'prospects') {
     const b = await ev(() => { const r = CL.restos.get('auberge'); return { st: r.statut, n: r.cmd && r.cmd.cartons, nb: r.nb }; });
     ok(b.st === 'signee' && b.n === 3 && b.nb === 1, `la page rechargée : la fiche et sa commande gardées (${JSON.stringify(b)})`);
   }
+}
+
+if (scenario === 'bilan') {
+  // Le bilan du soir (01/01/2027, bilan.js ; main.js : dormir, bilanPermis, suiteMission). 1. au milieu d'une mission (la
+  // tournée pas finie, la journée de traitement en cours) : pas de carte, la nuit passe comme avant ; 2. la tournée finie
+  // (l'étape « dodo », le vrai « dormir ») : la carte sur le noir, la date, une journée tranquille, la mission qui commence ;
+  // on la passe du bouton, la nuit passe ; 3. le lendemain, un prospect rencontré par le vrai chemin (le verre servi, noté) :
+  // la carte le dit, un verre servi, et au réveil qui rappeler (l'Auberge du Moulin, ouverte la veille, n'est pas comptée
+  // dans « aujourd'hui ») ; 4. le relevé du matin gardé avec la partie et repris ; 5. Entrée, puis A à la manette, la passent.
+  const lire = () => ev(() => { const D = document.querySelector('#bilan'), t = s => [...D.querySelectorAll(s)].map(e => e.textContent); return { ouvert: D.open, date: D.querySelector('h2').textContent, sur: D.querySelector('#bilan-sur').textContent, jour: t('#bilan-jour li'), reveil: t('#bilan-reveil li'), noir: document.querySelector('#fondu').classList.contains('noir'), bouton: D.querySelector('#bilan-dormir').textContent }; });
+  const dormir = etape => ev(etape => { const J = CL.jeu; if (etape) etape(); CL.garderBilan = true; CL.jeu.joueur.placer(J.lieux.maison.x, J.lieux.maison.z + 1, Math.PI); CL.dormir(); return { geste: CL.gestes.actif, jour: Math.floor(J.minutes / 1440), h: Math.floor(J.minutes % 1440 / 60) }; }, etape);
+  let a = await ev(() => { CL.jouer(); CL.step(120); CL.jeu.minutes = 22 * 60; CL.step(5); CL.garderBilan = true; CL.dormir(); const J = CL.jeu; return { ouvert: CL.bilan.ouvert, vu: CL.bilan.vu, geste: !!CL.gestes.actif, jour: Math.floor(J.minutes / 1440), h: Math.floor(J.minutes % 1440 / 60), etape: CL.mission.etape }; });
+  ok(!a.ouvert && !a.vu && !a.geste && a.jour === 1 && a.h === 7, `la tournée pas finie (${a.etape}), on dort : pas de carte, la nuit passe (jour ${a.jour}, ${a.h} h)`);
+  a = await ev(() => { CL.mission.aller('dodo'); CL.jeu.minutes = 1440 + 21 * 60; CL.step(5); CL.garderBilan = true; CL.dormir(); return { geste: !!CL.gestes.actif }; });
+  let c = await lire();
+  ok(a.geste && c.ouvert && c.noir && c.sur === 'La journée' && /^Mercredi 9 décembre/.test(c.date) && c.bouton === 'Dormir', `la tournée finie, on dort : la carte sur le noir, « ${c.sur} », « ${c.date} », le bouton « ${c.bouton} » ; la nuit attend`);
+  ok(c.jour.join() === 'Une journée tranquille au domaine.' && c.reveil[0] === 'La journée de traitement commence' && c.reveil.some(l => /12 prospects restent à découvrir/.test(l)) && c.reveil.length <= 4, `rien fait ce jour-là : « ${c.jour.join(' | ')} » ; au réveil : « ${c.reveil.join(' | ')} »`);
+  await capture('bilan-tournee');
+  await page.click('#bilan-dormir');
+  a = await ev(() => { CL.garderBilan = false; CL.finirGeste(); CL.step(30); const J = CL.jeu, r = CL.restos.get('auberge'); return { ouvert: CL.bilan.ouvert, jour: Math.floor(J.minutes / 1440), h: Math.floor(J.minutes % 1440 / 60), m2: CL.traitement.actif, auberge: r.statut, matin: CL.bilan.matin }; });
+  ok(!a.ouvert && a.jour === 2 && a.h === 7 && a.m2 && a.auberge === 'rencontre' && a.matin.j === 2 && a.matin.n.prospects === 1, `le bouton touché : la nuit passe (jour ${a.jour}, ${a.h} h), la journée de traitement commence, le relevé du matin est pris (${JSON.stringify(a.matin)})`);
+  // un prospect rencontré, par le vrai chemin (comme le banc restaurateurs)
+  a = await ev(() => {
+    const R = CL.restos, r = R.get('mariniers'), J = CL.jeu;
+    J.tel.fermer(); J.hud.vider(); CL.step(60);
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 15 * 60; CL.step(2);
+    CL.teleporter(r.L.x + Math.sin(r.L.h) * 1.8, r.L.z + Math.cos(r.L.h) * 1.8, r.L.h + Math.PI); CL.step(90);
+    // (« Présenter nos vins », la présentation, le verre servi, l'avis, noté : une réplique en cours passe d'abord)
+    for (let k = 0; k < 5 && !r.visite; k++) { J.hud.vider(); CL.step(30); CL.agir(); CL.step(5); }
+    for (let i = 0; i < 2400 && r.visite === 'parle'; i++) CL.step(1);
+    CL.step(2); CL.agir(); for (let i = 0; i < 3000 && r.statut === 'inconnu'; i++) CL.step(1);
+    J.hud.vider(); CL.step(60);
+    // (la journée de traitement en cours : pas de carte)
+    CL.garderBilan = true; const j0 = Math.floor(J.minutes / 1440); CL.dormir();
+    return { statut: r.statut, ouvert: CL.bilan.ouvert, geste: !!CL.gestes.actif, nuit: Math.floor(J.minutes / 1440) - j0, etape: CL.traitement.etape };
+  });
+  ok(a.statut === 'rencontre' && !a.ouvert && !a.geste && a.nuit === 1, `la journée de traitement en cours (${a.etape}), un prospect rencontré (${a.statut}), on dort : pas de carte (la nuit passe : ${a.nuit})`);
+  // (cette nuit-là a repris le relevé : le prospect d'hier n'est plus « aujourd'hui ») un autre, puis la journée finie
+  a = await ev(() => {
+    const R = CL.restos, r = R.get('bellavigna'), J = CL.jeu;
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 15 * 60; CL.step(2);
+    CL.teleporter(r.L.x + Math.sin(r.L.h) * 1.8, r.L.z + Math.cos(r.L.h) * 1.8, r.L.h + Math.PI); CL.step(90);
+    // (« Présenter nos vins », la présentation, le verre servi, l'avis, noté : une réplique en cours passe d'abord)
+    for (let k = 0; k < 5 && !r.visite; k++) { J.hud.vider(); CL.step(30); CL.agir(); CL.step(5); }
+    for (let i = 0; i < 2400 && r.visite === 'parle'; i++) CL.step(1);
+    CL.step(2); CL.agir(); for (let i = 0; i < 3000 && r.statut === 'inconnu'; i++) CL.step(1);
+    J.hud.vider(); CL.step(60); J.ventes = 57; // (une vente du jour : comme un bon signé, main.js payer)
+    const P = CL.sauver(), bj = P && P.bj;
+    CL.traitement.aller('dodo'); CL.step(5); CL.garderBilan = true; CL.dormir();
+    return { statut: r.statut, bj, matin: CL.bilan.matin, auberge: R.get('auberge').statut };
+  });
+  c = await lire();
+  ok(c.ouvert && c.jour.includes('Un prospect rencontré, noté dans Le bureau') && c.jour.includes('Un verre servi') && c.jour.includes('Ventes du jour : 57,00 € HT') && !c.jour.some(l => /tranquille|2 prospects/.test(l)),
+    `la journée de traitement finie : « ${c.jour.join(' | ')} » (le prospect de la veille et l'Auberge du Moulin ne sont pas comptés)`);
+  ok(c.reveil[0] === 'L\'habillage du Clos 2025 commence' && c.reveil.some(l => /^Le bureau : .*Auberge du Moulin.* à rappeler$/.test(l)) && c.reveil.length <= 4, `au réveil : « ${c.reveil.join(' | ')} » (l'auberge : ${a.auberge})`);
+  ok(!!a.bj && a.bj.j === a.matin.j && a.bj.n.prospects === a.matin.n.prospects, `le relevé du matin est gardé avec la partie (${JSON.stringify(a.bj)})`);
+  await capture('bilan-journee');
+  // repris : le même jour, le relevé relu ; un autre jour, ou n'importe quoi : un relevé neuf, rien d'inventé
+  a = await ev(bj => {
+    const B = CL.bilan, L = () => B.lignes().jour.join(' | ');
+    B.reprendre(bj); const meme = L();
+    B.reprendre({ ...bj, j: bj.j - 1 }); const autre = L();
+    B.reprendre({ j: bj.j, n: { prospects: -4, cartons: 'x' }, g: 1e9, k: 0 }); const faux = L();
+    B.reprendre(bj);
+    return { meme, autre, faux };
+  }, a.bj);
+  ok(/Un prospect rencontré/.test(a.meme) && !/prospect/.test(a.autre) && !/prospect|carton|succès/.test(a.faux), `la partie reprise : le relevé du jour relu (« ${a.meme} »), celui d'un autre jour laissé (« ${a.autre} »), un relevé faux ne fait rien inventer (« ${a.faux} »)`);
+  // Entrée passe la carte (le bouton a le focus) ; la nuit passe ; le soir d'après, A à la manette
+  await page.keyboard.press('Enter');
+  a = await ev(() => { CL.garderBilan = false; const o = CL.bilan.ouvert; CL.finirGeste(); CL.step(30); return { ouvert: o, h: Math.floor(CL.jeu.minutes % 1440 / 60), m3: CL.habillage.actif }; });
+  ok(!a.ouvert && a.h === 7 && a.m3, `Entrée : la carte passée, la nuit passe, l'habillage commence (${a.h} h)`);
+  a = await ev(() => { CL.habillage.aller('dodo'); CL.step(5); CL.garderBilan = true; CL.dormir(); const o = CL.bilan.ouvert; CL.ctrl.actions.push('agir'); CL.step(3); return { avant: o, apres: CL.bilan.ouvert }; });
+  ok(a.avant && !a.apres, 'à la manette, A (agir) passe la carte');
 }
 
 if (scenario === 'diversite') {

@@ -70,7 +70,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 .bt.cyan{--f:var(--phyto);--h:#9be6f2;--f1:#17889b;--f2:#0f6473}
 .bt.viticode{--f:var(--viticode-f);--h:#f08a62;--f1:#8d2d09;--f2:#6b2106;color:#fff}
 /* le focus : l'encre et un cerne blanc, lisible sur la table comme sur le plâtre */
-:is(#accueil,#fin,#inscription,#ma-partie,#partage,#a-propos,#demo,#tableau-tv,#borne-solu) :is(button,a,summary,input,textarea):focus-visible{outline:3px solid var(--encre);outline-offset:3px;box-shadow:0 0 0 3px #fff}
+:is(#accueil,#fin,#inscription,#ma-partie,#partage,#a-propos,#demo,#bilan,#tableau-tv,#borne-solu) :is(button,a,summary,input,textarea):focus-visible{outline:3px solid var(--encre);outline-offset:3px;box-shadow:0 0 0 3px #fff}
 .vh{position:absolute!important;width:1px!important;height:1px!important;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* ---------- HUD : les pièces de la maquette posées au bord de l'image */
@@ -1097,10 +1097,10 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 .bs-pied{display:grid;gap:4px;margin-top:14px} .bs-pied .bt{width:100%}
 @media (max-width:480px){.bs-onglets{grid-template-columns:repeat(2,1fr)} #borne-solu{padding:18px 14px 10px}}
 /* « Ma partie » (partie.js) et le partage (partage.js) : deux grandes pièces */
-:is(#ma-partie,#partage,#a-propos,#demo){--ep:10px;width:min(100% - 24px,460px);max-height:calc(100% - 40px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 22px 20px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font:400 16px/1.4 var(--ui)}
-:is(#ma-partie,#partage,#a-propos,#demo)::backdrop{background:var(--creux);opacity:.78}
-:is(#ma-partie,#partage,#a-propos,#demo) h2{margin:0;font:800 30px/1.05 var(--ui);letter-spacing:-.02em;text-wrap:balance}
-:is(#ma-partie,#partage,#a-propos,#demo) h3{margin:20px 0 0;font:800 17px/1.3 var(--ui)} :is(#ma-partie,#partage,#a-propos,#demo) p{margin:4px 0 0}
+:is(#ma-partie,#partage,#a-propos,#demo,#bilan){--ep:10px;width:min(100% - 24px,460px);max-height:calc(100% - 40px - var(--st) - var(--sb));box-sizing:border-box;padding:22px 22px 20px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;font:400 16px/1.4 var(--ui)}
+:is(#ma-partie,#partage,#a-propos,#demo,#bilan)::backdrop{background:var(--creux);opacity:.78}
+:is(#ma-partie,#partage,#a-propos,#demo,#bilan) h2{margin:0;font:800 30px/1.05 var(--ui);letter-spacing:-.02em;text-wrap:balance}
+:is(#ma-partie,#partage,#a-propos,#demo,#bilan) h3{margin:20px 0 0;font:800 17px/1.3 var(--ui)} :is(#ma-partie,#partage,#a-propos,#demo,#bilan) p{margin:4px 0 0}
 :is(#ma-partie,#partage,#a-propos,#demo) .mp-l{display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:10px}
 :is(#ma-partie,#partage,#a-propos,#demo) .mp-l .bt{flex:1 1 150px}
 /* la carte du garde-fou (panne.js) : le jeu arrêté sur une erreur, l'affichage interrompu ; la version de la page en petit */
@@ -1114,6 +1114,12 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 #a-propos{max-height:calc(100% - 20px - var(--st) - var(--sb));padding:20px 22px 16px} #a-propos h3{margin-top:14px} #apr-outils{margin-top:8px} #apr-outils .outil+.outil{margin-top:4px} #apr-visite{margin-top:12px!important} #apr-version{margin-top:10px!important;font-size:15px;color:var(--encre2)}
 #apr-fermer{width:100%;margin-top:12px}
 /* « Demander une démonstration » (demo.js) : le formulaire Tally dans une carte du jeu, par-dessus « À propos », la dernière carte ou la borne */
+/* le bilan du soir (bilan.js) : la journée, puis ce qui attend au réveil ; sur le noir du fondu */
+#bilan{width:min(100% - 24px,400px)} #bilan::backdrop{opacity:.35} #bilan [hidden]{display:none}
+#bilan-sur{font:800 13px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase;opacity:.62;margin:0 0 4px}
+#bilan ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:7px} #bilan li{position:relative;padding-left:18px;text-wrap:pretty}
+#bilan li::before{content:"";position:absolute;left:2px;top:.5em;width:8px;height:8px;border-radius:50%;background:var(--rose-flanc)}
+#bilan-reveil li::before{background:var(--encre);opacity:.45} #bilan-dormir{width:100%;margin-top:18px;box-sizing:border-box}
 #demo{padding:20px 14px 14px;text-align:center} #demo-cadre{position:relative;width:100%;height:min(620px,60dvh);margin-top:10px} #demo [hidden]{display:none}
 #demo :is(#demo-lien,#demo-suite,#demo-fermer){width:100%;margin-top:12px;box-sizing:border-box} #demo-texte{margin-top:10px!important}
 #fin-demo{margin-top:10px;width:100%;box-sizing:border-box} #fin-demo[hidden],.bs-pied [hidden]{display:none} #a-propos .mp-l:has([hidden]){display:none}
@@ -1417,6 +1423,15 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
     <a id="demo-lien" class="bt" target="_blank" rel="noopener" hidden></a>
     <button id="demo-suite" class="bt rose" hidden></button>
     <button id="demo-fermer" class="bt petite"></button>
+  </dialog>
+  <!-- le bilan du soir (bilan.js ; textes.js BILAN) : avant de dormir, la journée et ce qui attend au réveil -->
+  <dialog id="bilan" class="piece" aria-labelledby="bilan-h">
+    <p id="bilan-sur"></p>
+    <h2 id="bilan-h"></h2>
+    <ul id="bilan-jour"></ul>
+    <h3 id="bilan-r"></h3>
+    <ul id="bilan-reveil"></ul>
+    <button id="bilan-dormir" class="bt rose"></button>
   </dialog>
   <dialog id="ma-partie" class="piece" aria-labelledby="mp-h">
     <h2 id="mp-h">Ma partie</h2>

@@ -4395,3 +4395,31 @@ export const MANEGE = {
   accueil: ['Un tour ? C\'est la place qui offre.', 'Approchez, il n\'y a pas d\'âge pour les chevaux de bois !', 'Il reste un cheval pour vous.', 'Le soir, c\'est encore plus beau.'],
   depart: 'En selle ! Tenez bien la barre.', fin: 'Alors, ça tourne encore ? Revenez quand vous voulez.',
 };
+
+// Le bilan du soir (bilan.js ; 01/01/2027, l'audit des missions secondaires, ANX-I2) : avant de dormir, la journée en
+// quelques lignes tirées de l'état réel (les compteurs du carnet, les ventes du jour, les travaux faits), puis ce qui
+// attend au réveil. Rien de nos applis n'y est promis ; « Le bureau » y dit qui rappeler (sa page, vitisoft.fr : « Chaque
+// matin, il vous dit qui rappeler, quoi proposer et pourquoi »). Ni prix, ni date, ni chiffre qui ne vienne de la partie.
+const unOuN = (n, un, plusieurs) => (n > 1 ? `${n} ${plusieurs}` : un);
+const quelques = a => (a.length > 3 ? liste([...a.slice(0, 2), unOuN(a.length - 2, 'un autre', 'autres')]) : liste(a));
+export const BILAN = {
+  sur: 'La journée', reveil: 'Au réveil', bouton: 'Dormir',
+  calme: 'Une journée tranquille au domaine.',
+  cartons: n => unOuN(n, 'Un carton livré', 'cartons livrés'),
+  ventes: e => `Ventes du jour : ${e} HT`,
+  signees: noms => (noms.length > 1 ? `${noms.length} commandes signées en ligne : ${quelques(noms)}` : `Une commande signée en ligne : ${noms[0]}`),
+  prospects: n => unOuN(n, 'Un prospect rencontré, noté dans Le bureau', 'prospects rencontrés, notés dans Le bureau'),
+  travaux: noms => `Au domaine : ${liste(noms.map(x => x.charAt(0).toLowerCase() + x.slice(1)))}`,
+  rangs: n => unOuN(n, 'Un rang de vigne taillé', 'rangs de vigne taillés'),
+  verres: n => unOuN(n, 'Un verre servi', 'verres servis'),
+  succes: n => unOuN(n, 'Un succès de plus au carnet', 'succès de plus au carnet'),
+  // au réveil : la mission qui commence (main.js : suiteMission), puis ce que Le bureau et le chai attendent
+  suite: { traitement: 'La journée de traitement commence', habillage: 'L\'habillage du Clos 2025 commence', portes: 'Les invitations des portes ouvertes', vrac: 'Le vin en vrac, pour la coopérative', mise: 'La mise en bouteille, sur le parvis' },
+  rappeler: noms => `Le bureau : ${quelques(noms)} à rappeler`,
+  voir: noms => `Le bureau : ${quelques(noms)} à aller voir`,
+  charger: n => unOuN(n, 'Une commande signée à charger au chai', 'commandes signées à charger au chai'),
+  facturer: n => unOuN(n, 'Une commande livrée à facturer dans Vitisoft', 'commandes livrées à facturer dans Vitisoft'),
+  taille: (nom, n, tot) => `${nom} : ${n} rang${s(n)} taillé${s(n)} sur ${tot}`,
+  decouvrir: n => unOuN(n, 'Dans le coin, un prospect reste à découvrir', 'prospects restent à découvrir dans le coin'),
+  carnet: (n, t) => `Le carnet : ${n} succès sur ${t}`,
+};

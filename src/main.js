@@ -97,6 +97,7 @@ import { SECOURS } from './textes.js'; // (le dernier recours : secourir)
 import { MISE as MX } from './textes.js';
 import { Mise, CHARIOT6 } from './mission6.js'; // (la mission 6, la mise en bouteille)
 import { TRAVAUX_DOMAINE, OBJECTIFS } from './textes.js'; // (la ligne des travaux du domaine, à l'accueil : missionsAccueil)
+import { Bilan } from './bilan.js'; // (le bilan du soir : dormir)
 import { demo } from './demo.js'; // (« Demander une démonstration » : À propos, la dernière carte, la borne de Solumatic)
 import { mesure, mesurer } from './mesure.js'; // (la mesure d'audience, éteinte tant que UMAMI_ID est vide)
 import { OUTILS, A_PROPOS, VERSION } from './textes.js'; // (les quatre outils : la dernière carte du jeu, montrerFin ; « À propos », aPropos)
@@ -2631,9 +2632,11 @@ const travaux = new Travaux({ taille, jeu, hud, monde, gestes, col, ctrl, cam, c
   stable: () => { const M = enCours(); return (M.stable || M.etape === 'debut' || (jeu.libre && M === mission && M.etape === 'libre' && !M.attenteBL && !M.attenteCheque && !M.appelEnCours)) && !chai.auChai; }, cour: () => portesOuvertes.actif && !portesOuvertes.range && portesOuvertes.materiel !== 'aucun', vehicule: g => VEHICULES.find(v => v.genre === g) || null,
   enJeu: () => etat === 'jeu', tabacOuvert: () => ouvertLe(jeu.minutes, 'tabac'), payer: e => { jeu.ventes += e; hud.argent(jeu.ventes); }, pousser: (p, r) => horsDesVehicules(p, r) });
 jeu.travaux = travaux; ETQ_ACTION.push(travaux.etq);
+const bilan = new Bilan({ jeu, restos, mission, travaux, taille }); // (le bilan du soir : bilan.js ; dormir)
 
 // les actions (touche E, téléphone, son, radio, échap) et les touchers courts sur l'écran
 function lireEntrees() {
+  if (bilan.ouvert) { if (ctrl.actions.includes('agir')) bilan.fermer(); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (le bilan du soir : A le passe)
   if ($('ma-partie').open || $('a-propos').open || demo.ouverte) { ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la manette n'agit pas derrière « Ma partie » ni « À propos »)
   if (travaux.tableauOuvert) { travaux.manetteTableau(ctrl.actions, ctrl); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (le tableau des travaux, devant soi)
   if (solu.borneOuverte) { solu.accueil.manette(ctrl.actions, ctrl); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la borne de Solumatic, devant soi : solumatic-visite.js)
@@ -3157,7 +3160,7 @@ let mission2 = false, mission3 = false, mission4 = false, mission5 = false, miss
 function lendemain() {
   mission.aller('libre');
   mission.valider(); clients.reprendre(); // (la tournée derrière nous, jouée ou non : faite ; ses clients rentrés chez eux)
-  parvis.lendemain(); restos.pont(); // (l'Auberge du Moulin, rencontrée à la tournée : sa fiche dans Le bureau)
+  parvis.lendemain();
   vTracteur.p.placer(L.tracteur.x, L.tracteur.z, L.tracteur.h);
   const vv = VEHICULES.find(v => v.genre === 'van'); vv.p.placer(L.van.x, L.van.z, L.van.h);
   vEnjambeur.p.placer(L.enjambeur.x, L.enjambeur.z, L.enjambeur.h);
@@ -3280,6 +3283,11 @@ const presMaison = () => maison.porteDehors;
 // au lit (fin : la suite, maison.js : coucher, on se relève) : assis au bord du lit, le noir, la nuit passe, on se réveille
 // dans la chambre. Sans fin : le raccourci des essais (window.CL.dormir, versMission2...) : devant la porte, on entre et l'on
 // ressort au matin dans la cour, comme avant que la maison se visite.
+// Le bilan du soir (bilan.js) : seulement la journée finie, jamais au milieu d'une mission (une nuit pendant la tournée, la
+// veille des portes ouvertes : pas de carte) ni sous la carte de fin. Ce qui commence au réveil : les mêmes tests que dormir.
+const bilanPermis = () => { const M = enCours(); return !jeu.finVue && (M.etape === 'dodo' || M.etape === 'libre' || !!(jeu.fini && jeu.fini())); };
+const suiteMission = () => (mission.etape === 'dodo' ? 'traitement' : traitement.etape === 'dodo' ? 'habillage' : habillage.etape === 'dodo' ? 'portes'
+  : vrac.etape === 'avant' && portesOuvertes.actif && portesOuvertes.etape === 'libre' ? 'vrac' : mise.etape === 'avant' && vrac.actif && (vrac.etape === 'libre' || vrac.etape === 'dodo' || vrac.etape === 'fin') ? 'mise' : null);
 let saut5 = false; // (la nuit a sauté des jours où la coopérative est fermée : mission 5)
 function dormir(fin = null) {
   const P = L.maison, lit = !!fin;
@@ -3288,6 +3296,8 @@ function dormir(fin = null) {
     ...(lit ? [] : gestes.allerA(() => P, () => Math.PI)),
     { action: () => { $('fondu').classList.add('noir'); if (!lit) son.jouer('portiere'); } },
     { duree: 1.1, maj: (dt, t) => gestes.immobile(dt, t) },
+    // (01/01/2027) le bilan du soir, sur le noir : la journée, ce qui attend au réveil ; on le passe d'un toucher (bilan.js)
+    ...(bilanPermis() ? [{ action: () => { bilan.montrer(suiteMission()); } }, { maj: (dt, t) => { gestes.immobile(dt, t); return !bilan.ouvert; } }, { duree: 0.25, maj: (dt, t) => gestes.immobile(dt, t) }] : []),
     {
       action: () => {
         avancerA(reveilA(jeu.minutes)); succes.compter('nuits');
@@ -3298,7 +3308,7 @@ function dormir(fin = null) {
         if (!lit) { joueur.placer(L.depart.x, L.depart.z, L.depart.h); cam.yaw = L.depart.h; cam.pret = false; } // sorti dans la cour (dos au mur, la caméra y entrerait)
         else for (const ch of chats) ch.nuitMaison(jeu.minutes); // (au lit : le chat a dormi au pied du lit)
         gps.arreter(true); // (une nuit passe : le guidage du GPS s'efface)
-        if (mission.etape === 'dodo') lendemain();
+        if (mission.etape === 'dodo') { lendemain(); restos.pont(); } // (l'Auberge du Moulin, rencontrée à la tournée : sa fiche dans Le bureau ; pas en jeu libre, où lendemain sert aussi)
         else if (traitement.etape === 'dodo') surlendemain();
         else if (habillage.etape === 'dodo') jourPortes();
         // la nuit de l'habillage : le tracteur, le van et l'enjambeur rangés dans la cour au réveil (le tracteur est peut-être
@@ -3337,6 +3347,7 @@ function dormir(fin = null) {
         else if ((vrac.etape === 'jour' || habillage.etape === 'jour') && att.attelee && !vrac.auDomaine(vTracteur.p.pos)) { vTracteur.p.placer(L.remorque.x, L.remorque.z + 7.2, L.remorque.h); att.aligner(); }
         // les professionnels, à 7 h : ceux qui étaient rentrés pour la nuit ressortent (clients.js : reveil)
         clients.reveil(); gens3.reveil(); gens4.reveil();
+        bilan.prendre(); // (le relevé du matin : ce soir, le bilan dira ce que la journée a vu)
       },
     },
     { duree: 0.5, maj: (dt, t) => gestes.immobile(dt, t) },
@@ -4114,6 +4125,7 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
   if (SAUVE.gagnees.tournee || enCours() !== mission || m === 'fin') restos.pont();
   // (la taille et la galerie murée : acquises au domaine, quelle que soit la partie lancée, rejouée ou reprise)
   reprendreAcquis(m === 'reprendre' ? SAUVE.partie && SAUVE.partie.monde : m === 'domaine' ? SAUVE.libre && SAUVE.libre.monde : null);
+  bilan.reprendre(m === 'reprendre' ? SAUVE.partie && SAUVE.partie.bj : m === 'domaine' ? SAUVE.libre && SAUVE.libre.bj : null); // (le relevé du matin : le bilan du soir)
   dernier = performance.now();
 }
 
@@ -4158,9 +4170,9 @@ function sauver() {
   // (le jeu libre : sa place à lui, la mission en cours reste telle qu'on l'a laissée ; pas avec une tournée hors tournée chargée)
   // (31/12/2026 : une commande hors tournée chargée ne suspend plus la sauvegarde du domaine ; à la reprise elle est de
   // nouveau sur la palette, restaurateurs.js, et les véhicules du domaine sont vides)
-  if (jeu.libre) { SAUVE.enregistrerLibre({ mission: 'tournee', minutes: jeu.minutes, ventes: jeu.ventes, etat: {}, quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() }); return; }
+  if (jeu.libre) { SAUVE.enregistrerLibre({ mission: 'tournee', minutes: jeu.minutes, ventes: jeu.ventes, etat: {}, quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde(), bj: bilan.instantane() }); return; }
   if (!M.stable) return;
-  SAUVE.enregistrer({ mission: jeu.enCoursId, minutes: jeu.minutes, ventes: jeu.ventes, etat: M.instantane(), quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde() });
+  SAUVE.enregistrer({ mission: jeu.enCoursId, minutes: jeu.minutes, ventes: jeu.ventes, etat: M.instantane(), quand: Date.now(), bureau: journees.instantane(), monde: instantaneMonde(), bj: bilan.instantane() });
   if (SAUVE.refuse) PANNE.stockage(hud); // (dès la première écriture refusée)
 }
 /* Ce que la partie garde du monde (JOURNAL, lots 44 et 45, « Reste » : les voitures qu'on prend, celles qu'un choc a
@@ -4565,7 +4577,7 @@ window.CL = {
   gps, sortirGps, // (le GPS du téléphone : gps.js ; banc gps)
   jeu, mission, clients, ctrl, camera, renderer, scene, lod, monde, mesures, GAREES, relief, cam, traitement, pulve, parvis, solu, eglise, caveT, souterrain, manege, tonnellerie, cooperative, village, quartier, habitants, servicesVie, vieClos, vieIlot, vieLoire, tunnel, velos, ecole, mTP, get dechChai() { return dechChai; }, get isoles() { return isoles; },
   domaine: { nom: nomDomaine, nommer: nommerDomaine, forme: domaine }, // (le domaine au nom du joueur : outils.js ; banc domaine-nom)
-  bout, gestes, BOUTS, camion6, RECUL6, habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos, verres,
+  bilan, bout, gestes, BOUTS, camion6, RECUL6, habillage, gens3, tel, hud, attelage: att, mRem, mChariot, mCaves, get dech() { return dech; }, col, restos, verres,
   perso, tirerApparence, Pieton, unPassant, ECART, // (les personnages : planches de visages, banc diversite ; l'écartement entre passants : banc rencontres)
   // la tournée de Noël faite d'un coup (essais) : on rentre dormir, la mission 2 commence au réveil
   versMission2() { mission.aller('dodo'); joueur.placer(L.maison.x, L.maison.z + 1, Math.PI); dormir(); this.finirGeste(); },
@@ -4666,6 +4678,7 @@ window.CL = {
   finirGeste(n = 900) {
     for (let i = 0; i < n && gestes.actif; i++) {
       this.step(1);
+      if (bilan.ouvert && !this.garderBilan) bilan.fermer(); // (le bilan du soir : passé comme d'un toucher ; garderBilan : le banc le lit d'abord)
       const g = this.dansVehicule();
       if (g) { this.traversees++; if (this.traverseesVues.length < 6) { const V = VEHICULES.find(v => v.genre === g).p; this.traverseesVues.push({ g, x: +joueur.pos.x.toFixed(2), z: +joueur.pos.z.toFixed(2), v: [+V.pos.x.toFixed(2), +V.pos.z.toFixed(2), +V.h.toFixed(2)], h: jeu.heureTxt, i: gestes.g ? gestes.g.i : -1, n: gestes.g ? gestes.g.etapes.length : 0 }); } }
     }
