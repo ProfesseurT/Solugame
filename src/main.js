@@ -2793,7 +2793,7 @@ function secourir(but) {
   };
   const P = secours.place(route, tr.pos, but, libreA);
   if (!P) return false;
-  tr.v = tr.vT = 0; ctrl.relacher();
+  tr.v = tr.vT = 0; // (01/01/2027 : le doigt n'est plus relâché : resté posé, il reprend la route après le fondu ; avant, le véhicule restait arrêté tant qu'on ne l'avait pas levé puis reposé, et rien ne le disait)
   gestes.lancer(jeu.vracMonde.fondu(() => {
     tr.placer(P.x, P.z, P.h); if (tr.remorque) att.aligner();
     pilote.demi = null; pilote.i = -1; secours.raz(); joueur.sync(0, temps); cam.yaw = P.h; cam.pret = false;

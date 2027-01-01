@@ -9409,7 +9409,7 @@ async function veille4(ev, capture, ok) {
 if (scenario === 'livraisonsgens') {
   // Livrer au milieu des gens, et l'attelage qui ne reste jamais bloqué (Teddy, 26/12/2026 : « attention aux interactions
   // quand on est en livraison avec les autres personnages, avec les outils utilisés (remorque et tout) afin d'éviter les
-  // choses trop chelou et les blocages »). DEFAUT=patience|ruelle|secours|chevauche|aligner|passage|causer|rang :
+  // choses trop chelou et les blocages »). DEFAUT=patience|ruelle|secours|chevauche|aligner|passage|causer|rang|doigt :
   // le défaut d'avant remis, pour prouver le contrôle.
   await ev(PRE4);
   const DEF = process.env.DEFAUT || '';
@@ -9427,7 +9427,7 @@ if (scenario === 'livraisonsgens') {
     window.atteler = (x, z, h) => { if (a.attelee) a.deteler(); CL.tr.placer(x, z, h); a.atteler(CL.tr); a.aligner(); CL.mRem.groupe.visible = true; CL.step(1); };
     window.rouler = (but, s) => { const ct = CL.ctrl, S0 = CL.jeu.secouru || 0; let t = 0, bute = 0; CL.gps.aller({ nom: 'essai', ...but });
       for (; t < s * 60 && CL.gps.nav; t++) { if (ct.id === null && !CL.jeu.gestes.actif) { ct.id = 1; ct.jx = ct.jy = 0; } if (t % 30 === 0) vide(); CL.step(1); if (a.bute) bute++; }
-      ct.id = null; delete M.route; delete M.cible; for (let i = 0; i < 400 && CL.jeu.gestes.actif; i++) CL.step(1); CL.step(5);
+      const fini = !CL.gps.nav; ct.id = null; CL.gps.arreter(true); for (let i = 0; i < 400 && CL.jeu.gestes.actif; i++) CL.step(1); CL.step(5);
       return { fini, t: +(t / 60).toFixed(1), bute, sec: (CL.jeu.secouru || 0) - S0, x: +CL.tr.pos.x.toFixed(1), z: +CL.tr.pos.z.toFixed(1) }; };
   }, DEF);
   // 1. l'attelage
@@ -9499,11 +9499,15 @@ if (scenario === 'livraisonsgens') {
   });
   ok(d > 0.4, `une seconde livraison devant des cartons pas encore rentrés : posés à côté (${d} m)`);
   // le dernier recours : ce qu'on voit et ce qu'on lit
-  const s = await ev(() => { CL.remonter('tracteur'); const A = CL.jeu.lieux.arrets.auberge; atteler(A.x ?? A[0], (A.z ?? A[1]) - 4, 0); CL.gps.aller({ nom: 'La mairie', ...CL.jeu.lieux.portesOuvertes.mairie });
-    const n = CL.jeu.secouru || 0, ct = CL.ctrl; let t = 0; for (; t < 3600 && (CL.jeu.secouru || 0) === n; t++) { if (ct.id === null) { ct.id = 1; ct.jx = ct.jy = 0; } CL.step(1); } ct.id = null; for (let i = 0; i < 400 && CL.jeu.gestes.actif; i++) CL.step(1); CL.step(20);
-    const dit = CL.jeu.hud.ligne && CL.jeu.hud.ligne.txt, da = Math.abs(CL.attelage.h - CL.tr.h); CL.gps.arreter(true); return { t: +(t / 60).toFixed(1), dit, da: +da.toFixed(2) }; });
+  const s = await ev(DEF => { CL.remonter('tracteur'); const A = CL.jeu.lieux.arrets.auberge; atteler(A.x ?? A[0], (A.z ?? A[1]) - 4, 0); CL.gps.aller({ nom: 'La mairie', ...CL.jeu.lieux.portesOuvertes.mairie });
+    const n = CL.jeu.secouru || 0, ct = CL.ctrl; let t = 0; for (; t < 3600 && (CL.jeu.secouru || 0) === n; t++) { if (ct.id === null) { ct.id = 1; ct.jx = ct.jy = 0; } CL.step(1); } if (DEF === 'doigt') ct.relacher(); for (let i = 0; i < 400 && CL.jeu.gestes.actif; i++) CL.step(1); CL.step(20);
+    const dit = CL.jeu.hud.ligne && CL.jeu.hud.ligne.txt, da = Math.abs(CL.attelage.h - CL.tr.h);
+    // (01/01/2027) le doigt resté posé pendant le fondu : il reprend la route, sans le lever ni le reposer
+    const pose = ct.id !== null, x0 = CL.tr.pos.x, z0 = CL.tr.pos.z; CL.step(300); const suite = Math.hypot(CL.tr.pos.x - x0, CL.tr.pos.z - z0);
+    ct.id = null; CL.step(20); CL.gps.arreter(true); return { t: +(t / 60).toFixed(1), dit, da: +da.toFixed(2), pose, suite: +suite.toFixed(1) }; }, DEF);
   await capture('dernier-recours');
   ok(s.dit && s.t < 50 && s.da < 0.1, `le dernier recours au bout de ${s.t} s, l'attelage droit sur la route, une phrase : « ${s.dit} »`);
+  ok(s.pose && s.suite > 4, `le doigt resté posé pendant le dernier recours : il reprend la route (${s.suite} m en 5 s)`);
 }
 if (scenario === 'portes') {
   // la mission 4, les portes ouvertes (Teddy, 28/11/2026) : au réveil après l'habillage, les invitations (l'ordinateur
