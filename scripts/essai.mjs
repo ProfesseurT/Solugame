@@ -25920,13 +25920,15 @@ if (scenario === 'saccade') {
   // cadence irrégulière (de 16 à 50 ms, tirés d'une suite fixe) : les mêmes trajets, sans choc, sans butée, rien de renversé.
   // Puis, à 60 images par seconde, le tracteur attelé qui tourne à gauche devant une voiture d'en face (la rue des Carriers,
   // la rue de la place), la voiture posée de plus en plus près : ni choc, ni dernier recours, jamais arrêté plus de 12 s.
-  // CADENCES=60,20,irr ; TRAJETS=mairie,pont,rocade,carriers,place ; PHASES=n ; VIE=1 : les cyclistes et les voitures
+  // CADENCES=60,20,irr ; TRAJETS=mairie,pont,arret,rocade,carriers,place ; PHASES=n ; VIE=1 : les cyclistes et les voitures
   // laissés (au hasard de la circulation : pour chercher, pas pour trancher) ; DEFAUT=pas : le pilotage d'avant, ses délais et
   // ses décalages comptés par image (le choc dans le portail des Caves revient à 20 images par seconde et par à-coups).
-  const CAD = (process.env.CADENCES || '60,20,irr').split(','), TRJ = (process.env.TRAJETS || 'mairie,pont,rocade,carriers,place').split(',');
+  const CAD = (process.env.CADENCES || '60,20,irr').split(','), TRJ = (process.env.TRAJETS || 'mairie,pont,arret,rocade,carriers,place').split(',');
   const r = await ev((CAD, TRJ, VIE, DEF, PH) => {
     CL.jouer(); CL.step(30); CL.mission.aller('libre'); CL.step(30);
     const J = CL.jeu, L = J.lieux, a = CL.attelage, ct = CL.ctrl, P_ = CL.pilote, o = [];
+    // (le monde vide : les tracteurs qui livrent les Caves restent au loin ; en croiser un dans la galerie d'entrée est une autre histoire)
+    { const Lv = CL.souterrain.vie && CL.souterrain.vie.livraisons; if (Lv && !VIE) Lv.pause = 1e9; }
     if (DEF === 'pas') { const c0 = P_.commande; P_.commande = function (...q) { this.dt = 1 / 60; return c0.apply(this, q); }; }
     let garde = null;
     const vide = () => { if (VIE) return; for (const w of CL.voitures()) if (w !== garde) w.x = w.sens > 0 ? -330 : 330; for (const c of CL.velos.cyclistes) { c.actif = c.present = false; c.x = c.z = 1e5; } };
@@ -25949,6 +25951,8 @@ if (scenario === 'saccade') {
     const T = {
       mairie: { genre: 'tracteur', attele: true, de: [AP.x, AP.z, AP.h || 0], but: L.portesOuvertes.mairie, max: 170 },
       pont: { genre: 'tracteur', attele: true, de: [AP.x, AP.z, AP.h || 0], but: L.souterrain.stock, max: 220 },
+      // (reparti de l'arrêt sur la Levée, 5 m avant le pont : un cycliste laissé passer ; le choc du banc habillage)
+      arret: { genre: 'tracteur', attele: true, de: [38.8, 225.6, 1.48], but: L.souterrain.approche, max: 90 }, // (jusqu'au portail : dedans, la vie des Caves change d'un essai à l'autre)
       rocade: { genre: 'van', de: [160, 11.6, Math.PI / 2], pre: () => suivre({ x: 194, z: 29 }, false, 60, pas('60')), but: { x: 47.35, z: 90 }, max: 120 },
       // (auto : une voiture de la départementale gardée, son sens, d'où elle part, de combien on la rapproche à chaque essai)
       carriers: { genre: 'tracteur', attele: true, de: [-100, 8.4, -Math.PI / 2], but: { x: -162, z: 80 }, max: 120, auto: [1, -330, 8], n: 20 },
@@ -25981,6 +25985,7 @@ if (scenario === 'saccade') {
     return o;
   }, CAD, TRJ, !!process.env.VIE, process.env.DEFAUT || '', Number(process.env.PHASES) || 1);
   const NOMS = { mairie: 'le tracteur attelé, du domaine à la mairie', pont: 'le tracteur attelé, du domaine aux Caves du domaine par le pont', rocade: 'le van, de la station à la rue des Vendangeurs par la rocade',
+    arret: 'le tracteur attelé reparti de l\'arrêt sur la Levée, 5 m avant le pont, jusqu\'au portail des Caves',
     carriers: 'le tracteur attelé tourne à gauche dans la rue des Carriers, une voiture en face', place: 'le tracteur attelé tourne à gauche dans la rue de la place, une voiture en face' };
   const CADS = { 60: 'à 60 images par seconde', 30: 'à 30 images par seconde', 20: 'à 20 images par seconde (le plus grand pas)', irr: 'par à-coups (de 16 à 50 ms)' };
   const bon = c => c.fini && !c.ch && !c.bu && !c.sec && !c.tombes.length && c.long <= 12;

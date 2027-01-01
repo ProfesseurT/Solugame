@@ -2,7 +2,7 @@
 // (sur la file de droite), règle sa vitesse dans les virages, ralentit derrière une voiture et s'arrête à la destination.
 // Le joueur reprend la main dès qu'il glisse le doigt sur le côté (main.js).
 import { borne } from './outils.js';
-import { procheRoute, procheGarenne, vitesseBosse, zRN } from './relief.js';
+import { procheRoute, procheGarenne, vitesseBosse, zRN, PONT } from './relief.js';
 import { COUCHES } from './mobilier.js'; // (les poteaux couchés : on les contourne, ou l'on s'arrête devant)
 
 const VOIE = 1.6;          // décalage vers la droite de l'itinéraire sur la départementale (on roule à droite)
@@ -143,7 +143,10 @@ export class Pilote {
       if (ecart > 15) { this.i = -1; return null; }
     }
     // point visé à L mètres devant, le long de l'itinéraire
-    const av = Math.abs(tr.v), L = serre ? 2.6 + av * 0.45 : 5.5 + av * 0.65;
+    // (01/01/2027 : attelé, le point visé n'est jamais plus près que celui de 5,5 m/s. Reparti de l'arrêt juste avant un virage
+    // (un cycliste laissé passer sur la Levée, 5 m avant le pont), l'attelage visait trop près, tournait trop tard, au large,
+    // et touchait le treillis du pont (45,0 ; 230,4) ; lent, il frottait de même le coin de la rue de la place)
+    const av = Math.abs(tr.v), L = serre ? 2.6 + av * 0.45 : 5.5 + (tr.remorque && !this.demi ? Math.max(av, 5.5) : av) * 0.65;
     let i = this.i, t = borne(this.param(i, pos), 0, 1), reste = L;
     this.ici = t * Math.hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z);
     let x = P[i].x + (P[i + 1].x - P[i].x) * t, z = P[i].z + (P[i + 1].z - P[i].z) * t;
@@ -233,6 +236,10 @@ export class Pilote {
           else for (let k = 1; k <= 12; k++) { const o = lg + (k + 1 >> 1) * 0.35 * (k % 2 ? 1 : -1); if (this.passe(o, col, pos.y)) { this.mur = o; this.tenuMur = 1.5; break; } }
         }
         if (this.tenuMur > 0) lg = this.mur;
+        // (01/01/2027) le pont des Mariniers, 6 m entre ses treillis : on s'y engage dans l'axe, sans large (le point à 12 m
+        // devant est sur le pont). Avant, au large d'un mètre vers l'extérieur, le nez touchait le treillis de l'est dès que
+        // l'attelage abordait le pont lentement (reparti de l'arrêt, un cycliste laissé passer) : banc habillage, (45,0 ; 230,4)
+        if (lg) { this.aDistance(12); if (Math.abs(this.qx - PONT.x) < PONT.demi + 1 && this.qz > 222 && this.qz < 352) lg = 0; }
       }
       this.large += borne(lg - this.large, -1.6 / 60 * K, 1.6 / 60 * K); if (!lg && Math.abs(this.large) < 0.02) this.large = 0;
       if (this.large) { const A = P[i], B = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(B.x - A.x, B.z - A.z) || 1; x += (B.z - A.z) / l * this.large; z -= (B.x - A.x) / l * this.large; }
