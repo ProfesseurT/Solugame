@@ -3650,6 +3650,7 @@ export function* construireMonde(scene, col, opts) {
       bati.push(...it.geos(C(0.1, 0.14, 8.6, 6, '#6e5a44', x, 4.3, 18), B(1.5, 0.1, 0.1, '#5e4a36', x, 8.0, 18)));
       for (const dx of [-0.6, 0, 0.6]) bati.push(...it.geos(C(0.035, 0.05, 0.16, 6, '#e8e4dc', x + dx, 8.13, 18)));
       it.boite(col.boiteC(x, 18, 0.3, 0.3));
+      { const a0 = contact.a.length; contact.tache(x, 18, 0.75, 0.75, 0.35); it.tache(a0, contact.a.length); } // (01/01/2027 : son ombre de contact, comme les réverbères ; il flottait sur l'herbe)
       if (i) {
         const x0 = poteaux[i - 1];
         for (const dx of [-0.6, 0, 0.6]) for (let k = 0; k < 10; k++) {
