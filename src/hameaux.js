@@ -683,7 +683,7 @@ export function* construireHameaux(K) {
       if (!table) return;
       const [x, z] = Lt.W((u0 + u1) / 2, (v0 + v1) / 2 + 0.3);
       H.G.push(bois(B(1.5, 0.06, 0.9, BOIS_CLAIR, x, 0.8, z), BOIS_CLAIR)); for (const [dx, dz] of [[-0.6, -0.3], [0.6, -0.3], [-0.6, 0.3], [0.6, 0.3]]) H.D.push(B(0.06, 0.74, 0.06, BOIS, x + dx, 0.42, z + dz));
-      for (const [dx, dz] of [[-0.5, -0.85], [0.5, -0.85], [-0.5, 0.85], [0.5, 0.85]]) H.D.push(B(0.42, 0.05, 0.42, ANTH, x + dx, 0.5, z + dz), B(0.42, 0.45, 0.05, ANTH, x + dx, 0.72, z + dz + Math.sign(dz) * 0.2));
+      for (const [dx, dz] of [[-0.5, -0.72], [0.5, -0.72], [-0.5, 0.72], [0.5, 0.72]]) H.D.push(B(0.42, 0.05, 0.42, ANTH, x + dx, 0.47, z + dz), B(0.42, 0.45, 0.04, ANTH, x + dx, 0.72, z + dz + Math.sign(dz) * 0.19), B(0.03, 0.45, 0.4, ANTH, x + dx - 0.19, 0.225, z + dz), B(0.03, 0.45, 0.4, ANTH, x + dx + 0.19, 0.225, z + dz)); /* (01/01/2027 : comme nord.js, les chaises plus près de la table, hors du mur, et leur piètement) */
       boite(x - 0.8, z - 0.5, x + 0.8, z + 0.5);
     };
     const abri = (Lt, u, v, c = '#7d6b55') => {
