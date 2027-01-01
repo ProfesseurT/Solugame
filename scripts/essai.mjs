@@ -13992,6 +13992,12 @@ if (scenario === 'solumatic') {
     CL.photo(); CL.teleporter(cx, cz, 0); CL.step(40);
     res.dans = { atlas: bit('atlas'), dalles: !!S.dallesOn.atlas, atelier: bit('atelier') };
     CL.teleporter(S.L.dedans.x - 1, S.L.dedans.z, Math.PI / 2); CL.step(10);
+    // (01/01/2027, suite) la vue suit le temps : sous la neige posée, la route vue par la baie est blanche ; dans la brume
+    // du matin, le ciel et le lointain se voilent (leur écart à la route se resserre) ; DEFAUT=temps : la vue sans le temps
+    if (DEFAUT === 'temps') S.sansTemps = true;
+    CL.meteo.forcer('neige'); a(4, 12.5); CL.step(60); res.baieNeige = parBaie(); res.voiles = { neige: S.vueNeige.visible, brume: S.vueBrume.visible };
+    CL.meteo.forcer('beau'); a(4, 12.5); CL.step(60); res.voilesBeau = { neige: S.vueNeige.visible, brume: S.vueBrume.visible };
+    CL.teleporter(S.L.dedans.x - 1, S.L.dedans.z, Math.PI / 2); CL.step(10);
     a(4, 17.3); CL.step(60); res.dore = vueAtlas();
     a(4, 23); CL.step(60); res.nuit = vueAtlas(); res.baieNuit = parBaie(); res.vueN = !!(S.vueN && S.vueN.visible);
     sortir(); res.loin = CL.meteo.uni.uLampes.value;
@@ -14036,6 +14042,7 @@ if (scenario === 'solumatic') {
     ok(r.vue.vue && !r.vue.vitres && !r.vue.nuit && r.baieJour.ciel.reduce((t, v, i) => t + Math.abs(v - r.baieJour.sol[i]), 0) > 60 && r.baieJour.ciel[2] > r.baieJour.ciel[0] + 12 && Math.abs(r.baieJour.sol[2] - r.baieJour.sol[0]) < 45, `par la baie d'Atlas, à midi : le ciel (${r.baieJour.ciel}) au-dessus de la route (${r.baieJour.sol}), plus un blanc uni`);
     ok(lu(r.midi) > lu(r.nuit) * 2.2 && lu(r.midi) > 70 && lu(r.nuit) < 60, `Atlas éteinte : éclairée par le jour à midi (${r.midi}), sombre la nuit (${r.nuit})`);
     ok(r.dore[0] / r.dore[2] > r.midi[0] / r.midi[2] * 1.06, `la lumière suit l'heure : plus chaude à 17 h 20 (${r.dore}) qu'à midi (${r.midi})`);
+    ok(lu(r.baieNeige.sol) > lu(r.baieJour.sol) + 30 && r.voiles.neige && r.voiles.brume && !r.voilesBeau.neige && !r.voilesBeau.brume, `sous la neige, par la baie : la route blanche (${r.baieNeige.sol} ; ${r.baieJour.sol} par beau temps), la neige et le voile montrés (${r.voiles.neige}, ${r.voiles.brume}), cachés par beau temps (${r.voilesBeau.neige}, ${r.voilesBeau.brume})`);
     ok(r.vueN && lu(r.baieNuit.ciel) < 45 && lu(r.baieNuit.sol) < 45, `la nuit, par la baie : le ciel (${r.baieNuit.ciel}) et la route (${r.baieNuit.sol}) sombres, les lanternes allumées (${r.vueN})`);
     ok(r.loin >= 0 && r.loin <= 1, `ressorti : UNI.uLampes rendu à l'ancienne valeur, de 0 à 1 (${r.loin})`);
     ok(r.repas.every(q => q.n >= 3 && q.n <= 8 && q.poste === 0 && q.table === q.n), `12 h 38, du mardi au vendredi : ${r.repas.map(q => q.n).join(', ')} à table à Mars, aucun ne déjeune à son poste (${r.repas.map(q => q.poste).join(', ')})`);
