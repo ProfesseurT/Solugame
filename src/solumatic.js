@@ -14,7 +14,8 @@
 // (au fioul), les sanitaires, le local ménage, les moyens généraux, entourés du couloir. Seule la disposition des pièces
 // est reprise du plan (ni l'adresse, ni le reste du document). Qui est où : textes.js, EQUIPE.
 import * as THREE from 'three';
-import { B, C, S, fusion, UNI, texturePeinte } from './modeles.js';
+import { B, C, S, fusion, UNI, texturePeinte, jourInterieur } from './modeles.js';
+import { ETAT } from './meteo.js';
 import { perso, persoPas, tirerApparence, OS, CHEVEUX } from './perso.js';
 import { Pieton } from './pieton.js';
 import { logoSolumatic } from './logo.js';
@@ -131,6 +132,12 @@ const TISSU = ['#4f6a7a', '#8f9a82', '#c96f3b', '#3d4652', '#b9b4aa', '#7d8a99']
 const MANTEAUX = ['#2b2f38', '#4a3a2e', '#6b2e2e', '#2f4a3c', '#7a6a58', '#1f2d44', '#8a8f96', '#3a2a3e'];
 // les caps : vers la devanture (le sud), vers le nord, l'est, l'ouest
 const SUD = 0, NORD = Math.PI, EST = Math.PI / 2, OUEST = -Math.PI / 2;
+// (01/01/2027) les interrupteurs : le rang de chaque pièce dans UNI.uLampes (BITS, d'après l'ordre des pièces), les couloirs
+// et l'entrée, les veilleuses ; la lumière du jour selon l'heure : [le jour clair, l'heure dorée] pour le ciel (les façades à
+// l'ombre), le soleil (le sud et l'ouest) et le fond
+const BITS = {}, BIT_COULOIRS = 16, BIT_VEILLE = 17;
+const JOUR_CIEL = [[0.8, 0.88, 1.0], [0.9, 0.82, 0.8]], JOUR_SOLEIL = [[1.12, 1.06, 0.94], [1.3, 0.93, 0.55]], FOND = [[0.36, 0.37, 0.39], [0.4, 0.365, 0.33]];
+let LUMIERE = null, LUMIERE_PIECES = [];
 const LAMPE_Y = 2.62; // (la hauteur des lampes, pour le shader : sous les dalles lumineuses du faux plafond)
 
 /* ---------------------------------------------------------------- les écrans, les affiches, les plaques
@@ -156,6 +163,15 @@ for (const k in PLAQUES) TAILLES['p:' + k] = [176, 44];
 // (31/12/2026) les quatre grandes affiches de l'entrée, une par outil (textes.js : SOLUMATIC.affiches)
 const L_GA = [192, 276]; // (dessinée dans un repère de 256 x 368, réduit : à 256 x 368, la texture prenait 3,6 Mo de plus et le banc budget dépassait son plafond de textures)
 for (const k in TXT.affiches) TAILLES['aff:' + k] = L_GA;
+/* (01/01/2027) Ce qu'on voit par les fenêtres (l'extérieur est retiré de la scène quand on est dedans : main.js isoler) : un
+   décor peint autour du bâtiment, à VUE.D mètres des murs, comme il est dehors (la route du tour, les arbres plantés de
+   l'autre côté, la clôture, les coteaux, le ciel de décembre). Une bande de VUE.M mètres de long et VUE.H de haut, qui se
+   répète (20 m, 640 x 224 pixels : à 32 m, la texture dépassait le plafond du banc budget) ; le sol en aplats (nuancier) ; au sud, le parking et trois voitures en volumes ; la nuit, les lanternes et leur
+   flaque (halo). NUIT : ce que la nuit laisse de la vue (la couleur de sa matière, en linéaire). */
+const VUE = { D: 15, M: 20, H: 7, Y0: -0.2, HAUT: 30, LAMPE: 13, NUIT: [0.035, 0.045, 0.085] };
+const HERBE = '#727f55', NUANCES = ['#b9b6ad', '#5b5d61', HERBE, '#e9e9e4', '#c9ccd0', '#9da1a6', '#a33a30', '#7c2b25', '#2f3e57', '#222d40', '#1b2026', '#141414', '#fff1c8'];
+const NU = { beton: 0, enrobe: 1, herbe: 2, blanc: 3, autos: [4, 6, 8], vitre: 10, pneu: 11, lanterne: 12 };
+Object.assign(TAILLES, { vue: [VUE.M * 32, VUE.H * 32], nuancier: [64, 64], halo: [64, 64] });
 const TEX_L = 1024, CASES = {};
 let TEX_H = 0;
 {
@@ -271,6 +287,44 @@ function peindre(c) {
     },
     logo(x, y, w, h) { R(x, y, w, h, '#ffffff'); logoSolumatic(c, x + 16, y + 6, w - 32); },
     led(x, y, w, h) { R(x, y, w, h, '#f4f6f8'); R(x + 2, y + 2, w - 4, h - 4, '#ffffff'); },
+    // (01/01/2027) la vue par les fenêtres : une bande qui se répète (tout ce qui touche un bord est peint trois fois,
+    // décalé d'une largeur) ; l'horizon à hauteur d'yeux ; le bas à la couleur du pré (le sol la prolonge), le haut au
+    // bleu du zénith (prolongé au-dessus)
+    vue(x, y, w, h) {
+      const k = w / VUE.M, Y = m => y + h - (m - VUE.Y0) * k, hz = Y(1.6), tuile = fn => { for (const d of [-w, 0, w]) { c.save(); c.translate(d, 0); fn(); c.restore(); } };
+      { const g = c.createLinearGradient(0, y, 0, hz); g.addColorStop(0, '#86aede'); g.addColorStop(0.08, '#86aede'); g.addColorStop(0.6, '#b9d0e6'); g.addColorStop(1, '#e6ecee'); c.fillStyle = g; c.fillRect(x, y, w, hz - y + 1); }
+      tuile(() => { c.fillStyle = 'rgba(255,255,255,0.42)'; for (const [u, m, l, e] of [[3.5, 5.0, 4.5, 0.5], [10.5, 4.1, 5.5, 0.55], [17, 5.3, 3.5, 0.4]]) for (let i = 0; i < 5; i++) { c.beginPath(); c.ellipse(x + (u + (i - 2) * l * 0.18) * k, Y(m + (i * 7 % 3) * 0.08), l * 0.22 * k, e * 0.5 * k * (1 - Math.abs(i - 2) * 0.2), 0, 0, 7); c.fill(); } });
+      // les coteaux, deux plans (leur crête se raccorde d'un bord à l'autre), les rangs de vigne du plus proche, des maisons
+      const crete = (base, a, f, ph) => u => base + a * (Math.sin(u / VUE.M * 6.2832 * f + ph) * 0.6 + Math.sin(u / VUE.M * 6.2832 * (f + 2) + ph * 2.3) * 0.4);
+      const colline = (fn, coul) => { c.fillStyle = coul; c.beginPath(); c.moveTo(x, hz + 1); for (let u = 0; u <= VUE.M; u += 0.25) c.lineTo(x + u * k, Y(fn(u))); c.lineTo(x + w, hz + 1); c.fill(); };
+      const c1 = crete(2.6, 0.3, 1, 0.4), c2 = crete(2.08, 0.2, 2, 1.7);
+      colline(c1, '#a9b6b6'); colline(c2, '#8d9a78');
+      c.strokeStyle = 'rgba(70,78,50,0.32)'; c.lineWidth = 1; for (let u = 0.3; u < VUE.M; u += 0.42) { c.beginPath(); c.moveTo(x + u * k, Y(c2(u)) + 2); c.lineTo(x + (u + 0.25) * k, hz); c.stroke(); }
+      tuile(() => { for (const [u, l] of [[5.5, 0.9], [6.6, 0.6], [15.0, 0.8], [18.4, 0.55]]) { const b = 1.66, t = b + l * 0.42; R(x + u * k, Y(t), l * k, (t - b) * k + 2, '#e8e1cf'); c.fillStyle = '#56606b'; c.beginPath(); c.moveTo(x + (u - 0.06) * k, Y(t)); c.lineTo(x + (u + l * 0.5) * k, Y(t + l * 0.32)); c.lineTo(x + (u + l + 0.06) * k, Y(t)); c.fill(); R(x + (u + l * 0.3) * k, Y(b + l * 0.27), 2, 3, '#4a4f58'); } });
+      // les prés, du pied des coteaux à la clôture ; une haie d'hiver au loin
+      degrade(x, hz, w, y + h - hz, '#8d9968', HERBE);
+      tuile(() => { c.fillStyle = '#5f6a4c'; for (let u = 0; u < VUE.M; u += 0.5) { c.beginPath(); c.ellipse(x + u * k, hz + 3, 0.42 * k, 3.5 + (u * 7 % 3), 0, 0, 7); c.fill(); } });
+      // les arbres nus plantés de l'autre côté de la route (chacun son tirage, le même aux trois passes)
+      const arbre = (u, ht, graine_) => tuile(() => {
+        const ra = hasard(graine_); c.strokeStyle = '#4b4037'; c.lineCap = 'round';
+        const br = (bx, by, a, l, ep, n) => { const ex = bx + Math.sin(a) * l, ey = by - Math.cos(a) * l; c.lineWidth = ep; c.beginPath(); c.moveTo(bx, by); c.lineTo(ex, ey); c.stroke(); if (n > 0) for (let i = 0, nb = ra() < 0.35 ? 3 : 2; i < nb; i++) br(ex, ey, a * 0.75 + (i - (nb - 1) / 2) * 0.62 + (ra() - 0.5) * 0.5, l * (0.6 + ra() * 0.18), Math.max(0.8, ep * 0.6), n - 1); };
+        br(x + u * k, Y(0) + 2, (ra() - 0.5) * 0.08, ht * 0.36 * k, ht * 1.25, 5);
+      });
+      arbre(3.0, 6.0, 11); arbre(9.6, 5.2, 23); arbre(16.4, 6.3, 37);
+      // un lampadaire par bande (la nuit, sa lanterne s'allume : le maillage de la vue de nuit)
+      { const u = VUE.LAMPE; R(x + u * k - 1.5, Y(5.2), 3, 5.2 * k + 2, '#6a6f76'); R(x + (u - 0.75) * k, Y(5.2), 0.75 * k, 2.5, '#6a6f76'); R(x + (u - 1.0) * k, Y(5.24), 0.52 * k, 4.5, '#4a4f58'); }
+      // la clôture de panneaux rigides : les poteaux, les fils
+      c.fillStyle = 'rgba(47,69,56,0.13)'; c.fillRect(x, Y(1.75), w, 1.75 * k);
+      for (let m = 0.15; m < 1.8; m += 0.2) R(x, Y(m), w, 1, 'rgba(47,69,56,0.2)');
+      R(x, Y(1.75), w, 1.5, 'rgba(47,69,56,0.6)');
+      for (let i = 0; i < 8; i++) R(x + (i + 0.5) * w / 8 - 1.5, Y(1.82), 3, 1.82 * k + 2, '#2f4538');
+    },
+    nuancier(x, y) { NUANCES.forEach((f, i) => R(x + (i % 4) * 16, y + (i >> 2) * 16, 16, 16, f)); },
+    // la flaque d'une lanterne sur le pré : au bord, exactement le pré tel que la nuit le laisse (NUIT)
+    halo(x, y, w, h) {
+      const bord = new THREE.Color(HERBE).multiply(new THREE.Color().setRGB(...VUE.NUIT)).getStyle(), g = c.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, w * 0.36);
+      R(x, y, w, h, bord); g.addColorStop(0, '#7d7a52'); g.addColorStop(0.35, '#55573b'); g.addColorStop(1, bord); c.fillStyle = g; c.fillRect(x, y, w, h);
+    },
     // le spot rond encastré des couloirs (photo) : le disque lumineux dans sa collerette blanche
     spot(x, y, w, h) { R(x, y, w, h, '#d6d6d3'); rond(x + w / 2, y + h / 2, w / 2 - 1, '#e9e9e6'); rond(x + w / 2, y + h / 2, w / 2 - 3, '#ffffff'); },
     // le bloc de secours au-dessus des portes : la porte, le bonhomme qui court, la flèche
@@ -524,6 +578,60 @@ export function plaqueEntree(c, W, H) {
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2b2d31'; c.font = 'bold 30px Arial, sans-serif'; c.fillText(TXT.plaque[0], W / 2, H * 0.56);
   c.fillStyle = ORANGE; c.fillRect(0, H - 50, W, 50); c.fillStyle = '#ffffff'; c.font = 'bold 26px Arial, sans-serif'; c.fillText(TXT.plaque[1], W / 2, H - 25);
 }
+/* (01/01/2027) La vue par les fenêtres (VUE) : deux maillages dans la texture des écrans, de la même sorte de matière qu'eux
+   (aucun programme de plus), montrés seulement quand on est dedans. Le premier : les quatre pans du décor peint, le ciel
+   au-dessus, le sol en aplats (le trottoir, la route du tour, le pré ; au sud le parking, ses places, trois voitures) ; sa
+   couleur suit l'heure (la classe Solumatic). Le second, la nuit seulement : les lanternes et leur flaque. */
+function vueDehors(tex) {
+  const { x0, x1, z0, z1 } = SOLU, D = VUE.D, G = [], N = [];
+  const uvCase = (nom, a, b) => { const [px, py, pw, ph] = CASES[nom]; return [(px + 0.5 + a * (pw - 1)) / TEX_L, 1 - (py + 0.5 + (1 - b) * (ph - 1)) / TEX_H]; };
+  const nuance = i => { const [px, py] = CASES.nuancier; return [(px + (i % 4) * 16 + 8) / TEX_L, 1 - (py + (i >> 2) * 16 + 8) / TEX_H]; };
+  // un quadrilatère A, B (en bas), C, D (en haut), tourné vers n ; ses coordonnées de texture, coin par coin
+  const q4 = (L, P_, U, n) => {
+    const g = new THREE.BufferGeometry(), [a, b, c_] = P_, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c_[0] - a[0], vy = c_[1] - a[1], vz = c_[2] - a[2];
+    const face = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] > 0;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P_.flat()), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([...n, ...n, ...n, ...n]), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U.flat()), 2)); g.setIndex(face ? [0, 1, 2, 2, 1, 3] : [0, 2, 1, 2, 3, 1]); L.push(g);
+  };
+  const plat = (L, xa, za, xb, zb, y, uv) => q4(L, [[xa, y, za], [xb, y, za], [xa, y, zb], [xb, y, zb]], [uv, uv, uv, uv], [0, 1, 0]);
+  // les quatre pans : [départ, direction, longueur, vers le dedans, décalage de la bande]
+  const PANS = [[[x1 + D, z1 + D], [-1, 0], x1 - x0 + 2 * D, [0, 0, -1], 0.0], [[x0 - D, z1 + D], [0, -1], z1 - z0 + 2 * D, [1, 0, 0], 0.37],
+    [[x0 - D, z0 - D], [1, 0], x1 - x0 + 2 * D, [0, 0, 1], 0.71], [[x1 + D, z0 - D], [0, 1], z1 - z0 + 2 * D, [-1, 0, 0], 0.18]];
+  for (const [[sx, sz], [dx, dz], Lg, n, ph] of PANS) {
+    const pt = (s, y, r = 0) => [sx + dx * s + n[0] * r, y, sz + dz * s + n[2] * r];
+    for (let s = 0, u = ph; s < Lg - 1e-6;) {
+      const l = Math.min((1 - u) * VUE.M, Lg - s), u1 = u + l / VUE.M;
+      q4(G, [pt(s, VUE.Y0), pt(s + l, VUE.Y0), pt(s, VUE.Y0 + VUE.H), pt(s + l, VUE.Y0 + VUE.H)], [uvCase('vue', u, 0), uvCase('vue', u1, 0), uvCase('vue', u, 1), uvCase('vue', u1, 1)], n);
+      // (la lanterne de cette bande, si elle tombe dans le morceau, et sa flaque sur le pré)
+      const ul = (VUE.LAMPE - 0.74) / VUE.M;
+      if (ul >= u && ul <= u1) {
+        const sl = s + (ul - u) * VUE.M, nu = nuance(NU.lanterne);
+        q4(N, [pt(sl - 0.26, 5.2, 0.05), pt(sl + 0.26, 5.2, 0.05), pt(sl - 0.26, 5.36, 0.05), pt(sl + 0.26, 5.36, 0.05)], [nu, nu, nu, nu], n);
+        q4(N, [pt(sl - 4, 0.01, 0.1), pt(sl + 4, 0.01, 0.1), pt(sl - 4, 0.01, 6.5), pt(sl + 4, 0.01, 6.5)], [uvCase('halo', 0.08, 0.08), uvCase('halo', 0.92, 0.08), uvCase('halo', 0.08, 0.92), uvCase('halo', 0.92, 0.92)], [0, 1, 0]);
+      }
+      s += l; u = u1 >= 1 - 1e-6 ? 0 : u1;
+    }
+    // le ciel, au-dessus : la rangée du haut de la bande, étirée
+    const zen = uvCase('vue', 0.5, 1);
+    q4(G, [pt(0, VUE.Y0 + VUE.H), pt(Lg, VUE.Y0 + VUE.H), pt(0, VUE.HAUT), pt(Lg, VUE.HAUT)], [zen, zen, zen, zen], n);
+  }
+  // le sol : au nord et au sud sur toute la largeur, à l'est et à l'ouest entre les deux ; [de, à, nuance] depuis le mur
+  const Y_SOL = -0.02, bandes = sud => (sud ? [[0.2, 2.5, NU.beton], [2.5, 12.5, NU.enrobe], [12.5, D, NU.herbe]] : [[0.2, 2, NU.beton], [2, 8.5, NU.enrobe], [8.5, D, NU.herbe]]);
+  for (const [a, b, i] of bandes(true)) plat(G, x0 - D, z1 + a, x1 + D, z1 + b, Y_SOL, nuance(i));
+  for (const [a, b, i] of bandes(false)) { plat(G, x0 - D, z0 - b, x1 + D, z0 - a, Y_SOL, nuance(i)); plat(G, x1 + a, z0 - 0.2, x1 + b, z1 + 0.2, Y_SOL, nuance(i)); plat(G, x0 - b, z0 - 0.2, x0 - a, z1 + 0.2, Y_SOL, nuance(i)); }
+  // le parking du sud : les places marquées, trois voitures garées le nez vers le bâtiment
+  const teinter = (g, f) => { const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) { const [u, v] = nuance(typeof f === 'function' ? f(k >> 2) : f); uv.setXY(k, u, v); } G.push(g); };
+  const zp = z1 + 8.4;
+  for (let x = x0 + 1.5; x < x1 - 1; x += 2.5) teinter(new THREE.PlaneGeometry(0.1, 5).rotateX(-Math.PI / 2).translate(x, Y_SOL + 0.008, zp), NU.blanc);
+  [[3, 0, 0.1], [6, 1, -0.15], [8, 2, 0.05]].forEach(([place, coul, dz]) => {
+    const cx = x0 + 1.5 + (place + 0.5) * 2.5, cz = zp + dz, k0 = NU.autos[coul], caisse = f => (f === 2 || f === 1 || f === 4 ? k0 : k0 + 1);
+    teinter(new THREE.BoxGeometry(1.76, 0.62, 4.25).translate(cx, 0.61, cz), caisse); teinter(new THREE.BoxGeometry(1.6, 0.52, 2.2).translate(cx, 1.18, cz + 0.35), caisse);
+    for (const s_ of [-1, 1]) { teinter(new THREE.BoxGeometry(0.02, 0.36, 1.9).translate(cx + s_ * 0.8, 1.2, cz + 0.35), NU.vitre); teinter(new THREE.BoxGeometry(1.42, 0.36, 0.02).translate(cx, 1.2, cz + 0.35 + s_ * 1.1), NU.vitre); }
+    for (const sx of [-0.8, 0.8]) for (const sz of [-1.35, 1.35]) teinter(new THREE.CylinderGeometry(0.31, 0.31, 0.2, 10).rotateZ(Math.PI / 2).translate(cx + sx, 0.31, cz + sz), NU.pneu);
+  });
+  const mesh = (L, nom) => { const m = new THREE.Mesh(fusion(L), new THREE.MeshBasicMaterial({ map: tex })); m.name = nom; m.matrixAutoUpdate = false; m.visible = false; m.frustumCulled = false; return m; };
+  return [mesh(G, 'vue Solumatic'), mesh(N, 'vue de nuit Solumatic')];
+}
 // Les panneaux texturés : affiches (éclairées comme la pièce) et écrans (lumineux : écrans, dalles lumineuses, voyants).
 // [{ zone, x, y, z, rot, w, h, bas }] : un rectangle tourné de rot autour de la verticale (bas : posé à plat, tourné vers
 // le bas, une dalle du faux plafond). Mémoire : une texture de 1024 x TEX_H, peinte après le démarrage, quand le navigateur
@@ -543,7 +651,7 @@ export function panneauxSolumatic(affiches, ecrans) {
   };
   const ecr = maillage(ecrans, new THREE.MeshBasicMaterial({ map: tex }), 'écrans Solumatic');
   ecr.userData.tex = tex;
-  return [maillage(affiches, new THREE.MeshLambertMaterial({ map: tex }), 'affiches Solumatic'), ecr];
+  return [maillage(affiches, new THREE.MeshLambertMaterial({ map: tex }), 'affiches Solumatic'), ecr, ...vueDehors(tex)];
 }
 
 /* ---------------------------------------------------------------- l'intérieur
@@ -614,6 +722,7 @@ export function interieurSolumatic() {
   /* -- la lumière, pièce par pièce (modeles.js : definirInterieur ; une pièce n'est éclairée que par ses lampes) : des
      dalles lumineuses de 60 cm dans la trame du faux plafond, une lampe du shader sous chacune ; les couloirs, le reste */
   const pieces = [], lampes = [];
+  for (const k in BITS) delete BITS[k];
   const dalleLED = (x, z) => {
     const X_ = (Math.floor(x / 0.6) + 0.5) * 0.6, Z_ = (Math.floor(z / 0.6) + 0.5) * 0.6;
     G.push(B(0.6, 0.014, 0.6, ALU, X_, HP - 0.007, Z_)); affiche('led', X_, HP - 0.015, Z_, 0, 0.55, 0.55, true, true);
@@ -623,16 +732,36 @@ export function interieurSolumatic() {
   const spot = (x, z) => { G.push(C(0.15, 0.15, 0.012, 20, '#f2f2ef', x, HP - 0.006, z)); affiche('spot', x, HP - 0.013, z, 0, 0.21, 0.21, true, true); return [x, LAMPE_Y, z]; };
   // une réglette fluorescente en saillie sous le faux plafond (le plateau téléphonique ; photo) : le boîtier, le diffuseur
   const reglette = (x, z) => { G.push(B(1.28, 0.07, 0.15, '#eeeeeb', x, HP - 0.035, z)); affiche('led', x, HP - 0.0705, z, 0, 1.2, 0.1, true, true); return [x, LAMPE_Y, z]; };
-  const eclairer = (q, nx, nz, f = dalleLED) => {
+  const eclairer = (nom, nx, nz, f = dalleLED) => {
+    const q = P[nom];
     const L = [];
     for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) L.push(f(q.x0 + (i + 0.5) * (q.x1 - q.x0) / nx, q.z0 + (k + 0.5) * (q.z1 - q.z0) / nz));
-    pieces.push({ x0: q.x0 - 0.04, x1: q.x1 + 0.04, z0: q.z0 - 0.04, z1: q.z1 + 0.04, lampes: L });
+    // (contre un mur du dehors, la pièce va jusqu'au fond de ses embrasures : le volet et le châssis sont éclairés par elle)
+    const bord = (v, lim, s_) => (Math.abs(v - lim) < 0.2 ? v + s_ * 0.5 : v + s_ * 0.04);
+    pieces.push({ nom, bit: BITS[nom] = pieces.length, x0: bord(q.x0, x0, -1), x1: bord(q.x1, x1, 1), z0: bord(q.z0, z0, -1), z1: bord(q.z1, z1, 1), lampes: L, jours: [] });
   };
   for (const [k, nx, nz, f] of [['atelier', 3, 3, reglette], ['soleil', 3, 3], ['atlas', 3, 3], ['hall', 2, 1, spot], ['mars', 2, 3], ['terre', 2, 1], ['venus', 2, 1], ['mercure', 4, 2],
-    ['neptune', 1, 2], ['uranus', 2, 2], ['saturne', 2, 3], ['jupiter', 2, 5], ['sanit1', 1, 1], ['sanit2', 1, 1], ['sanit3', 1, 1], ['moyens', 2, 1]]) eclairer(P[k], nx, nz, f);
+    ['neptune', 1, 2], ['uranus', 2, 2], ['saturne', 2, 3], ['jupiter', 2, 5], ['sanit1', 1, 1], ['sanit2', 1, 1], ['sanit3', 1, 1], ['moyens', 2, 1]]) eclairer(k, nx, nz, f);
   // les couloirs : le long de leur milieu
   const cE = (X(4.77) + X(6.7)) / 2, cO = (X(13.72) + X(15.62)) / 2, cH = (Z(6.2) + Z(8.15)) / 2, cB = (Z(19.7) + Z(21.5)) / 2;
   for (const [x, z] of [[X(8.5), cH], [X(11.6), cH], [cE, cH], [cE, Z(11)], [cE, Z(14.2)], [cE, Z(17.4)], [cE, cB], [X(9.5), cB], [X(12.5), cB], [cO, cB], [cO, Z(17.4)], [cO, Z(14)], [cO, Z(10.6)], [(X(15.62) + X(16.95)) / 2, Z(20.2)]]) lampes.push(spot(x, z));
+  // (01/01/2027) les veilleuses des couloirs, quand tout est éteint : quatre lampes faibles sur leur propre interrupteur
+  for (const [x, z] of [[cE, cH], [cE, cB], [cO, cB], [cO, Z(14)]]) lampes.push([x, LAMPE_Y, z, 0.3, BIT_VEILLE]);
+  /* -- (01/01/2027) le jour par les fenêtres (modeles.js : definirInterieur, vie) : une source juste derrière chaque vitre, au
+     milieu de ce que son volet laisse ouvert, d'autant plus forte que l'ouverture est grande ; elle va à la pièce qu'elle
+     éclaire (les couloirs et l'entrée : le reste). Son cinquième nombre : 1 si la façade voit le soleil (le sud et l'ouest :
+     modeles.js SOLEIL), la classe Solumatic en tire sa couleur selon l'heure. Un volet baissé ne donne rien. */
+  const jours = [];
+  {
+    const source = (m, p_, l, ya, yb) => {
+      const ns = m === 's' || m === 'n', c = { s: z1, n: z0, e: x1, o: x0 }[m], n = m === 's' || m === 'e' ? 1 : -1; // n : vers le dehors
+      const x = ns ? p_ : c + n * 0.25, z = ns ? c + n * 0.25 : p_, xi = ns ? p_ : c - n * 0.7, zi = ns ? c - n * 0.7 : p_;
+      const S_ = [x, (ya + yb) / 2, z, +(1.15 * Math.pow(l * (yb - ya), 0.6)).toFixed(2), m === 's' || m === 'o' ? 1 : 0];
+      (pieces.find(q => xi > q.x0 && xi < q.x1 && zi > q.z0 && zi < q.z1) || { jours }).jours.push(S_);
+    };
+    FENETRES.forEach(([m, p_, l, g], i) => { const k = VOLETS[i]; if (k > 0.95) return; if (g === 'baie') source(m, p_, l, 0.1, BAIE.h); else source(m, p_, l, FEN.y0, FEN.y1 - (FEN.y1 - FEN.y0) * k); });
+    source('s', PORTE_ATLAS.x, PORTE_ATLAS.l, 0.1, PORTE_ATLAS.h);
+  }
 
   /* -- les détails du plafond et des murs : détecteurs de fumée, cassettes de clim, grilles de ventilation, interrupteurs,
      prises, thermostats, blocs de secours, extincteurs, horloges */
@@ -1030,6 +1159,13 @@ export function interieurSolumatic() {
       bx(r, EST, 0.58, 0.345, 0.02, '#101215', 0, 1.3, 0.138); quad(r, EST, 'borne', 0, 1.3, 0.1495, 0.54, 0.304, true);
       bx(r, EST, 0.5, 0.025, 0.2, '#3a3d43', 0, 0.98, 0.22); bx(r, EST, 0.3, 0.012, 0.12, '#f4f3ef', -0.05, 0.998, 0.23);
       emprise(r, EST, 0.7, 0.34, 0, 0.17); VIE.borne = { x: xw + 0.75, z: zb, bx: xw + 0.15, bz: zb }; }
+    // (01/01/2027, l'audit : « des colis et du courrier à l'entrée ») la livraison du matin, entre la trottinette et l'armoire :
+    // trois cartons (leur bande adhésive, leur étiquette), une enveloppe à bulles et le courrier posés dessus
+    { const cx = q.x0 + 4.05, cz_ = zf + 0.32, K = '#b08a5a', K2 = '#a37b4f', RUB = '#d9c9a3';
+      const carton = (x, y, z, w, h, d, ry, c_) => { const g = [B(w, h, d, c_, 0, h / 2, 0), B(w + 0.004, 0.003, 0.05, RUB, 0, h + 0.0015, 0), B(0.05, h * 0.3, 0.003, RUB, 0, h * 0.86, d / 2 + 0.002), B(0.16, 0.1, 0.003, '#f4f3ef', w * 0.2, h * 0.5, d / 2 + 0.002)]; for (const o of g) G.push(o.rotateY(ry).translate(x, y, z)); };
+      carton(cx - 0.22, 0.02, cz_, 0.56, 0.38, 0.4, 0.06, K); carton(cx + 0.42, 0.02, cz_ + 0.04, 0.44, 0.3, 0.34, -0.12, K2); carton(cx - 0.2, 0.4, cz_ - 0.02, 0.4, 0.26, 0.3, -0.2, K2);
+      G.push(B(0.3, 0.03, 0.22, '#d8b24a').rotateY(0.3).translate(cx + 0.42, 0.335, cz_ + 0.04), B(0.23, 0.012, 0.16, '#f4f3ef').rotateY(-0.1).translate(cx + 0.4, 0.356, cz_ + 0.05), B(0.22, 0.004, 0.11, '#e9e4d6').rotateY(0.5).translate(cx + 0.43, 0.364, cz_ + 0.03));
+      VIE.colis = col(cx - 0.55, zf, cx + 0.68, cz_ + 0.28); }
     VIE.entree = { x: q.x1 - 1.0, z: ENTREE.z, h: OUEST };
   }
 
@@ -1380,7 +1516,10 @@ export function interieurSolumatic() {
   }
 
   VIE.babyfoot = babyfoot; VIE.boites = boites; VIE.tournees = tournees;
-  const lumiere = { couleur: [1.0, 0.97, 0.93], force: 1.25, portee: 0.17, fond: [0.6, 0.6, 0.59], relief: true, allumage: true }; // (allumage : éteintes quand le bureau est vide, la classe Solumatic)
+  // (01/01/2027 : vie. Chaque pièce a son interrupteur, un bit de UNI.uLampes, que la classe Solumatic écrit tant qu'on voit
+  // l'intérieur ; les lampes modèlent ce qu'elles éclairent ; le jour entre par les fenêtres et suit l'heure, table)
+  const lumiere = LUMIERE = { vie: true, table: {}, bit: BIT_COULOIRS, couleur: [1.0, 0.97, 0.93], force: 1.3, portee: 0.17, jour: JOUR_CIEL[0], porteeJ: 0.1, jours, fond: FOND[0], fondNuit: [0.1, 0.104, 0.114], rebond: 0.24 };
+  LUMIERE_PIECES = pieces;
   return { geos: G, vitres: V, boites, tournees, murs, portes, pieces, lampes, lumiere, affiches, ecrans, gens, babyfoot };
 }
 
@@ -1531,6 +1670,14 @@ class Grille {
    l'autre à quelques minutes près ; à midi, certains déjeunent à Mars, les autres sortent ; Vanessa aussi, tous les jours
    (Teddy, 01/12/2026 : elle n'est plus en freelance certains jours, elle fait la facturation). Romane arrive la première,
    vers 7 h 45, et fume devant l'entrée jusque vers 8 h 15 ; elle ressort fumer vers 10 h 30 et après le déjeuner. */
+// ceux qui déjeunent à Mars : Romane, puis ceux que leur tirage y met, huit en tout (autant que de chaises, VIE.repas)
+let A_MARS = null;
+const MARS = () => {
+  if (A_MARS) return A_MARS;
+  A_MARS = new Set(['romane']);
+  for (const e of EQUIPE) { if (A_MARS.size >= 8) break; if (['thomas', 'teddy', 'romane'].includes(e.id)) continue; const rb = hasard(graine(e.id)); rb(); rb(); if (rb() < 0.55) A_MARS.add(e.id); }
+  return A_MARS;
+};
 const graine = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const HORAIRE = {};
 function horaire(e, jour) {
@@ -1538,13 +1685,16 @@ function horaire(e, jour) {
   if (HORAIRE[cle]) return HORAIRE[cle];
   const [o, f] = HORAIRES.solumatic, rb = hasard(graine(e.id)), rj = hasard(graine(e.id) ^ Math.imul(jour + 1, 7919)), j = () => (rj() - 0.5) * 8;
   let arrivee = 8 * 60 + rb() * 75 + j(), depart = 17 * 60 + rb() * 105 + j();
-  const mars = rb() < 0.55 && !['thomas', 'teddy'].includes(e.id), m0 = 12 * 60 + rb() * 30 + j(), midi = [m0, m0 + (mars ? 40 + rb() * 15 : 55 + rb() * 25)];
+  // (01/01/2027, l'audit : trois déjeunaient à leur poste, Mars n'a que huit chaises : les huit premiers du tirage y
+  // mangent, les autres sortent ; le tirage lui-même ne bouge pas, les heures de chacun non plus)
+  const mars = rb() < 0.55 && MARS().has(e.id), m0 = 12 * 60 + rb() * 30 + j(), midi = [m0, m0 + (mars ? 40 + rb() * 15 : 55 + rb() * 25)];
   const pauses = [];
   if (e.id === 'romane') {
     arrivee = 7 * 60 + 45 + j() / 1.6; depart = 17 * 60 + 30 + j(); midi[0] = 12 * 60 + 20 + j() / 2; midi[1] = 13 * 60 + j() / 2;
     pauses.push([arrivee, 8 * 60 + 15 + j() / 2], [10 * 60 + 30 + j(), 10 * 60 + 41 + j()], [midi[1] + 4, midi[1] + 14]);
   }
   return (HORAIRE[cle] = { arrivee: Math.max(o, arrivee), depart: Math.min(f, depart), midi, repas: e.id === 'romane' || mars ? 'mars' : 'dehors', pauses });
+  // (romane : ses heures sont fixées plus haut)
 }
 // où doit être e à la minute m du jeu : 'absent', 'poste' (dedans, à son poste ou ailleurs dans les bureaux), 'repas' (à
 // Mars, à table), 'fume' (dehors, devant l'entrée)
@@ -1598,7 +1748,8 @@ export class Solumatic {
     this.P = P; this.V = VIE; this.tAct = 15; this.tVoix = 0; this.mPrec = null; this.tH = 0; this.tFume = 0;
     this.enCreation = null; this.attenteCh = []; this.cherche = null; this.ligneFerme = null;
     const h = c.hud;
-    this.etq = { entrer: h.action('Entrer chez Solumatic'), sortir: h.action('Sortir') };
+    this.etq = { entrer: h.action('Entrer chez Solumatic'), sortir: h.action('Sortir'), parler: h.action('Parler') };
+    this.proche = null; // (celui à qui l'on peut parler : parler)
     // (31/12/2026) ce qu'on fait dedans : la borne, l'écran qui montre le jeu, la visite (solumatic-visite.js)
     this.accueil = new AccueilSolu(this, { borne: VIE.borne, ecran: VIE.ecranJeu, babyfoot: VIE.babyfoot, accueil: { x: VIE.borne.x + 0.55, z: VIE.borne.z + 1.0 }, arrets: VIE.cibles });
     this.etiquettes = [...Object.values(this.etq), ...this.accueil.etiquettes];
@@ -1637,8 +1788,8 @@ export class Solumatic {
       const ax = P[o + 6] - P[o], ay = P[o + 7] - P[o + 1], az = P[o + 8] - P[o + 2], bx = P[o + 3] - P[o], by = P[o + 4] - P[o + 1], bz = P[o + 5] - P[o + 2];
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       const zone = zoneDe(i);
-      if (zone === 'led' || zone === 'spot') { D.push([o, nx, ny, nz]); continue; } // une dalle lumineuse, un spot, une réglette : avec les lampes
-      if (COMMUNS.has(zone)) { D.push([o, nx, ny, nz]); continue; } // les télés, la file d'appels, l'accueil : éteints avec les lampes
+      if (zone === 'led' || zone === 'spot') { D.push([o, nx, ny, nz, this.piece(cx, cz) || 'couloirs']); continue; } // une dalle lumineuse, un spot, une réglette : avec les lampes de sa pièce
+      if (COMMUNS.has(zone)) { D.push([o, nx, ny, nz, 'communs']); continue; } // les télés, la file d'appels, l'accueil : éteints quand il n'y a plus personne
       if (zone === 'baes' || zone === 'horloge' || cy < 0.7 || cy > 1.45 || Math.abs(ny) > 0.3) continue; // (les blocs de secours restent allumés)
       let best = null, bd = 0.95;
       for (const q of postes) { const d = Math.hypot(cx - q.x, cz - q.z); if (d < bd && (q.px - cx) * nx + (q.pz - cz) * nz > 0) { bd = d; best = q; } }
@@ -1654,12 +1805,25 @@ export class Solumatic {
     };
     // (le voile des dalles et des écrans communs : une dalle éteinte, gris bleuté dans la pénombre ; l'écran, presque noir)
     this.voileE = voile(E, '#0c0f14', 'écrans éteints'); this.voileD = voile(D, '#22252b', 'dalles et télés éteintes');
-    this.voileD.visible = false;
+    // (01/01/2027 : pièce par pièce, eclairage ; une dalle allumée a son voile replié)
+    this.dallesDe = {}; this.dallesOn = {}; this.masque = null; D.forEach((d, k) => (this.dallesDe[d[4]] = this.dallesDe[d[4]] || []).push(k));
+    this.vue = it.children.find(o => o.name === 'vue Solumatic'); this.vueN = it.children.find(o => o.name === 'vue de nuit Solumatic');
     E.forEach((e, k) => (this.ecransDe[e[4]] = this.ecransDe[e[4]] || []).push(k));
     this.allumes = {}; // (l'écran de chacun, allumé ou non : refait seulement quand ça change)
   }
+  // (01/01/2027, l'audit : à table, au café, on gardait son casque-micro) le casque ne se porte qu'assis à son poste : ses
+  // triangles sont au bout de l'index du personnage (perso.js assembler, userData.fin), la plage de dessin les laisse
+  casques() {
+    for (const g of this.gens) {
+      if (!g.casque) continue;
+      const geo = g.p.m.maillage.geometry, n = geo.userData.fin || 0, porte = g.mode === 'assis' && g.siege === g.home;
+      if (!n || g.porteCasque === porte) continue;
+      g.porteCasque = porte; geo.setDrawRange(0, porte ? Infinity : geo.index.count - n);
+    }
+  }
   // les écrans de qui est là s'allument (leur voile replié), les autres s'éteignent ; les lampes, s'il y a quelqu'un
   majEcrans() {
+    this.casques();
     if (!this.voileE) return;
     const pos = this.voileE.geometry.attributes.position, A = pos.array, V = this.voileE.userData.vrai;
     let change = false;
@@ -1676,6 +1840,7 @@ export class Solumatic {
   grilleDe(boites, tournees, marge, pas) { return new Grille(boites, tournees, marge, pas); }
   get bords() { return SOLU; }
   get visee() { return VISEE; } // (essais)
+  get bits() { return { ...BITS, couloirs: BIT_COULOIRS, veille: BIT_VEILLE }; } get lumiere() { return LUMIERE; } // (essais : les interrupteurs, la lumière)
   get peint() { return PEINT; } get txt() { return TXT; } get cases() { return CASES; } // (essais : ce qui est écrit sur la texture)
   // le chemin d'un point à un autre (essais : marge, la largeur de qui marche ; pas, la finesse de la grille)
   chemin(ax, az, bx, bz, marge, pas) { if (marge == null) return this.grille.chemin(ax, az, bx, bz); const k = marge + ':' + pas; this._gs = this._gs || {}; return (this._gs[k] = this._gs[k] || new Grille(VIE.boites, VIE.tournees, marge, pas)).chemin(ax, az, bx, bz); }
@@ -1733,6 +1898,7 @@ export class Solumatic {
   agir() {
     if (this.porteDedans) { this.passer(false); return true; }
     if (this.dedans && this.accueil.agir()) return true;
+    if (this.dedans && this.proche && this.etq.parler.vu) { this.parler(this.proche); return true; }
     if (this.porteDehors) {
       if (this.ouverte) { this.taireFerme(); this.passer(true); }
       else if (!this.ligneFerme) {
@@ -1742,6 +1908,17 @@ export class Solumatic {
       return true;
     }
     return false;
+  }
+  /* -- (01/01/2027) « Parler à Romane » : près de quelqu'un d'assis ou de debout (pas en marche, pas la guide pendant sa visite),
+     quand rien d'autre n'est proposé. Il nous regarde (attitude) et répond : la première fois il se présente (son métier,
+     TXT.presente), ensuite ses répliques de rôle ; en ligne au casque, il fait patienter. Une bulle à la fois (tBulle). */
+  parler(g) {
+    const c = this.c, j = c.jeu.joueur.pos, L = TXT[g.role] || TXT.bonjour;
+    const l = g.parle ? TXT.enLigne[g.nParle % TXT.enLigne.length] : g.nParle === 0 || g.presente !== true ? TXT.presente(g.e) : L[g.i++ % L.length];
+    if (!g.parle) g.presente = true; g.nParle++;
+    const dur = Math.max(2.8, 1.2 + l.length * 0.052);
+    g.tParle = 45; this.tBulle = dur + 0.5; g.p.regard = this.vers(g, j.x, 1.6, j.z); if (g.mode === 'debout') g.p.saluer();
+    c.hud.bulle(g.etq, `${g.e.prenom} : ${l}`, dur);
   }
   taireFerme() {
     const H = this.c.hud, l = this.ligneFerme; this.ligneFerme = null;
@@ -1771,9 +1948,60 @@ export class Solumatic {
   voir() {
     this.c.monde.vitresSolu.material.color.set('#d9e6ef').lerp(NUIT_VITRE.set('#1c2536'), UNI.uNuit.value);
     const m = this.c.monde, d = this.dedans;
+    // (01/01/2027) dedans, les vitres laissent voir le dehors (vueDehors) ; par la porte ouverte, de dehors, elles restent
+    // des vitres ; la lumière du jour et la vue suivent l'heure et le temps
+    m.vitresSolu.visible = !d; if (this.vue) this.vue.visible = d; this.jour();
     m.toitSolu.visible = !d;
     m.interieurSolu.visible = d || this.porte.rotation.y > 0.01;
     for (const g of this.gens) g.p.m.groupe.visible = g.mode !== 'cache' && (g.dehors ? !d : d);
+  }
+  /* -- (01/01/2027) le jour : la couleur des sources des fenêtres et du fond selon l'heure (clair de 10 h 30 à 14 h 30, doré
+     le matin et en fin d'après-midi : UNI.uDore) et le temps (un ciel voilé : ETAT.voile), récrite dans la table des
+     intérieurs quand elle change (modeles.js jourInterieur ; la nuit, le shader les éteint lui-même) ; la vue par les
+     fenêtres, de la même teinte, jusqu'à la nuit (VUE.NUIT), où les lanternes s'allument */
+  jour() {
+    const d = UNI.uDore.value, n = UNI.uNuit.value, v = Math.max(0, Math.min(1, (ETAT.voile - 0.25) / 0.75)), mel = (A, k) => [0, 1, 2].map(i => (A[0][i] + (A[1][i] - A[0][i]) * d) * k);
+    const ciel = mel(JOUR_CIEL, 1 - 0.25 * v), soleil = mel(JOUR_SOLEIL, 1 - 0.55 * v);
+    if (v > 0) for (let i = 0; i < 3; i++) soleil[i] += (ciel[i] - soleil[i]) * 0.6 * v; // (voilé : le soleil ne se distingue plus du ciel)
+    jourInterieur(LUMIERE.table, mel(FOND, 1 - 0.12 * v), p => (p[4] ? soleil : ciel));
+    if (!this.vue) return;
+    const k = 1 - 0.22 * v, N = VUE.NUIT;
+    const J = [(1 + 0.05 * d) * k, (1 - 0.13 * d) * k, (1 - 0.36 * d) * k]; this.vue.material.color.setRGB(J[0] + (N[0] - J[0]) * n, J[1] + (N[1] - J[1]) * n, J[2] + (N[2] - J[2]) * n);
+    this.vueN.visible = this.dedans && n > 0.985;
+    // (une dalle éteinte : un diffuseur blanc au jour, gris bleuté dans la pénombre)
+    if (this.voileD) this.voileD.material.color.set('#c4c7cb').lerp(NUIT_VITRE.set('#22252b'), n);
+  }
+  /* -- (01/01/2027) les lampes, pièce par pièce (l'audit : « bureaux vides mais allumés ») : une pièce s'allume quand quelqu'un
+     y est (l'équipe, le joueur) et s'éteint une demi-minute après le dernier ; une pièce sans jour (aucune fenêtre, ou ses
+     volets baissés) et les couloirs restent allumés tant qu'il y a quelqu'un dans le bâtiment ; vide, des veilleuses.
+     masque : un bit par pièce (BITS), écrit dans UNI.uLampes tant qu'on voit l'intérieur (la maison du domaine fait de même
+     avec le sien, maison.js : les deux ne se voient jamais ensemble) ; loin, UNI.uLampes garde lum, de 0 à 1, comme avant.
+     Les dalles lumineuses de chaque pièce suivent (leur voile replié), un déclic quand c'est la pièce où l'on est. */
+  eclairage(dt) {
+    const c = this.c, j = c.jeu.joueur, ici = this.dedans ? this.piece(j.pos.x, j.pos.z) || 'couloirs' : null, la = this.lum > 0.5;
+    // (quatre fois par seconde : un détecteur de présence n'est pas plus vif)
+    if ((this.tEcl = (this.tEcl || 0) + dt) < 0.25 && this.masque != null) { if (this.vu) UNI.uLampes.value = this.masque; return; }
+    dt = this.tEcl; this.tEcl = 0;
+    const T_ = this.tLampe || (this.tLampe = {}); let m = 0;
+    for (const k in BITS) T_[k] = Math.max(0, (T_[k] || 0) - dt);
+    for (const g of this.gens) { if (g.mode === 'cache' || g.dehors) continue; const q = g.p.assis ? g.p.m.groupe.position : g.p.pos, k = this.piece(q.x, q.z); if (k) T_[k] = 30; }
+    if (ici && ici !== 'couloirs') T_[ici] = 30;
+    for (const q of LUMIERE_PIECES) if (la && (T_[q.nom] > 0 || !q.jours.length)) m |= 1 << q.bit;
+    m |= 1 << (la ? BIT_COULOIRS : BIT_VEILLE);
+    if (m !== this.masque) {
+      const avant = this.masque; this.masque = m;
+      if (this.voileD) {
+        const pos = this.voileD.geometry.attributes.position, A = pos.array, V = this.voileD.userData.vrai;
+        for (const k in this.dallesDe) {
+          const on = k === 'communs' ? la : (m >> (k === 'couloirs' ? BIT_COULOIRS : BITS[k]) & 1) === 1;
+          if (this.dallesOn[k] === on) continue; this.dallesOn[k] = on;
+          for (const i of this.dallesDe[k]) for (let v = 0; v < 4; v++) for (let a = 0; a < 3; a++) A[i * 12 + v * 3 + a] = on ? V[i * 12 + a] : V[i * 12 + v * 3 + a];
+        }
+        pos.needsUpdate = true;
+      }
+      if (ici && avant != null && c.son && c.son.tic && ((avant ^ m) >> (ici === 'couloirs' ? BIT_COULOIRS : BITS[ici]) & 1)) c.son.tic(0.7, true);
+    }
+    if (this.vu) UNI.uLampes.value = this.masque;
   }
   // Une personne de plus (dans l'ordre : Romane d'abord) ; son apparence, tirée d'après son nom (textes.js : EQUIPE). En
   // approchant, une étape par image (perso.js : persoPas, neuf étapes de 0,25 ms en moyenne) ; d'un coup (fini) en entrant.
@@ -1802,7 +2030,7 @@ export class Solumatic {
     this.enCreation = null;
     const { s, e, o } = C, p = new Pieton(r.value);
     const g = { p, s, e, id: e.id, role: e.role, etq: this.c.hud.etiquette('', 'bulle'), tParle: 0, i: this.n, ph: this.n * 1.7, t: this.rnd() * 8, vu: true, dtA: 0,
-      mode: 'cache', etat: 'absent', dehors: false, casque: o.casque, home: { x: s.x, z: s.z, h: s.h, clavier: s.clavier, lever: VIE.postes[e.id].lever }, tApp: 5 + this.rnd() * 20, parle: false,
+      mode: 'cache', etat: 'absent', dehors: false, casque: o.casque, porteCasque: true, nParle: 0, presente: false, home: { x: s.x, z: s.z, h: s.h, clavier: s.clavier, lever: VIE.postes[e.id].lever }, tApp: 5 + this.rnd() * 20, parle: false,
       siege: null, tache: null, trajet: null, tr: null, ecran: -1, ap: o, pause: false, mains: null, cote: 0, rg: null }; // (pause : la guide de la visite attend qu'on la rejoigne) // (ap : son apparence, pour les essais)
     p.m.groupe.visible = false; this.c.scene.add(p.m.groupe); this.c.garder(p.m.groupe); this.gens.push(g); this.n++;
     if (e.id === 'romane') this.romane = g;
@@ -1952,6 +2180,7 @@ export class Solumatic {
   horaires(sauter = false) {
     const m = this.c.jeu.minutes, nat = !sauter && this.dedans && this.mPrec != null && m - this.mPrec >= 0 && m - this.mPrec < 3;
     this.mPrec = m;
+    if (sauter) this.tLampe = null; // (un saut dans le temps : les minuteries des lampes repartent de qui est là)
     for (const g of this.gens) {
       const v = etatVoulu(g.e, m);
       if (sauter && g.tache && g.tache.type === 'sortir') { this.placerSelon(g, v); continue; } // (on revient : il est parti)
@@ -2034,12 +2263,13 @@ export class Solumatic {
     h.placer(this.etq.entrer, L.seuil.x + 0.3, 2.6, L.seuil.z, dehors);
     h.placer(this.etq.sortir, L.seuil.x - 0.5, 2.3, L.seuil.z, dedans);
     const vu = this.dedans || this.porte.rotation.y > 0.01;
-    if (vu !== this.vu) { this.vu = vu; this.voir(); }
+    if (vu !== this.vu) { this.vu = vu; this.voir(); if (!vu) UNI.uLampes.value = this.lum; } // (plus vu : UNI.uLampes rendu à sa valeur de loin, de 0 à 1)
     if ((this.tH -= dt) <= 0) { this.tH = 0.5; this.horaires(); }
     // les lampes : allumées tant que quelqu'un est dans le bâtiment (le dernier les éteint en partant), en une demi-seconde
     let la = this.dedans ? 1 : 0; for (const g of this.gens) if (g.mode !== 'cache' && !g.dehors) { la = 1; break; } // (entré seul, la nuit : on allume)
-    if (this.lum !== la) { this.lum = Math.abs(la - this.lum) < 0.02 ? la : this.lum + (la - this.lum) * Math.min(1, dt * 5); UNI.uLampes.value = this.lum; if (this.voileD) this.voileD.visible = this.lum < 0.5; }
-    if (this.dedans && this.img % 60 === 0) this.voir(); // (la nuit qui tombe, derrière les vitres)
+    if (this.lum !== la) { this.lum = Math.abs(la - this.lum) < 0.02 ? la : this.lum + (la - this.lum) * Math.min(1, dt * 5); if (!vu) UNI.uLampes.value = this.lum; }
+    this.eclairage(dt);
+    if (this.dedans && this.img % 60 === 0) this.voir(); // (la nuit qui tombe, derrière les vitres ; le jour qui tourne)
     // la porte s'est ouverte (Romane est arrivée, elle a la clé) : le « fermé » qu'on venait d'entendre n'a plus cours
     if (this.ligneFerme) { if (h.ligne !== this.ligneFerme && !h.file.includes(this.ligneFerme)) this.ligneFerme = null; else if (this.ouverte) this.taireFerme(); }
     if (!this.dedans) {
@@ -2048,12 +2278,17 @@ export class Solumatic {
       const e = c.jeu.auVolant ? c.jeu.tr.pos : c.jeu.joueur.pos;
       if (this.n < this.ordre.length && Math.hypot(e.x - (SOLU.x0 + SOLU.x1) / 2, e.z - (SOLU.z0 + SOLU.z1) / 2) < 60) this.creer(false);
       this.fumer(dt, t);
+      if (this.etq.parler.vu) h.placer(this.etq.parler, 0, 0, 0, false); this.proche = null;
       return dehors || dedans;
     }
     this.majAiguilles();
     this.vivre(dt, t);
     const acc = this.accueil.maj(dt);
-    return dehors || dedans || acc;
+    // « Parler à ... », au-dessus du plus proche, quand rien d'autre n'est proposé et que personne ne parle
+    const gP = this.dedans && libre && !acc && !dedans && this.tBulle <= 0 ? this.proche : null;
+    if (gP) { const q = gP.p.assis ? gP.p.m.groupe.position : gP.p.pos; if (this.nomParle !== gP.id) { this.nomParle = gP.id; h.libeller(this.etq.parler, TXT.parler(gP.e.prenom)); } h.placer(this.etq.parler, q.x, gP.p.assis ? 1.75 : 2.25, q.z, true); }
+    else if (this.etq.parler.vu) h.placer(this.etq.parler, 0, 0, 0, false);
+    return dehors || dedans || acc || !!gP;
   }
   // Romane devant l'entrée : elle fume, regarde qui passe, le salue ; la fumée (un filet au bout de la cigarette, une
   // bouffée de temps en temps)
@@ -2119,13 +2354,15 @@ export class Solumatic {
     this.chemins();
     this.planifier(dt); this.appels(dt);
     this.babyfoot(dt, t);
-    let voix = 0, bulle = false;
+    let voix = 0, bulle = false, proche = null, dProche = 1.9;
     for (const g of this.gens) {
       const p = g.p;
       if (g.mode === 'cache' || g.dehors) { if (g.etq.vu) h.placer(g.etq, 0, 0, 0, false); continue; }
       const gp = p.assis ? p.m.groupe.position : p.pos;
       if (revoir) this.revoir(g, gp, cam);
       const d = Math.hypot(j.x - gp.x, j.z - gp.z);
+      // (à qui parler : le plus proche, vu, assis ou debout ; il nous regarde déjà, attitude)
+      if (d < dProche && g.vu && (g.mode === 'assis' || g.mode === 'debout') && !g.tr && !(this.accueil.tour && this.accueil.tour.g === g)) { proche = g; dProche = d; }
       if (g.mode === 'marche') this.pas(g, dt, t, j);
       // s'asseoir, se lever : chaque image (0,6 s), vu ou pas (qui ne se voit plus finit d'un coup)
       else if (g.tr) { if (g.vu) this.transition(g, dt, t); else { g.tr.u = 1; this.transition(g, 0, t); } }
@@ -2152,6 +2389,7 @@ export class Solumatic {
       p.sync(dA, t + g.ph);
       if (g.mode === 'assis' && p.clavier && !g.parle && g.siege === g.home) { g.t -= dA; if (g.t <= 0 && d < 7) { g.t = 0.4 + this.rnd() * 1.6 / (CLAVIER[g.role] || 0.3); son.clavier(Math.max(0, 1 - d / 7)); } }
     }
+    this.proche = proche;
     // les voix étouffées au casque, les plateaux (audio.js)
     if ((this.tVoix -= dt) <= 0) { this.tVoix = 0.5 + this.rnd() * 0.9; if (voix > 0.05) son.voix?.(voix); }
   }
