@@ -1717,6 +1717,13 @@ vec3 nonPerturbedNormal = normal;
       // (la lumière du ciel, d'après son panorama : une face regardant le ciel clair du couchant n'est pas éclairée comme celle
       // qui regarde le bleu du nord ; la réduction la plus floue, comparée à la moyenne du ciel ; dehors seulement, cl_ton)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+// (01/01/2027) Les maisons blanches (blancs.js) : leur blanc un peu froid, réglé au soleil, multiplié par le bleu du ciel,
+// sortait lavande à l'ombre. Là où le soleil ne donne pas (ce que la face a reçu de lui, rapporté à sa couleur), la lumière
+// du ciel est réchauffée pour ces seules couleurs ; au soleil, rien ne change.
+if ( ( ( vMat > 0.5 && vMat < 1.5 ) || ( vMat > 29.5 && vMat < 30.5 ) ) && vColor.r > 0.7 && vColor.b > vColor.r * 1.035 ) {
+  float cl_so = dot( reflectedLight.directDiffuse, vec3( 0.333 ) ) / max( dot( diffuseColor.rgb, vec3( 0.333 ) ), 0.05 );
+  irradiance *= mix( vec3( 1.09, 1.015, 0.905 ), vec3( 1.0 ), smoothstep( 0.0, 0.2, cl_so ) );
+}
 #if CL_NIVEAU > 1
 if ( uPano > 0.5 ) {
   vec3 cl_nc = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;
