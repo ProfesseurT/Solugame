@@ -2393,7 +2393,7 @@ export class Solumatic {
       if (g.vu && d < 2.4 && g.tParle <= 0 && this.tBulle <= 0 && !c.gestes.actif && !bulle) {
         // (la bulle dure 3,2 s, plus son fondu : la suivante attend qu'elle soit partie, jamais deux à la fois)
         g.tParle = 45; this.tBulle = 3.7; bulle = true; if (g.mode === 'debout' && !(g.tache && g.tache.type === 'babyfoot')) p.saluer();
-        const l = (g.tache && g.tache.arrive && TXT[g.tache.type]) || TXT[g.role] || TXT.bonjour; h.bulle(g.etq, `${g.e.prenom} : ${l[g.i++ % l.length]}`, 3.2);
+        const l = (g.tache && g.tache.arrive && TXT[g.tache.type === 'visite' ? 'passage' : g.tache.type]) || TXT[g.role] || TXT.bonjour; h.bulle(g.etq, `${g.e.prenom} : ${l[g.i++ % l.length]}`, 3.2);
       }
       if (g.etq.vu) h.placer(g.etq, gp.x, p.assis ? 1.75 : 2.25, gp.z, g.vu);
       if (g.parle && g.vu && d < 9) voix = Math.max(voix, 1 - d / 9);

@@ -138,6 +138,7 @@ const parcours = await Promise.all([
   lancer(['scripts/essai.mjs', 'rivesud', '1280x720', 'rivesud']).then(r => ({ ...r, nom: 'la rive d\'en face (rivesud.js : le pont, la falaise, la voie verte, à pied et en conduite assistée)' })),
   ...['pied', 'facades', 'vehicules', 'train', 'quete', 'cout'].map(P => lancer(['scripts/essai.mjs', 'souterrain', '1280x720', 'souterrain-' + P], { PART: P }).then(r => ({ ...r, nom: 'les Caves du domaine : ' + P + ' (souterrain.js)' }))),
   lancer(['scripts/essai.mjs', 'livraisons-caves', '1280x720', 'livraisons-caves']).then(r => ({ ...r, nom: 'les livraisons des Caves (souterrain-livraisons.js : quatre voyages, le portail, la roche, quelqu\'un devant, le véhicule du joueur, le soir)' })),
+  lancer(['scripts/essai.mjs', 'bilan', '390x844', 'bilan']).then(r => ({ ...r, nom: 'le bilan du soir (la carte avant de dormir, jamais au milieu d\'une mission, le relevé du matin gardé)' })),
   lancer(['scripts/essai.mjs', 'libre', '1280x720', 'libre']).then(r => ({ ...r, nom: '« Rejoindre mon domaine » (le jeu libre, sa sauvegarde à part, les missions prises dans le téléphone)' })),
   lancer(['scripts/essai.mjs', 'chaisuivi', '1280x720', 'chaisuivi']).then(r => ({ ...r, nom: 'la caméra qui suit dans la halle du chai (chai.js, camera.js)' })),
   lancer(['scripts/essai.mjs', 'gps', '390x844', 'gps']).then(r => ({ ...r, nom: 'le GPS du téléphone (gps.js : la carte, la recherche, l\'itinéraire, la durée du trajet, le rappel)' })),

@@ -67,6 +67,7 @@ const PAS_ENCORE = [1440, 900]; // min : « pas encore », rappelé un jour plus
 const ESPACE = 90, OUVERTES = 3; // min entre deux tâches de réassort nouvelles ; ouvertes en même temps, au plus
 const INSISTE = 1440;    // min : une tâche de réassort laissée de côté, le bureau insiste (deux fois au plus)
 const GARDEES = 60;      // commandes gardées par client dans la sauvegarde, les plus récentes (nb les compte toutes)
+const H_PONT = 10 * 60;   // min : la fiche de l'Auberge du Moulin ouverte, le bureau propose de le rappeler le lendemain à 10 h
 const REVOIR = 120;      // s : une relance pas encore vue est notifiée une seconde fois
 const CHATEAU = { 'LE RELAIS DES TOURELLES': 'tourelles', 'CAFÉ DE LA POIVRIÈRE': 'poivriere', 'CRÊPERIE DU CHÂTELET': 'chatelet' };
 const REGARD = new THREE.Vector3(), V = new THREE.Vector3();
@@ -88,6 +89,9 @@ export class Restaurateurs {
       const id = CHATEAU[q.nom], P = q.porte;
       if (id) places[id] = { x: P.x + Math.sin(P.rot) * 2.9, z: P.z + Math.cos(P.rot) * 2.9, h: P.rot, porte: P };
     }
+    // (01/01/2027) le treizième, l'Auberge du Moulin, le prospect de la tournée : sa place, sa porte et son arrêt sont ceux de
+    // la mission 1 (lieux.figurants, portes, arrets : « aux Grands Champs »)
+    if (L.figurants.auberge) places.auberge = { ...L.figurants.auberge, porte: L.portes.auberge, arret: L.arrets.auberge };
     this.liste = TX.liste.filter(F => places[F.id]).map((F, i) => ({
       id: F.id, F, i, L: places[F.id], p: null, present: false, dtA: 0,
       statut: 'inconnu', gout: null, motif: null, tRel: 0, reste: null, numero: null, cartons: 0, demande: F.demande, signera: false, tSign: 0, appels: 0,
@@ -121,6 +125,8 @@ export class Restaurateurs {
   // traiteur, attend avec ses plateaux dès 7 h (mission4.js : attendTraiteur) ; venue goûter aux portes ouvertes, elle
   // n'est pas devant son restaurant en même temps (portes.js : ailleurs)
   voulu(r, m) {
+    // (l'Auberge du Moulin : pas avant que la tournée l'ait fait connaître, ni tant que l'aubergiste de la mission 1 attend dehors)
+    if (r.F.tournee && (r.statut === 'inconnu' || this.j.aubergisteDehors?.())) return false;
     if (r.visite === null && this.j.visiteurs?.ailleurs(r.id)) return false;
     return this.ouvertR(r, m) || r.visite !== null || r.range !== null || (r.id === this.j.lieux.portesOuvertes.traiteur && !!this.j.portes?.attendTraiteur && ouvert(m, 'commerce'));
   }
@@ -363,7 +369,7 @@ export class Restaurateurs {
     r.visite = 'goute'; r.tVisite = 2.2; r.p.servable = false;
   }
   // il aime, ou il est partagé : tiré au sort d'après son penchant, toujours le même pour lui
-  gout(r) { return hasard(7700 + r.i * 31)() < 0.3 + 0.6 * r.F.penchant ? 'aime' : 'mitige'; }
+  gout(r) { return r.F.tournee ? 'aime' : hasard(7700 + r.i * 31)() < 0.3 + 0.6 * r.F.penchant ? 'aime' : 'mitige'; }
   // noté dans le bureau : le bureau proposera de le rappeler un peu plus tard (une à deux heures et demie de jeu)
   noter(r) {
     if (r.visite !== 'goute') return;
@@ -374,6 +380,19 @@ export class Restaurateurs {
     son.jouer('succes');
     this.c.hud.banniere(...TX.bannieres.rencontre(r.F), 3.2);
     this.changer();
+  }
+
+  // (01/01/2027, l'audit ANX-10) La tournée derrière nous, l'Auberge du Moulin devient le treizième prospect, déjà rencontré :
+  // il a goûté le rouge à la mission 1 et demandé qu'on le rappelle ; le bureau le proposera le lendemain à 10 h
+  // (l'heure de la partie est connue : main.js l'appelle après l'avoir posée). Le pont vers les douze autres : la rubrique « Prospects
+  // rencontrés : 1 sur 13 » existe d'emblée. Une fois pour toutes (gardé avec les autres : sauver).
+  pont() {
+    const r = this.get('auberge');
+    if (!r || r.statut !== 'inconnu') return false;
+    r.statut = 'rencontre'; r.gout = 'aime'; r.motif = 'degustation'; r.demande = r.F.demande; r.reste = null; r.tRel = (Math.floor(this.j.minutes / 1440) + 1) * 1440 + H_PONT;
+    succes.compter('prospects');
+    this.changer();
+    return true;
   }
 
   /* ------------------------------------------------------------ le bureau : relances, appels, commandes */
@@ -459,6 +478,7 @@ export class Restaurateurs {
   // L'issue d'un appel, tirée au sort d'après ce qu'il avait dit (il aimait : plutôt une commande, et signée) et le
   // nombre d'appels déjà passés ; toujours la même pour une même partie
   issue(r) {
+    if (r.F.tournee) { r.signera = true; return 'commande'; } // (il avait demandé qu'on le rappelle : il commande, et il signe)
     const rr = hasard(9301 + r.i * 97 + r.appels * 13), x = rr(), p = r.F.penchant * (r.gout === 'aime' ? 1 : 0.6);
     if (x < p) { r.signera = rr() < (r.gout === 'aime' ? 0.75 : 0.5); return 'commande'; }
     if (r.appels < 2 && x < p + (1 - p) * 0.55) return 'plusTard';
@@ -733,14 +753,14 @@ export class Restaurateurs {
     }
     this.cmds.sort((a, b) => a.k - b.k); // (dans l'ordre des signatures : la palette, la tournée)
   }
-  // Le jeu fini, les douze prospects aussi (sauvegarde.js : ESSAI, l'adresse ?fin=tout ; main.js, au démarrage) : chacun
+  // Le jeu fini, les treize prospects aussi (sauvegarde.js : ESSAI, l'adresse ?fin=tout ; main.js, au démarrage) : chacun
   // rencontré (il a aimé ou il a été partagé : gout, comme en jouant), rappelé, sa commande signée en ligne, livrée,
   // facturée et la facture transmise, comme une partie enregistrée (charger). Livrées les jours de mission où l'on roule
   // (les jours ouvrés d'avant la fête : la mairie et la tonnellerie n'ouvrent qu'en semaine ; la semaine qui passe en
   // dormant, rien) : du mercredi 9 au vendredi 11, puis la veille, le vendredi 18. Leurs réassorts arrivent ensuite, l'un
   // après l'autre, à partir d'une heure et demie de jeu.
   toutFait() {
-    const JOURS = [1, 1, 1, 2, 2, 2, 3, 3, 3, 10, 10, 10], r = {};
+    const JOURS = [1, 1, 1, 2, 2, 2, 3, 3, 3, 10, 10, 10, 10], r = {}; // (le treizième, l'Auberge du Moulin, rappelée après la tournée : le vendredi 18)
     this.liste.forEach((x, k) => {
       const num = 'C-' + (NUM0 + k), j = JOURS[k % JOURS.length], c = x.F.demande;
       r[x.id] = { s: 'signee', g: this.gout(x), d: c, num, c, sg: true, a: 1, ls: [{ s: 'transmise', k, n: num, c, jf: j, jl: j }], rea: 90 + k * 200 };

@@ -140,6 +140,9 @@ export const OBJECTIFS = {
     prospects: 'On dit que des restaurateurs du coin cherchent un vin de Loire',
     carnet: (n, t) => `Le carnet du téléphone : ${n} succès sur ${t}`,
   },
+  // (01/01/2027, l'audit M123-14) une mission finie en pleine journée : d'abord ce qui attend au domaine (une ligne de `libres`),
+  // puis dormir ; « rentrez dormir » y reste écrit tel quel (main.js : objectifLibre)
+  puisDormir: quoi => `${quoi}. Puis rentrez dormir`,
   // la nuit (outils.js : HORAIRES), les clients fermés : d'abord ce qui se fait seul (charger au chai, les tâches du
   // bureau, Vitisoft), sinon rentrer dormir ; le matin, avant 8 h, les clients ne s'appellent pas encore
   nuit: {
@@ -350,6 +353,10 @@ export const RENCONTRES = {
     ['noel+aine', 2, ['À Noël, j\'ai toute la famille. Il me faut du rouge qui pardonne tout.', 'De mon temps, une orange et on était contents. Aujourd\'hui, il leur faut des écrans.']],
     ['veille', 2.5, ['C\'est le grand soir, ou presque. Vous avez tout livré, j\'espère ?', 'Demain, Noël. Je n\'ai plus qu\'à emballer. Et à acheter.']],
     // ce qu'on a entendu dire
+    // (01/01/2027, l'audit ANX-I1) une piste : celui qui nous connaît glisse qu'un commerce du coin cherche un vin (rencontres.js :
+    // « piste », listeSujet : les phrases de `pistes`, plus bas, pour le prospect pas encore rencontré le plus proche de lui ;
+    // une par jour). La phrase d'ici ne sert que de secours.
+    ['piste', 2.4, ['On dit que des restaurateurs du coin cherchent un vin de Loire. Tendez l\'oreille.']],
     ['tournee', 2.2, ['Il paraît que vous avez fait toute la tournée d\'une traite. Le caviste n\'en revient pas.', 'On vous a vu{e} livrer partout. Vous ne vous êtes pas perdu{e}, c\'est déjà ça.', 'L\'épicier a fini par payer, à ce qu\'on dit ? Tout arrive.']],
     ['traitement', 2.2, ['Je vous ai vu{e} dans les rangs, l\'autre matin, perché{e} là-haut. Ça ne donne pas le vertige ?', 'Du bleu sur les ceps, c\'est la bouillie ? Ma grand-mère en mettait sur ses rosiers.', 'Vous notez tout ce que vous faites dans la vigne, il paraît. Moi, je note mes rendez-vous chez le dentiste, et encore.']],
     ['habillage', 2.2, ['On a vu passer la remorque avec les palox. Ça en fait, des bouteilles à habiller.', 'Les nouvelles étiquettes, vous m\'en gardez une ? Je les colle sur le frigo.', 'Il paraît qu\'il y a un petit carré à scanner sur vos bouteilles. Ma petite-fille m\'a montré, c\'est malin.']],
@@ -376,6 +383,22 @@ export const RENCONTRES = {
     ['wtf', 1, ['Il y a un fou du volant dans le pays, il paraît. Vous n\'auriez rien vu ?', 'On m\'a aplati un cousin, l\'autre jour. Il s\'en est remis, mais il est vexé.']],
   ],
   // une question, deux réponses à toucher : [conditions, la question, [votre réponse, sa réplique], [votre réponse, sa réplique]]
+  // Les pistes (01/01/2027) : un métier, un besoin, d'après ce que chacun dit à sa première visite (RESTAURATEURS :
+  // presentation) ; jamais « allez-y », ni ce qu'il commandera, ni combien. Deux par prospect : rien n'est redit.
+  pistes: {
+    tourelles: ['Au Relais des Tourelles, les touristes réclament un rouge d\'ici. Odile leur sert un vin qui a fait plus de route qu\'eux.', 'Odile, là-haut, au Relais, a un rouge venu de loin sur sa carte de terroir. Ça la chiffonne, je le sais.'],
+    poivriere: ['Au Café de la Poivrière, le soir, on demande un verre de blanc devant le belvédère. Karim répond limonade. Ça fait de la peine.', 'Karim a la plus belle vue du château et pas une goutte de vin derrière son comptoir. Cherchez l\'erreur.'],
+    chatelet: ['La crêpière du Châtelet sert le cidre de chez elle. Avec les crêpes du dessert, elle verrait bien des bulles du pays.', 'Maëlle, à la crêperie, demande à tout le monde ce qu\'on fait comme bulles par ici. Personne ne sait lui répondre.'],
+    mariniers: ['À la Brasserie des Mariniers, Bernard cherche un rouge à mettre en pichet pour son plat du jour. Il en a goûté une dizaine, il ronchonne.', 'Bernard, des Mariniers, jure qu\'on ne trouve plus un vrai rouge de pichet. Je vous le répète comme il le dit.'],
+    bellavigna: ['Le pizzaïolo de la Bella Vigna cherche un rouge léger, qui ne se fâche pas avec la tomate. Son père n\'y croit pas.', 'Enzo, à la pizzeria, voudrait un vin d\'ici sur sa carte. Rien que pour voir la tête de son père.'],
+    paulette: ['Chez Paulette, le ballon de blanc de l\'apéro fait grimacer les habitués. Elle le sait, ils le lui disent.', 'Paulette a bien connu les anciens de votre domaine. Et son blanc du comptoir, entre nous, mériterait mieux.'],
+    clemence: ['À La Table de Clémence, on cherche des bulles pour l\'amuse-bouche. Elle est difficile : elle veut savoir d\'où vient chaque raisin.', 'Clémence, celle qui cuisine les poissons de Loire, n\'a toujours pas trouvé ses bulles. Vingt couverts, mais du beau monde.'],
+    croisee: ['Au Relais de la Croisée, sur la départementale, le quart de rouge du menu ne fait pas honneur à la maison. C\'est Gégé lui-même qui le dit.', 'Gégé nourrit les chauffeurs depuis trente ans. Il lui manque un rouge sérieux, pour ceux qui rentrent à pied.'],
+    grandpanier: ['Au Grand Panier, la direction veut des vins de la région en tête de gondole. Le rayon, lui, a un kangourou sur ses étiquettes.', 'Le chef du rayon des vins, au supermarché des Varennes, cherche du local pour les fêtes. Il est tout seul dans son rayon, le pauvre.'],
+    mairie: ['À la mairie, on prépare le vin d\'honneur des vœux. La dernière fois, les bulles étaient tièdes : tout le monde s\'en souvient.', 'Brigitte, l\'adjointe aux fêtes, cherche des bulles pour les vœux du maire. Pour le discours, personne n\'y peut rien.'],
+    tonnellerie: ['Le patron de la tonnellerie nourrit tout son atelier en fin d\'année. La dernière fois, ils ont fini à l\'eau gazeuse. Je dis ça.', 'Hervé fait des barriques depuis trente ans et ne voit jamais le vin qu\'on met dedans. Pour le repas de l\'atelier, il lui en faudrait.'],
+    voletsbleus: ['Aux Volets Bleus, les chambres d\'hôtes des Grands Champs, les clients demandent le vin d\'ici. Solange leur sert celui de son cousin et change de sujet.', 'Solange prépare des paniers d\'accueil pour ses chambres. Il y manque une bouteille du coin, à ce qu\'elle dit.'],
+  },
   questions: [
     ['', 'Dites-moi franchement : pour le réveillon, plutôt blanc ou plutôt rouge ?', ['Blanc, un chenin.', 'Je le savais ! J\'ai gagné mon pari avec ma voisine. Merci !'], ['Rouge, un cabernet.', 'Ah ! Ma voisine avait raison. Je ne lui dirai pas.']],
     ['', 'Vous qui êtes du métier : il va geler cette nuit ?', ['Sûrement.', 'Je rentre mes géraniums, alors. Enfin, ce qu\'il en reste.'], ['Je ne crois pas.', 'Bon. Je laisse les géraniums dehors. Si ça gèle, je sais où vous habitez.']],
@@ -1489,7 +1512,7 @@ export const SOLUMATIC = {
   cafe: ['Un café ? La machine est sur le comptoir.', 'On parlait du week-end.', 'Il reste des croissants, servez-vous.', 'Le meilleur moment de la matinée.'],
   imprimante: ['L\'imprimante fait encore des siennes.', 'Bourrage papier, évidemment.', 'Je récupère mes impressions et je file.'],
   reunion: ['On fait le point, on en a pour un moment.', 'Bonjour ! Réunion en cours.', 'Vous restez avec nous ?'],
-  visite: ['Deux minutes, on regarde ça ensemble.', 'Je passais en coup de vent.', 'On en reparle au café ?'],
+  passage: ['Deux minutes, on regarde ça ensemble.', 'Je passais en coup de vent.', 'On en reparle au café ?'],
   babyfoot: ['Pas de pissette !', 'Tu joues la gagne ?', 'Attends, je suis en défense.', 'Revanche à midi !'],
   but: ['But !', 'Et un but !', 'Gamelle !'],
   repas: ['Bon appétit !', 'Il reste de la place, installez-vous.', 'On parle de tout, sauf du travail.'],
@@ -2574,6 +2597,10 @@ export const CARNET = {
   onglets: ['Succès', 'Statistiques'],
   sur: total => `sur ${total}`,
   ligne: (n, total) => `Carnet : ${n} sur ${total}`, // (l'accueil, la carte de fin)
+  // (01/01/2027, l'audit ANX-I5) la jauge du domaine, en tête du carnet (telephone.js : domaine) : quatre parts égales, chacune
+  // comptée sur l'état réel (les missions gagnées, les prospects livrés au moins une fois, les rangs taillés, les étoiles des six travaux)
+  domaine: { titre: p => `Le domaine : ${p} %`, missions: (n, t) => `Missions : ${n} sur ${t}`, prospects: (n, t) => `Prospects livrés : ${n} sur ${t}`, taille: (n, t) => `Rangs taillés : ${n} sur ${t}`, travaux: (n, t) => `Travaux : ${n} étoile${n > 1 ? 's' : ''} sur ${t}`,
+    plein: 'Marc : « Le domaine tourne rond. Tu peux lever le pied. »' },
   or: n => (n ? `dont ${n} au plus haut palier` : ''),
   cache: '???', suite: (n, but) => `${n} sur ${but}`, // (un succès à paliers : où l'on en est du palier suivant)
   bandeau: 'Carnet', palier: ['', 'bronze', 'argent', 'or'],
@@ -2883,12 +2910,28 @@ export const RESTAURATEURS = {
         livree: 'Vos bouteilles sont dans les paniers, avec un ruban bleu. Mes clients les prennent en photo avant de les ouvrir.' },
       livraison: { arrivee: dit('Solange', 'Bienvenue ! Dans l\'entrée, s\'il vous plaît. Attention à la marche : elle est plus vieille que moi.'), merci: dit('Solange', 'J\'ai signé dans la case, pour une fois. Je fais les paniers ce soir. Avec un ruban bleu, forcément.') },
       horaire: 'tenancier' },
+    // (01/01/2027) Le treizième : l'Auberge du Moulin, le prospect de la tournée (PROSPECT ; DIALOGUES.degustation : il a goûté le
+    // rouge et demandé qu'on le rappelle). Pas de première visite : sa fiche s'ouvre au lendemain de la tournée
+    // (restaurateurs.js : pont ; tournee), il commande au premier appel ; ce qu'il dit suit la dégustation de la mission 1.
+    { id: 'auberge', nom: 'Auberge du Moulin', du: 'de l\'Auberge du Moulin', lieu: 'Les Grands Champs', genre: 'Auberge', qui: 'Mathurin', ini: 'AM', coul: '#5a6b2f', tournee: true,
+      vin: 'rouge', ...VINS.rouge, demande: 3, penchant: 1, heures: [[720, 840]],
+      perso: { peau: '#c5926c', cheveux: '#17120f', coiffure: 'degrade', haut: '#f4f1ea', col: '#f4f1ea', bas: '#2f2f35', tablier: '#5a6b2f' }, // (main.js : CLIENTS_3D.auberge, le même homme)
+      accroche: [], presentation: [], occupe: [], aime: [], mitige: [],
+      notes: { aime: 'A goûté le rouge pendant la tournée : il lui trouve du fruit, et pas trop de bois.' }, // (sans « carte d'hiver » : `proposer` le dit déjà, juste avant)
+      proposer: 'la Cuvée du Clos, rouge, pour sa carte d\'hiver',
+      appel: {
+        commande: n => [...dit('Mathurin', 'Mathurin, de l\'Auberge du Moulin. Vous tombez bien : ma carte d\'hiver, je l\'ai refaite plus tôt que prévu, les habitués réclamaient le civet.', `Votre rouge est dessus. Mettez-m'en ${n} cartons, pour commencer.`)],
+      },
+      revoir: { attente: 'Le civet mijote, la carte s\'écrit. Votre rouge, on en reparle au téléphone.', signee: 'Merci pour la commande. La carte est chez l\'imprimeur, votre rouge est dessus.', fini: 'La porte est ouverte, quand vous passez aux Grands Champs.',
+        livree: 'Votre rouge sort avec le civet. À trois tables, on m\'a demandé le nom du domaine.' },
+      livraison: { arrivee: dit('Mathurin', 'Ah, le rouge de la tournée ! Par la salle : la cave est sous l\'escalier.'), merci: dit('Mathurin', 'Signé. Ce soir, je l\'ouvre une heure avant le service : il le mérite.') },
+      horaire: 'tenancier' },
   ],
   // le personnage, une fois le verre bu et l'avis donné (aime, mitige)
 // (un par client, dans l'ordre de la liste ; restaurateurs.js : noter)
   noter: ['Rillettes et vin rouge : c\'est dans le bureau. Je vous fais signe.', 'J\'écris votre nom dans le bureau, à côté du mot « coucher de soleil ».', 'Bulles et beurre salé, je le mets dans le bureau tout de suite.', 'Un pichet, un plat du jour : c\'est noté dans le bureau.', 'Je note tout dans le bureau, même l\'avis de votre papa.', 'Je le mets dans le bureau, avec les amitiés de Lucien.', 'Votre honnêteté, je la note dans le bureau. Mot pour mot.', 'Ça part dans le bureau : menu ouvrier, rouge sérieux.', 'Je vous ajoute dans le bureau. Rayon des vins, monsieur au badge.', 'Une note dans le bureau, et on trinquera aux discours courts.', 'Votre avis va dans le bureau. Les coups sur la table aussi.', 'Dans le bureau, j\'écris : volets bleus, paniers, cousin susceptible.'].map(txt => ({ qui: 'Vous', txt })),
 // il attend le lien (à tour de rôle : client et nombre de commandes)
-  attendLien: ['Parfait, j\'attends le lien.', 'Envoyez, je garde le téléphone en main.', 'D\'accord, je signe dès que ça sonne.', 'Allez-y, j\'ai mes lunettes.', 'Je surveille mon téléphone.', 'Très bien. Je relis, et je signe.', 'Ça marche, envoyez-moi ça.', 'C\'est entendu, j\'ouvre l\'œil.', 'Envoyez toujours, je m\'essuie les mains.', 'Impeccable. Je vous signe ça du doigt.', 'J\'attends votre message, alors.', 'Bon, où est mon téléphone ? Ah, je suis dessus.'],
+  attendLien: ['Parfait, j\'attends le lien.', 'Envoyez, je garde le téléphone en main.', 'D\'accord, je signe dès que ça sonne.', 'Allez-y, j\'ai mes lunettes.', 'Je surveille mon téléphone.', 'Très bien. Je relis, et je signe.', 'Ça marche, envoyez-moi ça.', 'C\'est entendu, j\'ouvre l\'œil.', 'Envoyez toujours, je m\'essuie les mains.', 'Impeccable. Je vous signe ça du doigt.', 'J\'attends votre message, alors.', 'Bon, où est mon téléphone ? Ah, je suis dessus.', 'Envoyez, je le lis entre deux casseroles.'],
   // le vigneron, quand la première commande se prépare (un par client)
   prepare: ['Je vous prépare la commande pendant qu\'on parle : vous la signez sur votre téléphone.', 'Je la remplis avec vous, là, tout de suite. Vous n\'aurez qu\'à signer sur votre téléphone.', 'Restez en ligne, je l\'écris. La signature se fait sur votre téléphone.', 'Je m\'y mets pendant que vous me racontez la suite. Vous signerez sur votre téléphone.', 'Je note tout ça dans une commande. Un lien, une signature sur le téléphone, et c\'est parti.', 'Ne raccrochez pas, je la prépare. Vous pourrez la relire, puis la signer sur votre téléphone.'],
   parti: 'Vous partez déjà ?',
@@ -3257,7 +3300,8 @@ export const JOURNEES = {
     habillage: [
       { h: 9 * 60 + 40, ini: 'LC', coul: '#1f3b4d', nom: 'Bar Le Cep', lieu: 'Le Bourg', txt: 'Facture F-2026-0128 réglée par carte : 165,60 €', tag: 'Réglée' },
       { h: 11 * 60 + 20, ini: 'LT', coul: '#2f5d50', nom: 'Restaurant La Treille', lieu: 'Le Bourg', txt: 'Facture F-2026-0129 réglée par virement : 192,24 €', tag: 'Réglée' },
-      { h: 15 * 60, ini: 'AM', coul: '#5a6b2f', nom: 'Auberge du Moulin', lieu: 'Les Grands Champs', txt: 'Prospection : le rappel planifié d\'ici quelques semaines, quand il refait sa carte', tag: 'Planifié' },
+      // (01/01/2027 : l'Auberge du Moulin a sa fiche dans « Prospects rencontrés », restaurateurs.js : plus de rappel fictif « d'ici quelques semaines » qui la contredirait)
+      { h: 15 * 60, ini: 'EB', coul: '#2f4a6b', nom: 'Épicerie du Bourg', lieu: 'Le Bourg', txt: 'Un rappel planifié après les fêtes : faire le point sur ses rayons', tag: 'Planifié' },
     ],
   },
   // ce que le jeu dit dans Ma journée (une consigne : c'est le jeu qui parle, pas l'appli), selon le jour
@@ -4172,6 +4216,9 @@ export const TRAVAUX_DOMAINE = {
     ajouter: 'Ajouter à ma journée', mis: 'Dans ma journée', demain: 'Fait. À refaire demain, si tu veux.', fermer: 'Fermer',
     ou: 'Où', quand: 'Quand', fait: 'Bilan',
     marc: [{ qui: 'Marc', txt: 'J\'ai noté ce qu\'il y a à faire au tableau. Rien ne presse : quand tu as un moment.' }],
+    // (01/01/2027) la taille, une septième fiche sans bouton : où en est chaque parcelle (travaux.js : ficheTaille)
+    taille: { nom: 'La taille d\'hiver', texte: 'Quand tu passes dans un rang, sors le sécateur : « Tailler la vigne », sur un cep.', ou: 'Dans les parcelles du domaine',
+      rangs: (n, tot) => (n >= tot ? `Les ${tot} rangs sont taillés` : `${n} rang${n > 1 ? 's' : ''} sur ${tot}`), etats: { faire: 'Pas commencée', cours: 'En cours', fait: 'Finie' } },
     rien: [{ qui: 'Marc', txt: 'Tout est fait pour aujourd\'hui. On verra demain.' }],
   },
   etiquettes: {
@@ -4377,4 +4424,32 @@ export const MANEGE = {
   ferme: [{ txt: 'Le manège dort sous ses lumières. Il rouvre à 10 h.' }],
   accueil: ['Un tour ? C\'est la place qui offre.', 'Approchez, il n\'y a pas d\'âge pour les chevaux de bois !', 'Il reste un cheval pour vous.', 'Le soir, c\'est encore plus beau.'],
   depart: 'En selle ! Tenez bien la barre.', fin: 'Alors, ça tourne encore ? Revenez quand vous voulez.',
+};
+
+// Le bilan du soir (bilan.js ; 01/01/2027, l'audit des missions secondaires, ANX-I2) : avant de dormir, la journée en
+// quelques lignes tirées de l'état réel (les compteurs du carnet, les ventes du jour, les travaux faits), puis ce qui
+// attend au réveil. Rien de nos applis n'y est promis ; « Le bureau » y dit qui rappeler (sa page, vitisoft.fr : « Chaque
+// matin, il vous dit qui rappeler, quoi proposer et pourquoi »). Ni prix, ni date, ni chiffre qui ne vienne de la partie.
+const unOuN = (n, un, plusieurs) => (n > 1 ? `${n} ${plusieurs}` : un);
+const quelques = a => (a.length > 3 ? liste([...a.slice(0, 2), unOuN(a.length - 2, 'un autre', 'autres')]) : liste(a));
+export const BILAN = {
+  sur: 'La journée', reveil: 'Au réveil', bouton: 'Dormir',
+  calme: 'Une journée tranquille au domaine.',
+  cartons: n => unOuN(n, 'Un carton livré', 'cartons livrés'),
+  ventes: e => `Ventes du jour : ${e} HT`,
+  signees: noms => (noms.length > 1 ? `${noms.length} commandes signées en ligne : ${quelques(noms)}` : `Une commande signée en ligne : ${noms[0]}`),
+  prospects: n => unOuN(n, 'Un prospect rencontré, noté dans Le bureau', 'prospects rencontrés, notés dans Le bureau'),
+  travaux: noms => `Au domaine : ${liste(noms.map(x => x.charAt(0).toLowerCase() + x.slice(1)))}`,
+  rangs: n => unOuN(n, 'Un rang de vigne taillé', 'rangs de vigne taillés'),
+  verres: n => unOuN(n, 'Un verre servi', 'verres servis'),
+  succes: n => unOuN(n, 'Un succès de plus au carnet', 'succès de plus au carnet'),
+  // au réveil : la mission qui commence (main.js : suiteMission), puis ce que Le bureau et le chai attendent
+  suite: { traitement: 'La journée de traitement commence', habillage: 'L\'habillage du Clos 2025 commence', portes: 'Les invitations des portes ouvertes', vrac: 'Le vin en vrac, pour la coopérative', mise: 'La mise en bouteille, sur le parvis' },
+  rappeler: noms => `Le bureau : ${quelques(noms)} à rappeler`,
+  voir: noms => `Le bureau : ${quelques(noms)} à aller voir`,
+  charger: n => unOuN(n, 'Une commande signée à charger au chai', 'commandes signées à charger au chai'),
+  facturer: n => unOuN(n, 'Une commande livrée à facturer dans Vitisoft', 'commandes livrées à facturer dans Vitisoft'),
+  taille: (nom, n, tot) => `${nom} : ${n} rang${s(n)} taillé${s(n)} sur ${tot}`,
+  decouvrir: n => unOuN(n, 'Dans le coin, un prospect reste à découvrir', 'prospects restent à découvrir dans le coin'),
+  carnet: (n, t) => `Le carnet : ${n} succès sur ${t}`,
 };

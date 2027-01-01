@@ -1182,6 +1182,15 @@ export class Travaux {
   }
   etatDe(W) { const fait = this.jourFait(W) === jourDe(this.c.jeu.minutes), cours = this.actif === W || this.E.e[W.id] > 0; return cours ? 'cours' : fait ? 'fait' : 'faire'; }
   etoilesDe(W) { const n = this.E.m[W.id]; return n ? `<s aria-label="${esc(TX.mieux(n))}">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</s>` : ''; }
+  // (01/01/2027, l'audit ANX-I3) la taille au tableau : une septième fiche, sans bouton (elle ne s'ajoute pas à la journée : on
+  // taille quand on passe dans un rang), où en est chaque parcelle d'après les rangs vraiment taillés (taille.js : avancement)
+  ficheTaille() {
+    const T = this.c.taille, X = TX.tableau.taille; if (!T || !X) return '';
+    const A = T.avancement(), faits = A.reduce((n, p) => n + p.faits, 0), tot = A.reduce((n, p) => n + p.tot, 0);
+    const etat = faits >= tot ? 'fait' : faits ? 'cours' : 'faire';
+    return `<li data-tv="taille"><h3>${esc(X.nom)}</h3><b class="tb-e ${etat}">${esc(X.etats[etat])}</b><p>${esc(X.texte)}</p>
+      <dl><dt>${esc(TX.tableau.ou)}</dt><dd>${esc(X.ou)}</dd>${A.map(p => `<dt>${esc(p.nom)}</dt><dd>${esc(X.rangs(p.faits, p.tot))}</dd>`).join('')}</dl></li>`;
+  }
   dessinerTableau() {
     const D = this.dlg, X = TX.tableau; if (!D) return;
     const cartes = this.liste.map(W => {
@@ -1190,7 +1199,7 @@ export class Travaux {
         : `<button class="bt petite" data-a="tv-${mis ? 'retirer' : 'ajouter'}:${W.id}" data-id="${W.id}" aria-pressed="${mis}">${esc(mis ? X.mis : X.ajouter)}</button>`;
       return `<li data-tv="${W.id}"><h3>${esc(F.nom)}</h3><b class="tb-e ${etat}">${esc(TX.etats[etat])}</b><p>${esc(F.texte)}</p>
         <dl><dt>${esc(X.ou)}</dt><dd>${esc(F.ou)}</dd><dt>${esc(X.quand)}</dt><dd>${esc(W === this.caveau ? TX.heuresCaveau : TX.heures)}</dd>${n ? `<dt>${esc(X.fait)}</dt><dd>${esc(TX.fois(n))} ${this.etoilesDe(W)}</dd>` : ''}</dl>${bt}</li>`;
-    }).join('');
+    }).join('') + this.ficheTaille();
     D.innerHTML = `<h2 id="tb-h" tabindex="-1">${esc(TX.titre)}</h2><p>${esc(X.sous)}</p><ul>${cartes}</ul><button class="bt" data-a="tv-fermer">${esc(X.fermer)}</button>`;
   }
   construireTableau() {

@@ -309,6 +309,31 @@ export const REASSORTS = {
         dit: ["Je vous lis le livre d'or : « Chambre très bleue, hôtesse bavarde, vin parfait. » Bavarde, moi ?", "Avant qu'on ne m'écrive des reproches, {n} cartons de blanc."],
         arr: "Vous signez le livre d'or, et moi, le bon. Chacun son tour.", mer: "Et voilà. Vous avez écrit quoi ? ... Oh. C'est gentil, ça.", rev: "Le livre d'or est plein, j'en ai ouvert un autre. Bleu, bien sûr." },
     ] },
+  // (01/01/2027) le treizième : Mathurin, de l'Auberge du Moulin, le prospect de la tournée (textes.js : RESTAURATEURS, tournee)
+  auberge: {
+    resig: ["La place est faite sous l'escalier. Il ne manque que le bruit de vos cartons.", "J'ai prévenu la salle : le rouge arrive. La salle a dit « enfin »."],
+    bavarde: ["Le moulin tourne, la sauce réduit : tout va à son rythme, ici.", "On dit que j'ai une tête à ne pas rigoler. C'est que je compte les couverts.", "Goûtez ça, en passant. Non, pas le vin : la terrine."],
+    suite: [
+      { par: 'seul', n: 4, note: "Mathurin a téléphoné : le rouge part plus vite que son plat, il veut être rappelé.",
+        dit: ["Vous voilà ! J'avais compté une bouteille par table. Ils en prennent deux, et ils restent.", "Remettez-m'en {n} cartons, du même."],
+        arr: "Sous l'escalier, comme la dernière fois. Attention à la tête, la poutre ne prévient pas.", mer: "C'est signé. Je recompte mes tables : deux bouteilles chacune, cette fois.", rev: "La poutre a eu un client, hier. Il a repris du rouge pour se remettre." },
+      { par: 'visite', n: 2, vin: 'blanc', note: "il travaille un poisson de Loire. Passer lui parler du blanc, en cuisine.",
+        dit: ["Entrez, entrez. Un sandre au beurre blanc, et rien de convenable à mettre en face : mon rouge le regarde de travers.", "{n} cartons de votre blanc, pour voir si le sandre s'y plaît."],
+        arr: "Le blanc, côté cuisine : le sandre veut voir à qui il a affaire.", mer: "Signé sur le coin du piano. Le beurre blanc n'attend pas, moi non plus.", rev: "Le sandre et votre blanc ne se quittent plus. J'ai dû rayer deux desserts pour leur faire de la place sur la carte." },
+      { par: 'attend', n: 5, note: "sa cave doit se vider. L'appeler pour le rouge.",
+        att: "Pas tout de suite : je reçois un banquet de chasseurs, et je ne sais pas encore s'ils boivent ou s'ils racontent. Rappelez-moi dans un jour ou deux.", enc: "le banquet des chasseurs est passé : le rappeler.",
+        dit: ["Ils ont raconté, et ils ont bu. Surtout raconté : le sanglier grossissait à chaque bouteille.", "Il me faut {n} cartons de rouge pour remonter la cave."],
+        arr: "Par la salle, elle sent encore le feu de bois. Les chasseurs ont laissé un chapeau.", mer: "Voilà ma signature. Si le chapeau vous va, il est à vous.", rev: "Les chasseurs ont déjà retenu la même table. Le sanglier fera deux cents kilos, d'ici là." },
+      { par: 'appel', n: 3, vin: 'cremant', note: "on lui demande des bulles en fin de repas. Lui proposer le crémant.",
+        dit: ["Des bulles ? J'ai toujours dit non : chez moi, on finit au café. Et puis une tablée a fêté des noces d'or à l'eau plate.", "Allez, {n} cartons de crémant. Mais je ne mets pas de bougies."],
+        arr: "Les bulles, au fond, près de la glacière. Et pas un mot à la salle : c'est une surprise.", mer: "Signé. J'ai quand même acheté une bougie, au cas où.", rev: "Les noces d'or sont revenues fêter autre chose. Ils cherchent des prétextes, maintenant." },
+      { par: 'visite', n: 6, note: "il refait sa carte. Passer le voir : il aime décider devant la bouteille.",
+        dit: ["Regardez cette ardoise : j'efface, je réécris, j'efface. Il n'y a que la ligne du rouge qui ne bouge pas.", "Mettez-moi {n} cartons, que la ligne ait de quoi tenir."],
+        arr: "Posez-les là, je refais la pile moi-même : c'est ma seule gymnastique.", mer: "Merci. La ligne du rouge, je la passe à la peinture : finie, la craie.", rev: "La nouvelle carte est sortie. Ma mère dit qu'il y a trop de plats. Elle a tout goûté pour vérifier." },
+      { par: 'appel', n: 4, note: "la salle est pleine aux repas de famille. L'appeler avant le prochain service.",
+        dit: ["Ils viennent à trois générations. Le grand-père choisit le vin, et le grand-père ne change jamais d'avis.", "Donc {n} cartons de rouge. Je n'ai pas eu mon mot à dire."],
+        arr: "Doucement devant la cheminée : le grand-père fait sa sieste, et la table est à lui jusqu'au soir.", mer: "C'est signé. Le grand-père a ouvert un œil : il approuve.", rev: "Le grand-père m'a demandé qui faisait ce vin. Je lui ai montré vos vignes par la fenêtre. Il a hoché la tête." },
+    ] },
 };
 
 // Ce que dit le vigneron, et les petites phrases du bureau : tirées à tour de rôle, jamais la même deux fois de suite
