@@ -55,3 +55,5 @@ Le démarrage à froid, jusqu'aux premiers dessins relus (jamais « prêt » : l
 `node scripts/essai.mjs chaidedans 1280x800` : faces confondues, grouillement (une carte par vue, rouge : ce qui grouille), passages et points de jeu libres, lumière du jour et de la nuit, coût. `HTML=<une page d'avant>` : les mesures seules. `PALIERS=moyen`. `DEFAUT=plan|grain|passage|lumiere|cout`.
 
 (28/12/2026, Teddy : « tu vas changer la vue dans le chai, on va pouvoir suivre le personnage comme partout ailleurs ») La caméra n'est plus posée au fond de la halle : elle suit, à pied, au volant et pendant le chargement (camera.js `abri`, chai.js `halle`), tenue par les murs, le toit et les grands meubles (`halle.userData.hauts`) ; la grande porte est un passage. Banc `chaisuivi` (`DEFAUT=posee`).
+
+(01/01/2027, audit CPT-6) Le pressoir (2,4 m) est dans `hauts` comme les cuves (`boites`, cinquième valeur) : dos à lui, la caméra reste devant. Banc `chaisuivi` (`DEFAUT=pressoir`).

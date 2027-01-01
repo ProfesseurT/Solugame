@@ -373,7 +373,7 @@ export function halleChai() {
     pave(L, 0.5, 0.62, 0.2, '#d9dbd6', T.laque, { x: cx, y: 1.2, z: cz }, 0.035); ecrit(CASE.ecran, cx, 1.33, cz - 0.104, 0.36, 0.21, '-z');
     for (const [dx, c, r] of [[-0.14, '#2f9e63', 0.035], [0, '#d3a02c', 0.035], [0.14, '#b5382b', 0.05]]) cyl(L, r, 0.05, c, T.laque, { x: cx + dx, y: 1.06, z: cz - 0.115, axe: 'z' }, 12);
     ob(PX - 1.5, PZ - 0.6, PX + 1.5, PZ + 0.6, 0.6); ob(cx - 0.15, cz - 0.15, cx + 0.15, cz + 0.15, 0.4);
-    boites.push([-70.3, -43.4, -66.9, -42.0], [-66.97, -41.85, -66.45, -41.55]);
+    boites.push([-70.3, -43.4, -66.9, -42.0, true], [-66.97, -41.85, -66.45, -41.55]); // (true : le pressoir, 2,4 m, tient la caméra comme une cuve ; 01/01/2027, audit CPT-6)
   }
 
   /* -- l'égrappoir-fouloir sur ses roues : la trémie, le corps, le moteur, la goulotte */
