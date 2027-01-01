@@ -64,3 +64,5 @@ La mission 3 (`HABILLAGE` : la cuvée et son analyse, les catégories d'ingrédi
 (31/12/2026) `DIALOGUES.marcher(tactile)` (les mots de « Comment jouer »), `DIALOGUES.etoile` (la première étoile de retard), `TRAITEMENT.dialogues.reveilMatin`, `HABILLAGE.objectifs.marcApurer`, `HABILLAGE.dialogues.marcFiniApure` ; `objectifs.dechargement` dit qu'on peut partir ; le labo : « Bon habillage ».
 
 (01/01/2027) `DEMO_URL` remplacé par `DEMO_TALLY` (l'identifiant du formulaire Tally, `QodWaX` ; vide : plus de bouton) et `DEMO` (le bouton, le merci repris du formulaire, la panne). `A_PROPOS.demo` retiré. `DIALOGUES.intro` : « 15 h. La journée n'est pas finie. » (le départ de la tournée, main.js).
+
+(01/01/2027) `OBJECTIFS.chai` et `OBJECTIFS.tournee` raccourcis (une chose à la fois) ; `BANNIERES.livree(c, ht)` ; `MA_PARTIE.titre`, `MA_PARTIE.domaine.titre`.

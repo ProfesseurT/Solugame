@@ -19,3 +19,5 @@ paths:
 (24/12/2026, audit de sécurité) L'import : voir sauvegarde.md (`sain`, `partieSaine`, les préférences filtrées, l'export d'avant le carnet). La fenêtre n'écrit que par `textContent` ; six millions de caractères collés sont refusés sans être relus (`MAX`). Banc `securite`.
 
 (28/12/2026, l'identité : index-html.md) La fenêtre est une carte de papier (`class="papier"`), ses boutons suivent le système (`bt fil`, `bt or plein`, `bt lie rouge`) ; à l'accueil, `#bt-domaine` et `#bt-partie` sont des boutons discrets (`bt fil`), « Ma partie » tout court ; `neuf` : le filet et le texte en or.
+
+(01/01/2027) `ouvrir('domaine')` : la fenêtre en classe `nom` (le nom seul, titre `T.domaine.titre`) ; fermée, elle redevient « Ma partie ».
