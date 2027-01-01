@@ -30,6 +30,7 @@ import { angle, versAngle, heureDe, jourDe, jourSemaine, vacances, ferie, hasard
 
 export const REGARDS = 6, VOISINS = 12, PORTEE = 30;
 const CLE = 'tournee-generale-rencontres';
+const PISTE = 200; // m : un prospect « près de là », pour qui en parle (les pistes)
 const PARLER = 2.5, QUITTER = 4.2; // à cette distance on peut aborder (m) ; au-delà, la rencontre est coupée
 const v3 = new THREE.Vector3();
 const DU_CIEL = /^(neige|blanc|givre|brume|beau|voile|noel)/;
@@ -109,6 +110,7 @@ export class Rencontres {
     this.parlent = [];        // ceux dont la bulle est posée par nous, à chaque image
     this.abordable = null;    // celui à qui l'on peut parler (l'étiquette)
     this.enChoix = false;     // on nous pose une question (main.js : rien d'autre ne se propose)
+    this.pisteR = null; this.pisteJour = -1; this.pisteDite = null; // (les pistes de prospects : celui dont on parlerait, le jour de la dernière, de qui)
     this.dits = new Set();    // ce qui a été dit (rien n'est redit tant qu'il reste du neuf)
     this.vu = this.lire();
     if (!c.faite) c.faite = () => true; if (!c.portes) c.portes = () => null; // (main.js les donne ; un banc sans eux)
@@ -261,6 +263,21 @@ export class Rencontres {
       case 'varennes': case 'coop': case 'habitant': case 'bourg': return f.sorte === si && !f.enfant;
       case 'assis': return !!f.p.assis && !f.enfant;
       case 'connu': return f.vu > 0;
+      // (01/01/2027, l'audit ANX-I1) une piste : il nous connaît, et un commerce du coin qu'on n'a pas encore rencontré cherche
+      // un vin, le plus proche de lui (restaurateurs.js : inconnu ; pas l'Auberge du Moulin, celle de la tournée) ; une par jour
+      case 'piste': {
+        const RS = c.jeu.restos;
+        this.pisteR = null;
+        if (!RS || f.vu < 1 || this.pisteJour === X.jour) return false;
+        let bd = PISTE * PISTE;
+        for (const q of RS.liste) {
+          const L = T.pistes[q.id];
+          if (q.statut !== 'inconnu' || q.F.tournee || !L || !this.neuf(L)) continue;
+          const d = (q.L.x - f.p.pos.x) ** 2 + (q.L.z - f.p.pos.z) ** 2;
+          if (d < bd) { bd = d; this.pisteR = q; }
+        }
+        return !!this.pisteR;
+      }
       case 'wtf': return !!c.jeu.wtf;
     }
     return false;
@@ -542,11 +559,20 @@ export class Rencontres {
     const propre = LH && this.neuf(LH) && this.rnd() < 0.7 ? this.choisir(LH) : null;
     const s1 = this.sujet(f, -1);
     if (propre) F.push(propre);
-    if (s1 >= 0 && (!propre || T.sujets[s1][1] >= 2)) F.push(this.choisir(T.sujets[s1][2]));
+    if (s1 >= 0 && (!propre || T.sujets[s1][1] >= 2)) F.push(this.direSujet(s1, f));
     const q = force && force.question != null ? T.questions[force.question] : force && force.sans ? null : this.rnd() < 0.5 ? this.question(f) : null;
     if (q) { R.q = q; F.push(q[1]); }
-    else if (F.length < 3 && this.rnd() < 0.55) { const s2 = this.sujet(f, s1); if (s2 >= 0) F.push(this.choisir(T.sujets[s2][2])); }
+    else if (F.length < 3 && this.rnd() < 0.55) { const s2 = this.sujet(f, s1); if (s2 >= 0) F.push(this.direSujet(s2, f)); }
     return true;
+  }
+  // ce qu'un sujet fait dire : sa liste ; une piste : les phrases du prospect le plus proche de lui (vrai : pisteR), dite une
+  // fois par jour, à une seule personne
+  listeSujet(i) { const S = T.sujets[i]; return S[0] === 'piste' && this.pisteR ? T.pistes[this.pisteR.id] : S[2]; }
+  direSujet(i, f) {
+    if (T.sujets[i][0] !== 'piste') return this.choisir(T.sujets[i][2]);
+    if (!this.vrai('piste', f)) return this.choisir(T.sujets[i][2]);
+    this.pisteJour = this.X.jour; this.pisteDite = this.pisteR.id;
+    return this.choisir(T.pistes[this.pisteR.id]);
   }
   // le sujet du moment pour lui : le plus fort (poids), parmi ceux qui ont du neuf et qu'il n'a pas déjà abordés
   sujet(f, sauf) {
@@ -558,7 +584,7 @@ export class Rencontres {
       // faire, le temps qu'il fait)
       if (f.enfant && S[i][1] !== 3 && !S[i][0].includes('enfant')) continue;
       if (f.touriste && S[i][1] !== 3 && !S[i][0].includes('touriste') && !DU_CIEL.test(S[i][0])) continue;
-      const s = S[i][1] * 10 + this.rnd() * 9 - (this.neuf(S[i][2]) ? 0 : 60) - (f.sujets.includes(i) ? 35 : 0);
+      const s = S[i][1] * 10 + this.rnd() * 9 - (this.neuf(this.listeSujet(i)) ? 0 : 60) - (f.sujets.includes(i) ? 35 : 0);
       if (s > bs) { bs = s; best = i; }
     }
     if (best >= 0) { f.sujets.push(best); if (f.sujets.length > 6) f.sujets.shift(); }

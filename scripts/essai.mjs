@@ -6179,6 +6179,28 @@ if (scenario === 'rencontres') {
         CL.teleporter(104, -43, Math.PI); CL.step(3); const coupe = bulleDe(f.p), fini = !R.R, libre = !f.p.aServir;
         log.push([`toucher sa bulle passe à la suite (il restait ${t0.toFixed(1)} s : réplique ${k0} puis ${k1}) ; s'éloigner coupe court (« ${coupe} », la rencontre finie : ${fini}, il est libre : ${libre})`, t0 > 0.6 && k1 === k0 + 1 && dans(coupe, T.coupe) && fini && libre]); }
 
+      // 8 bis. les pistes (01/01/2027, l'audit ANX-I1) : celui qui nous connaît glisse qu'un commerce du coin cherche un vin : le
+      // prospect pas encore rencontré le plus proche de lui ; un inconnu n'en dit rien ; une par jour ; le prospect rencontré,
+      // on n'en parle plus ; tous rencontrés, plus de piste ; chaque prospect caché a ses deux phrases, sans « allez-y » ni quantité
+      { const RS = CL.restos, P = T.pistes, toutes = Object.values(P).flat(), caches = RS.liste.filter(q => !q.F.tournee);
+        const manque = caches.filter(q => !(P[q.id] && P[q.id].length >= 2)).map(q => q.id), louche = toutes.filter(t => /allez|cartons?|\d|Présenter/i.test(t));
+        log.push([`les pistes : deux phrases pour chacun des ${caches.length} prospects cachés (${toutes.length}), aucune pour l'Auberge du Moulin, ni « allez-y », ni quantité${manque.length ? ' ; il manque ' + manque.join(', ') : ''}${louche.length ? ' ; LOUCHE : ' + louche.join(' | ') : ''}`, caches.length === 12 && !manque.length && !louche.length && !P.auberge && new Set(toutes).size === toutes.length]);
+        const st0 = RS.liste.map(q => q.statut); for (const q of RS.liste) q.statut = 'inconnu';
+        calme(); a(1, 15, 0); CL.step(2); R.pisteJour = -1; R.dits.clear();
+        poser(g1, 104, -52, 0); const f = devant(g1, 2.1, 10);
+        const proche = caches.slice().sort((x, y) => Math.hypot(x.L.x - 104, x.L.z + 52) - Math.hypot(y.L.x - 104, y.L.z + 52))[0];
+        f.vu = 0; const inconnu = R.vrai('piste', f);
+        f.vu = 2; const connu = R.vrai('piste', f), qui = R.pisteR && R.pisteR.id;
+        // (on lui parle jusqu'à ce qu'il la glisse : le sujet du moment est tiré parmi ceux qui valent)
+        let dite = '', n = 0;
+        for (; n < 12 && !dite; n++) { calme(); poser(g1, 104, -52, 0); devant(g1, 2.1, 10); f.tParle = 0; f.vu = 2; f.sujets.length = 0; R.aborder(f, { sans: true }); const C = jouer(); dite = C.dit.find(t => P[proche.id].some(x => dans(t, [x]))) || ''; }
+        log.push([`un passant qui nous connaît, près de ${proche.F.nom} : la piste lui vient (${connu}, ${qui}), pas à un inconnu (${inconnu}) ; il la glisse (à la ${n}e rencontre) : « ${dite} »`, connu && qui === proche.id && !inconnu && !!dite && R.pisteDite === proche.id]);
+        calme(); const meme = R.vrai('piste', f);
+        a(2, 15, 0); CL.step(30); proche.statut = 'rencontre'; const lendemain = R.vrai('piste', f), autre = R.pisteR && R.pisteR.id;
+        for (const q of caches) q.statut = 'rencontre'; const tous = R.vrai('piste', f);
+        log.push([`le même jour, plus de piste (${meme}) ; le lendemain, ${proche.F.nom} dans Le bureau : une autre (${lendemain}, ${autre}) ; tous rencontrés : aucune (${tous})`, !meme && lendemain && !!autre && autre !== proche.id && !tous]);
+        RS.liste.forEach((q, i) => { q.statut = st0[i]; }); R.pisteJour = -1; calme(); }
+
       // 9. un habitant (habitants.js) : son prénom tout de suite, ses mots à lui d'abord
       { calme(); R.dits.clear(); a(1, 10, 40); CL.teleporter(115, -70, 0); CL.step(200);
         const H = CL.habitants, o = H.par.odette, pres = o && o.present;

@@ -350,6 +350,10 @@ export const RENCONTRES = {
     ['noel+aine', 2, ['À Noël, j\'ai toute la famille. Il me faut du rouge qui pardonne tout.', 'De mon temps, une orange et on était contents. Aujourd\'hui, il leur faut des écrans.']],
     ['veille', 2.5, ['C\'est le grand soir, ou presque. Vous avez tout livré, j\'espère ?', 'Demain, Noël. Je n\'ai plus qu\'à emballer. Et à acheter.']],
     // ce qu'on a entendu dire
+    // (01/01/2027, l'audit ANX-I1) une piste : celui qui nous connaît glisse qu'un commerce du coin cherche un vin (rencontres.js :
+    // « piste », listeSujet : les phrases de `pistes`, plus bas, pour le prospect pas encore rencontré le plus proche de lui ;
+    // une par jour). La phrase d'ici ne sert que de secours.
+    ['piste', 2.4, ['On dit que des restaurateurs du coin cherchent un vin de Loire. Tendez l\'oreille.']],
     ['tournee', 2.2, ['Il paraît que vous avez fait toute la tournée d\'une traite. Le caviste n\'en revient pas.', 'On vous a vu{e} livrer partout. Vous ne vous êtes pas perdu{e}, c\'est déjà ça.', 'L\'épicier a fini par payer, à ce qu\'on dit ? Tout arrive.']],
     ['traitement', 2.2, ['Je vous ai vu{e} dans les rangs, l\'autre matin, perché{e} là-haut. Ça ne donne pas le vertige ?', 'Du bleu sur les ceps, c\'est la bouillie ? Ma grand-mère en mettait sur ses rosiers.', 'Vous notez tout ce que vous faites dans la vigne, il paraît. Moi, je note mes rendez-vous chez le dentiste, et encore.']],
     ['habillage', 2.2, ['On a vu passer la remorque avec les palox. Ça en fait, des bouteilles à habiller.', 'Les nouvelles étiquettes, vous m\'en gardez une ? Je les colle sur le frigo.', 'Il paraît qu\'il y a un petit carré à scanner sur vos bouteilles. Ma petite-fille m\'a montré, c\'est malin.']],
@@ -376,6 +380,22 @@ export const RENCONTRES = {
     ['wtf', 1, ['Il y a un fou du volant dans le pays, il paraît. Vous n\'auriez rien vu ?', 'On m\'a aplati un cousin, l\'autre jour. Il s\'en est remis, mais il est vexé.']],
   ],
   // une question, deux réponses à toucher : [conditions, la question, [votre réponse, sa réplique], [votre réponse, sa réplique]]
+  // Les pistes (01/01/2027) : un métier, un besoin, d'après ce que chacun dit à sa première visite (RESTAURATEURS :
+  // presentation) ; jamais « allez-y », ni ce qu'il commandera, ni combien. Deux par prospect : rien n'est redit.
+  pistes: {
+    tourelles: ['Au Relais des Tourelles, les touristes réclament un rouge d\'ici. Odile leur sert un vin qui a fait plus de route qu\'eux.', 'Odile, là-haut, au Relais, a un rouge venu de loin sur sa carte de terroir. Ça la chiffonne, je le sais.'],
+    poivriere: ['Au Café de la Poivrière, le soir, on demande un verre de blanc devant le belvédère. Karim répond limonade. Ça fait de la peine.', 'Karim a la plus belle vue du château et pas une goutte de vin derrière son comptoir. Cherchez l\'erreur.'],
+    chatelet: ['La crêpière du Châtelet sert le cidre de chez elle. Avec les crêpes du dessert, elle verrait bien des bulles du pays.', 'Maëlle, à la crêperie, demande à tout le monde ce qu\'on fait comme bulles par ici. Personne ne sait lui répondre.'],
+    mariniers: ['À la Brasserie des Mariniers, Bernard cherche un rouge à mettre en pichet pour son plat du jour. Il en a goûté une dizaine, il ronchonne.', 'Bernard, des Mariniers, jure qu\'on ne trouve plus un vrai rouge de pichet. Je vous le répète comme il le dit.'],
+    bellavigna: ['Le pizzaïolo de la Bella Vigna cherche un rouge léger, qui ne se fâche pas avec la tomate. Son père n\'y croit pas.', 'Enzo, à la pizzeria, voudrait un vin d\'ici sur sa carte. Rien que pour voir la tête de son père.'],
+    paulette: ['Chez Paulette, le ballon de blanc de l\'apéro fait grimacer les habitués. Elle le sait, ils le lui disent.', 'Paulette a bien connu les anciens de votre domaine. Et son blanc du comptoir, entre nous, mériterait mieux.'],
+    clemence: ['À La Table de Clémence, on cherche des bulles pour l\'amuse-bouche. Elle est difficile : elle veut savoir d\'où vient chaque raisin.', 'Clémence, celle qui cuisine les poissons de Loire, n\'a toujours pas trouvé ses bulles. Vingt couverts, mais du beau monde.'],
+    croisee: ['Au Relais de la Croisée, sur la départementale, le quart de rouge du menu ne fait pas honneur à la maison. C\'est Gégé lui-même qui le dit.', 'Gégé nourrit les chauffeurs depuis trente ans. Il lui manque un rouge sérieux, pour ceux qui rentrent à pied.'],
+    grandpanier: ['Au Grand Panier, la direction veut des vins de la région en tête de gondole. Le rayon, lui, a un kangourou sur ses étiquettes.', 'Le chef du rayon des vins, au supermarché des Varennes, cherche du local pour les fêtes. Il est tout seul dans son rayon, le pauvre.'],
+    mairie: ['À la mairie, on prépare le vin d\'honneur des vœux. La dernière fois, les bulles étaient tièdes : tout le monde s\'en souvient.', 'Brigitte, l\'adjointe aux fêtes, cherche des bulles pour les vœux du maire. Pour le discours, personne n\'y peut rien.'],
+    tonnellerie: ['Le patron de la tonnellerie nourrit tout son atelier en fin d\'année. La dernière fois, ils ont fini à l\'eau gazeuse. Je dis ça.', 'Hervé fait des barriques depuis trente ans et ne voit jamais le vin qu\'on met dedans. Pour le repas de l\'atelier, il lui en faudrait.'],
+    voletsbleus: ['Aux Volets Bleus, les chambres d\'hôtes des Grands Champs, les clients demandent le vin d\'ici. Solange leur sert celui de son cousin et change de sujet.', 'Solange prépare des paniers d\'accueil pour ses chambres. Il y manque une bouteille du coin, à ce qu\'elle dit.'],
+  },
   questions: [
     ['', 'Dites-moi franchement : pour le réveillon, plutôt blanc ou plutôt rouge ?', ['Blanc, un chenin.', 'Je le savais ! J\'ai gagné mon pari avec ma voisine. Merci !'], ['Rouge, un cabernet.', 'Ah ! Ma voisine avait raison. Je ne lui dirai pas.']],
     ['', 'Vous qui êtes du métier : il va geler cette nuit ?', ['Sûrement.', 'Je rentre mes géraniums, alors. Enfin, ce qu\'il en reste.'], ['Je ne crois pas.', 'Bon. Je laisse les géraniums dehors. Si ça gèle, je sais où vous habitez.']],
