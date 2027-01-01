@@ -2083,6 +2083,17 @@ Huit audits en lecture seule (rapports gardés hors dépôt), puis sept lots de 
 
 **`npm run verifie` au calme, après la troisième vague (01/01/2027)** : 121 bancs verts sur 126. `securite` avait raison : bilan.js écrivait ses lignes en HTML (échappé) hors de la liste permise ; il pose maintenant des nœuds de texte. Rejoués seuls, `chateau`, `habillage`, `velo`, `services` sont verts (tombés à trois de front : un choc ou un lampadaire renversé en conduite assistée quand le jeu tourne par à-coups).
 
+## 01/01/2027 · La quatrième vague : « corrige les erreurs »
+
+Teddy : « j'ai mis en pause Drive. corrige les erreurs. » Deux lots, chacun dans sa copie.
+
+- **Image** : les façades à l'ombre lisibles, le parking du Grand Panier qui se vide à la fermeture, le pignon de La Table de Clémence, le cèdre hors de la caméra, la neige dans la vue de Solumatic, les lanternes du chai la nuit, l'allée sous la neige.
+- **Jeu et interface** : la conduite assistée comptait ses délais en soixantièmes de seconde par image (à 20 images par seconde, trois fois trop longs) : `pilote.dt`, banc `saccade` ; le pont des Mariniers pris dans l'axe en attelage, la plaque du quai des Troglodytes reculée, le carrefour des Carriers (0 blocage sur 28, 3 sur 14 avant), le doigt resté posé après un secours, « Ma journée » qui suit ce qui reste, les nouvelles du bureau qui se suivent, la voiture de la cour proposée seulement contre elle, l'accueil qui ne saute plus, la consigne de Vitisoft repliable, le Grand Panier vidé après un saut d'heure.
+
+**`npm run verifie` au calme** : 119 bancs verts sur 127. Rejoués seuls : `portes`, `portesordi`, `visiteurs`, `carfluide`, `carrosseries` verts ; `lissage-rendu` vert au second passage (80 ms, 349 au premier : la charge). Deux contrôles alignés : `chateau` comptait le salut en passant de rencontres.js avec les répliques des touristes (il ne compte plus que les leurs) ; `tousvehicules` laissait filer la journée jusqu'à la fermeture du Grand Panier, dont les voitures de clients repartent (l'heure est tenue).
+
+**Restent ouverts** : dans `tousvehicules`, une machine de la coopérative sur douze ne roule que 7 m sur la départementale (une fois m2, une fois m0 : intermittent, sans doute le bouchon ci-dessous) ; un véhicule laissé une minute sur la départementale fait un bouchon qui ne se défait pas ; le car de la ligne 12 au débouché du domaine contre le tracteur attelé (`portes`, parfois) ; la galerie d'entrée des Caves en croisant un tracteur des livraisons (un frottement sur trois) ; le coin de la rue de la place (un sur dix) ; le classement des iPhone comme appareils modestes, à relever sur un vrai appareil.
+
 ## Mesures anciennes (suite)
 
 Sorties de `.claude/rules/mesures.md` le 01/01/2027 (la fiche dépassait 40 000 caractères).

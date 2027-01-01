@@ -1405,6 +1405,7 @@ if (scenario === 'tousvehicules') {
     for (let i = a; i < Math.min(a + 12, T.G.length); i++) {
       const g = T.G[i], cam = g.genre === 'camion';
       if (g.pris) continue;
+      CL.jeu.minutes = 1440 + 630; // (01/01/2027 : 120 essais font passer la journée ; à la fermeture du Grand Panier, les voitures de ses clients repartent, main.js parkingMagasin)
       T.essai(`${cam ? 'camion garé' : 'voiture garée'} : ${g.id || i} (${g.m ? g.m.userData.nom : g.nom || ''}, ${g.x.toFixed(0)}, ${g.z.toFixed(0)})`, g, () => CL.voitureProche === g, T.autour(g), cam ? ['Prendre le camion', 'Voler le camion'] : ['Prendre la voiture', 'Voler la voiture'], i % 2 === 1); T.oter();
     }
   }, a);
@@ -2671,7 +2672,7 @@ if (scenario === 'chateau') {
         // (31/12/2026, l'audit : CPT-5) trois touristes autour du joueur : un seul parle à la fois, pas la même réplique
         {
           const T3 = G().filter(g => g.genre === 'touriste' && g.present).slice(0, 3), hb = V.c.hud.bulle, dits = []; let ens = 0, cette = 0;
-          V.c.hud.bulle = function (e, t, d) { dits.push(t); cette++; return hb.call(this, e, t, d); };
+          V.c.hud.bulle = function (e, t, d) { if (T3.some(g => g.etq === e)) { dits.push(t); cette++; } return hb.apply(this, arguments); }; // (les leurs seulement : le salut en passant de rencontres.js, un autre système, a son propre banc)
           const e = J.joueur.pos; V.tDit = 0;
           for (let i = 0; i < 60 * 14; i++) { T3.forEach((g, k) => { g.p.placer(e.x + Math.cos(k * 2.1) * 1.6, e.z + Math.sin(k * 2.1) * 1.6, 0); if (i === 0) g.tParle = 0; }); cette = 0; CL.step(1); if (cette > 1) ens++; }
           V.c.hud.bulle = hb;
