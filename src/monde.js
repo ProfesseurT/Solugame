@@ -1429,17 +1429,17 @@ export function* construireMonde(scene, col, opts) {
             if (r() < 0.06 && dern.length < 10) dern.push([xp + sx * 0.01, nv, nu, 0.1 + 0.05 * r(), r() * 6.3, ['#7a2a24', '#8e2a3b', '#6e2a22'][dern.length % 3]]);
             u = nu; v = nv; reste -= 0.2; l *= 0.985;
             an += (r() - 0.5) * 0.55 + (1.75 - an) * 0.1; // (elle monte, un peu vers l'arrière, en zigzag)
-            if (r() < 0.3 && n < 5) tige(u, v, an + (r() < 0.6 ? 0.7 : -0.6) * (0.6 + 0.6 * r()), reste * 0.65, l * 0.62, n + 1);
+            if (r() < 0.3 && n < 5) tige(u, v, an + (r() < 0.6 ? 0.7 : -0.6) * (0.6 + 0.6 * r()), reste * 0.65, l * 0.55, n + 1);
           }
         };
         const nb = 3 + Math.floor(r() * 2);
-        for (let k = 0; k < nb; k++) tige(d / 2 - 0.15 - k * 0.2 - r() * 0.1, 0.05, 1.62 + (r() - 0.3) * 0.3, top * 1.3, 0.032, 0);
+        for (let k = 0; k < nb; k++) tige(d / 2 - 0.15 - k * 0.2 - r() * 0.1, 0.05, 1.62 + (r() - 0.3) * 0.3, top * 1.3, 0.05, 0); // (01/01/2027 : 3,2 cm avant ; le pied plus gros, on lit une plante)
         // sur l'angle de la façade, quelques tiges qui ont tourné le coin
         for (let k = 0; k < 4; k++) {
           let px = sx * (w / 2 - 0.03), py = top * (0.2 + 0.18 * k + 0.08 * r()), an = sx > 0 ? Math.PI - 0.25 - 0.3 * r() : 0.25 + 0.3 * r();
           for (let i = 0; i < 2 + Math.floor(r() * 3); i++) { const nx = px + Math.cos(an) * 0.2, ny = py + Math.sin(an) * 0.2; C0.push([px, py, nx, ny, 0.014, d / 2 + 0.035]); px = nx; py = ny; an += (r() - 0.5) * 0.5; }
         }
-        tiges(L, T0, 'x', sx, '#6a3a2b'); tiges(L, C0, 'z', 1, '#6a3a2b');
+        tiges(L, T0, 'x', sx, '#5a4535'); tiges(L, C0, 'z', 1, '#5a4535'); // (01/01/2027 : '#6a3a2b' avant ; dans la lumière dorée, des traînées rouges)
         feuilles(L, dern, 'x', sx);
       }
     }
