@@ -348,7 +348,7 @@ export function auPassage(pos) {
 const PASSANTS = [], R_ECART = 1.3;
 // là où l'on roule : la départementale (sa chaussée au ras des trottoirs du bourg) et les chaussées d'enrobé (relief.js)
 const roule = (x, z, y) => (z > 6.5 && z < 13.5 && x > -262 && x < 395) || chaussee(x, z, y) === 'asphalte';
-export const ECART = { actif: true, bord: true, n: 0 }; // (les bancs : actif faux, ou bord faux (on descend sur la chaussée), remet un défaut ; n : les pas de côté décidés)
+export const ECART = { actif: true, bord: true, debloque: true, n: 0, nD: 0 }; // (les bancs : actif faux, ou bord faux (on descend sur la chaussée), remet un défaut ; n : les pas de côté décidés)
 export class Passant {
   constructor(modele, zone, rnd) {
     this.p = new Pieton(modele); this.zone = zone; this.rnd = rnd;
@@ -362,6 +362,9 @@ export class Passant {
     this.ex = 0; this.ez = 0; this.lent = 1;
     this.gx = 0; this.gz = 0; this.glent = 1; this.no = PASSANTS.length; this.tG = (this.no % 6) / 60; // (l'écartement entre passants : plus haut)
     PASSANTS.push(this);
+    // (01/01/2027) celui qui marche vers sa cible sans avancer (un meuble, un chalet, le manège posés depuis dans sa zone :
+    // il restait contre l'obstacle, parfois toute la journée) s'en choisit une autre au bout de deux secondes
+    this.bx = 0; this.bz = 0; this.tB = 0; this.nB = 0;
     this.tGare = 0; this.tBord = 0; // (le passage d'un porteur : PASSAGE)
     this.cri = null; // son étiquette « Hé ! » (main.js)
     // ses heures dehors (main.js : le bourg dort la nuit ; minutes du jour), présent ou rentré ; fin : un conducteur qui nous
@@ -491,6 +494,12 @@ export class Passant {
         if ((this.tG -= dt) <= 0) { this.tG = 0.1; this.ecartement(); }
         if (this.gx !== 0 || this.gz !== 0) { dx += this.gx; dz += this.gz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
         vit *= this.glent;
+        // (il marche sans avancer : un obstacle entre sa cible et lui ; une autre cible. Un habitant suit son programme : pas lui)
+        if ((this.tB += dt) >= 1) {
+          this.nB = vit > 0.5 && Math.hypot(p.pos.x - this.bx, p.pos.z - this.bz) < 0.25 ? this.nB + 1 : 0;
+          this.bx = p.pos.x; this.bz = p.pos.z; this.tB = 0;
+          if (this.nB >= 2 && this.suite === undefined && ECART.debloque) { this.nB = 0; this.nouvelleCible(); this.attente = 0.8; ECART.nD++; }
+        }
         // (au bord du passage d'un porteur : on attend qu'il ait fini, ou l'on s'en va ailleurs)
         if (dP < PASSAGE_L + 0.6 && dx * PASSAGE.nx + dz * PASSAGE.nz < 0.15) { dx = dz = 0; f = 0; if ((this.tBord += dt) > 4) { this.tBord = 0; this.nouvelleCible(); } }
       }

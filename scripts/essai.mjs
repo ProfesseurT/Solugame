@@ -5995,7 +5995,7 @@ if (scenario === 'rencontres') {
   // trottoir, une poubelle, un saut) ; jamais deux bulles ni une bulle et une étiquette l'une sur l'autre ; la nuit ; le
   // mode WTF ; un verre servi ; le budget (jamais plus de six regards, rien loin) ; le coût ; captures.
   // DEFAUT=budget (le budget levé), DEFAUT=bulles (les bulles laissées se couvrir) DEFAUT=ecart (les passants qui se
-   // traversent) ou DEFAUT=chaussee (ils descendent sur la chaussée pour croiser) : un défaut remis, le banc le voit.
+   // traversent) DEFAUT=chaussee (ils descendent sur la chaussée pour croiser) ou DEFAUT=colle (un passant reste contre un mur) : un défaut remis, le banc le voit.
   const DEFAUT = process.env.DEFAUT || '';
   const r = await ev(async DEFAUT => {
     const log = [], J = CL.jeu, R = CL.rencontres, T = R.T, j = () => CL.joueur;
@@ -6301,6 +6301,12 @@ if (scenario === 'rencontres') {
         // le trottoir sud de la départementale (z de 13,5 à 17,5, la chaussée au nord) : celui qui va vers l'ouest a la chaussée à sa droite
         const tr = essai(96, 104, 13.7, Math.PI / 2, -Math.PI / 2, 1.2, 1.2, 420);
         log.push([`sur le trottoir, à 20 cm de la chaussée, personne ne s'en approche pour croiser (au plus au nord z = ${tr.zmin.toFixed(2)}, partis de 13,7, le bord à 13,5 ; au plus près ${tr.d.toFixed(2)} m)`, tr.zmin > 13.62]);
+        // (un passant dont la cible est derrière une façade : il marchait contre le mur sans fin ; DEFAUT=colle)
+        if (DEFAUT === 'colle') CL.ECART.debloque = false;
+        poser(A, 80, 4.6, Math.PI, true); A.allure = 1.2; const cz = A.cible.z; CL.step(150); const mur = [A.p.pos.x, A.p.pos.z]; CL.step(420);
+        const parti = Math.hypot(A.p.pos.x - mur[0], A.p.pos.z - mur[1]);
+        log.push([`un passant dont la cible est derrière une façade ne reste pas contre le mur (contre le mur en ${mur.map(v => v.toFixed(1)).join(', ')} ; sept secondes plus tard à ${parti.toFixed(1)} m de là, sa cible ${A.cible.z !== cz ? 'changée' : 'LA MÊME'})`, A.cible.z !== cz && parti > 1]);
+        CL.ECART.debloque = true;
         CL.ECART.actif = CL.ECART.bord = true; R.coupe = false; }
       calme(); a(1, 10, 30);
     } catch (e) { log.push(['le banc a planté : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
