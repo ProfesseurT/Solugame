@@ -31,3 +31,5 @@ Les six corbeilles de rue (`corbeille`) : renversables (mobilier.js, 09/12/2026)
 (27/12/2026) Les gens des Varennes dehors (un voyageur : quand il attend) sont dans `gens` des rencontres (rencontres.js, sorte `varennes`).
 
 27/12/2026 : le car garé de la ligne 18 se prend aussi sans le mode WTF (« Prendre le car » : personne dedans).
+
+(01/01/2027) Le Grand Panier fermé : vitrine, enseigne et intérieur à 3 % (8 et 16 % avant : sous ses lampes, on voyait encore les rayons). Restent allumés, voulus : les spots de l'auvent (leurs flaques sont dans le maillage commun des réverbères, monde.js) ; les voitures du parking sont du décor figé (on les prend), elles restent la nuit.

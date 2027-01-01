@@ -47,3 +47,5 @@ relief.js (`GARENNE_N`, `aNord`, `SOLS_N`, la bosse « hauts »), monde.js (l'ap
 
 (27/12/2026, la passe d'ensemble) Le quartier s'affiche « Les Merisiers » (`NOMS.garenne` : son panneau, le GPS) : « La Garenne » est déjà une parcelle du domaine ; le code et cette fiche gardent `garenne`.
 (27/12/2026) Banc `nord` : le van est rangé au domaine avant les trajets du tracteur (il restait à la placette, où finissent deux d'entre eux) ; « de loin » se juge de la départementale à l'ouest du domaine (-150, 10), comme le banc hameaux : la portée est celle de tous les quartiers (lod.js `QUARTIER`, 174 m en 720 lignes au palier haut), la cour du domaine n'est qu'à 160 m des Hauts.
+
+(01/01/2027) `terrasse` : les chaises à 72 cm de l'axe de la table (85 avant : le dossier de celles du fond entrait dans le mur du pavillon, une tache noire en dents de scie), et un piètement.

@@ -47,3 +47,5 @@ monde.js (l'import, l'appel, les peupliers, `hiver`, `flaquesNuit`, `lieux.croix
 ## Banc
 
 `node scripts/essai.mjs croix 1280x720` (juste avant `faubourgs`, dans `npm run verifie`). `VUES=nom,nom` (ou `toutes`) `HEURES=jour,matin,soir,nuit,neige` : des captures seules ; `SANSVUES=1` : ni captures ni conduite. Défauts remis : `DEFAUT=borne` (une boîte à cheval sur le trottoir et la chaussée : « rien sur la chaussée » et « le trottoir » échouent), `DEFAUT=mur` (le collectif sans sa boîte : « les bâtiments » et « à pied » échouent).
+
+(01/01/2027) Les barriques du relais sont bombées (modeles.js `futBombe`).
