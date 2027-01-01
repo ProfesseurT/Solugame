@@ -2047,3 +2047,5 @@ Huit audits en lecture seule (rapports gardés hors dépôt), puis sept lots de 
 
 **Vérifié** : les bancs de chaque lot sur la fusion (tous verts ; sous la charge, sauvegarde, rencontres et ouverture sont tombés une fois puis repassés). Pas essayé sur un vrai téléphone.
 
+
+**`npm run verifie` au calme, après les sept lots (01/01/2027, 0 h 30)** : 115 bancs verts sur 123. Rejoués seuls : `portesordi`, `noel`, `carrosseries` verts (tombés à trois de front). Trois contrôles de banc alignés sur les lots fusionnés, le jeu avait raison : `traitement` (les étoiles cachées par `visibility`), `embouteillage` (l'objectif du domaine remplace « les six missions sont finies »), `souterrain` façades (le monde vide ne garde plus rien : la galerie est à part). Restent rouges, déjà avant l'audit : `scintille` sans anticrénelage au domaine (2,12 pour 2,05 au plus ; pareil sur la page du 31/12 au matin) et `lissage-rendu` (un intervalle de 283 ms pour 250). À reprendre à part.

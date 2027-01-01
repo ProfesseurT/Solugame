@@ -4922,7 +4922,7 @@ if (scenario === 'traitement') {
       CL.versMission2(); CL.step(300);
       log.push(['au réveil, le lendemain : la mission 2, le message de Claire', T.actif && J.minutes >= 1440 + 420 && J.minutes < 1440 + 480 && tel.notif === 'messages' && obj().includes('Claire')]);
       tel.ouvrir('messages'); tel.action('fil:claire'); tel.fermer(); CL.step(60);
-      log.push(['message lu : monter dans l\'enjambeur ; les étoiles de retard de la tournée ne sont plus affichées', T.etape === 'preparer' && obj().includes('enjambeur') && document.getElementById('etoiles').hidden]);
+      log.push(['message lu : monter dans l\'enjambeur ; les étoiles de retard de la tournée ne sont plus affichées', T.etape === 'preparer' && obj().includes('enjambeur') && getComputedStyle(document.getElementById('etoiles')).visibility === 'hidden']);
       // le tracteur ne pulvérise pas : à l'aire, il faut l'enjambeur
       { // (31/12/2026) en van, le guide mène à l'enjambeur : le van se range à côté, pas devant lui (il bouchait le hangar)
         CL.monterTouche('van');
@@ -16610,7 +16610,7 @@ if (scenario === 'embouteillage') {
       const o = T.obj(); J.tel.ouvrir('missions'); CL.step(2); const a = T.q('#app').textContent, n = document.querySelectorAll('#app .ms').length; J.tel.fermer();
       log.push([`« ${o} » ; l'app Missions : six missions, la sixième à rejouer`, M.etape === 'dodo' && o.includes('rentrez dormir') && n === 6 && a.includes('La mise en bouteille')]);
       CL.dormir(); CL.step(30); const R = J.remorque.ici;
-      log.push([`le lendemain : la remorque et le tracteur rangés, plus de camion ; les palox aux Caves ; « ${T.obj()} »`, M.etape === 'libre' && !CL.attelage.attelee && Math.hypot(R.x - L.remorque.range.x, R.z - L.remorque.range.z) < 0.5 && !E.groupe.visible && CL.souterrain.neufsN === 6 && T.obj().includes('six missions')]);
+      log.push([`le lendemain : la remorque et le tracteur rangés, plus de camion ; les palox aux Caves ; « ${T.obj()} »`, M.etape === 'libre' && !CL.attelage.attelee && Math.hypot(R.x - L.remorque.range.x, R.z - L.remorque.range.z) < 0.5 && !E.groupe.visible && CL.souterrain.neufsN === 6 && (T.obj().includes('six missions') || /carnet|tableau|restaurateurs|sécateur|bureau|chai|domaine/i.test(T.obj()))]);
     });
   });
 
@@ -16632,7 +16632,7 @@ if (scenario === 'embouteillage') {
       { T.monter('tracteur'); const r = T.rouler(() => M.occupe); T.jusqua(() => !M.occupe, 60 * 60); log.push([`et Marc aide à l'atteler (${r.t} s${r.ou})`, r.ok && M.attelee && T.obj().includes('Caves')]); CL.tr.v = 0; }
       passe({ ...base, charge: true, posee: true }); log.push([`déposée : les six palox neufs aux Caves, la remorque rangée ; « ${T.obj()} »`, M.posee && CL.souterrain.neufsN === 6 && !J.auVolant && Math.hypot(J.remorque.ici.x - L.remorque.range.x, J.remorque.ici.z - L.remorque.range.z) < 0.5 && T.obj().includes('notez la mise')]);
       passe({ ...base, posee: true, interv: true, minI: 14 * 1440 + 800, etape: 'dodo' }); log.push([`gagnée, pas encore dormi : « ${T.obj()} »`, M.etape === 'dodo' && M.interv && CL.habillage.interventions()[0][0] === 'INT-0043']);
-      passe({ ...base, posee: true, interv: true, minI: 14 * 1440 + 800, etape: 'libre' }); log.push([`tout fini : « ${T.obj()} »`, M.etape === 'libre' && T.obj().includes('six missions') && CL.souterrain.neufsN === 6]);
+      passe({ ...base, posee: true, interv: true, minI: 14 * 1440 + 800, etape: 'libre' }); log.push([`tout fini : « ${T.obj()} »`, M.etape === 'libre' && (T.obj().includes('six missions') || /carnet|tableau|restaurateurs|sécateur|bureau|chai|domaine/i.test(T.obj())) && CL.souterrain.neufsN === 6]);
       // une partie finie à cinq missions, d'avant la sixième
       T.reprendre({ ...P0, mission: 'vrac', etat: P0.etat.vrac, minutes: 14 * 1440 + 900 }); const o5 = T.obj(), av = M.etape; CL.dormir(); CL.step(60 * 2);
       log.push([`une partie finie à cinq missions (« ${o5} ») : au réveil, la sixième s'ouvre (« ${T.obj()} »)`, av === 'avant' && M.etape === 'debut' && J.enCoursId === 'mise' && T.obj().includes('Embouteillade')]);
@@ -21084,7 +21084,7 @@ if (scenario === 'souterrain') {
         const V = S.vie; J.minutes = 1440 + 690; dedans(-41.4, 400.6); S.construire(true); for (let i = 0; i < 60; i++) if (!V.creer(J.minutes, true)) break; J.joueur.placer(-43, 400.5, Math.PI, P.YS + 0.24); CL.step(30); CL.agir(); for (let i = 0; i < 400; i++) CL.step(1); const t = !!V.tour; V.quitter(); CL.step(30); __marche([[-36, 401.6], [-28, 405], [-6.6, 405], [-3.4, 390.2], [3, 384], [3, 366]]); CL.agir(); CL.step(170); __marche([[3, 346]]); voir(`descendu du petit train (${t}) et sorti`, cinq);
         const Q = S.galerie, L = Q.lieux; Q.E.e = Math.max(Q.E.e, 2); CL.teleporter(196, L.ZM - 0.9, 0); CL.step(20); const tx = S.offre?.txt; CL.agir(); CL.finirGeste(); CL.step(60); const z1 = p.z; CL.agir(); CL.finirGeste(); CL.step(60); voir(`entré par la galerie murée (« ${tx} », ${z1.toFixed(0)}) et ressorti (${p.z.toFixed(0)})`, cinq); if (z1 < 362) o.push(['la galerie : pas entré', false]);
         dedans(); CL.step(60); CL.dormir(); CL.finirGeste(); CL.step(60); voir(`dormi depuis les Caves (réveillé en ${p.x.toFixed(0)}, ${p.z.toFixed(0)})`, cinq);
-        const M = CL.mondeBouge.instantane(); CL.mondeBouge.reprendre(JSON.parse(JSON.stringify(M))); CL.step(20); voir('le monde repris de sa sauvegarde', cinq);
+        const M = CL.mondeBouge.instantane(); CL.mondeBouge.reprendre(JSON.parse(JSON.stringify(M || null))); CL.step(20); voir('le monde repris de sa sauvegarde', cinq);
       } catch (e) { o.push(['interrompu : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
       return o;
     }, DEFAUT); for (const [m, c] of r) ok(c, m);
