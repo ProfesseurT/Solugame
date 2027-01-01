@@ -2498,6 +2498,10 @@ function toucher(tp) {
   if (mise.jeu && mise.toucher()) return; // (mission 6 : toucher n'importe où, c'est « Stop ! » ou « La retirer ! »)
   if (manege.tour && !tel.ouvert) { const e = manege.etq.el, q = e.getBoundingClientRect(); if (!e.hidden && tp.x > q.left - 12 && tp.x < q.right + 12 && tp.y > q.top - 12 && tp.y < q.bottom + 12) manege.agir(); else if (manege.tour.assis) manege.changer(); return; } // (sur le manège : l'étiquette descend, ailleurs on change de vue)
   if (tel.ouvert || pc.ouvert || gestes.actif) return;
+  // (01/01/2027) Le bandeau de la radio : une tape courte dessus change de station ou la coupe, comme avant. Il ne prend
+  // plus le doigt : au téléphone tenu debout il sort sous le pouce, à l'instant où le jeu dit « Doigt posé : on avance » ;
+  // le doigt posé dessus ne faisait pas avancer, et coupait la radio en se levant.
+  { const b = $('radio'); if (jeu.auVolant && veh.genre !== 'velo' && b.classList.contains('vu')) { const r = b.getBoundingClientRect(); if (tp.x > r.left && tp.x < r.right && tp.y > r.top && tp.y < r.bottom) { son.jouer('tap'); jeu.basculerRadio(); return; } } }
   if (rencontres.toucher(tp)) return; // (« Parler », une réponse, la bulle de qui parle : rencontres.js)
   for (const e of ETQ_ACTION) {
     if (e.el.hidden) continue;
