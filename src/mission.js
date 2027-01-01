@@ -793,6 +793,9 @@ export class Mission {
     c.veh.p.charge = Math.max(0, c.veh.p.charge - c.cartons);
     son.jouer('carton'); succes.compter('cartons', c.cartons); if (c.hors) succes.compter('livres');
     j.hud.dire(c.livre || DIALOGUES.livre(c, this.soir));
+    // (01/01/2027) le bon signé : une bannière, comme pour le chèque (les ventes du jour ne montent qu'à la facture,
+    // dans Vitisoft : jusque-là le compteur restait à 0 € et rien ne fêtait la première livraison)
+    if (!c.hors && !this.jour) j.hud.banniere(...BANNIERES.livree(c, this.htClient(c)), 3.2);
     // (une commande hors tournée : livrée aujourd'hui ; son prospect rentre ses cartons, restaurateurs.js)
     if (c.hors) { j.hud.dire(HORS.resteFacture); c.jourL = jourDe(j.minutes); c.livree(this.deposes.filter(x => x.userData.client === id && x.visible)); }
     // (un autre jour, mission 4 : au château, les flyers et l'affiche avant de repartir ; main.js s'en charge, puis fini)

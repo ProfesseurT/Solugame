@@ -9,7 +9,7 @@ import { COULEUR_GPS } from './gps.js';
 const v3 = new THREE.Vector3();
 const DANS = 0.809; // (la mini-carte est un pentagone, index.html : son cercle intérieur, en part du rayon)
 const TIRETS = [9, 6], PLEIN = [], P = { x: 0, y: 0, hors: false, a: 0 };
-const CADRES = ['carte', 'obj-bloc', 'statut']; // le HUD du haut, que les étiquettes évitent
+const CADRES = ['carte', 'obj-bloc', 'statut', 'banniere']; // le HUD du haut, que les étiquettes évitent ; la bannière tant qu'elle se lit (01/01/2027 : la balise du prochain arrêt se posait sur « Chèque récupéré »)
 const QUEUE = 9; // la queue d'une bulle (px), sous son cadre
 const NOM_BULLE = /^([A-ZÀ-Ý][A-Za-zÀ-ÿ' -]{1,20}) : ([^]+)$/; // (« Odette : Bonjour, mon petit. » : habitants.js, clos.js)
 
@@ -170,7 +170,7 @@ export class Hud {
   banniere(titre, sous, duree = 4) {
     $('ban-t').textContent = titre; $('ban-s').textContent = sous || '';
     const el = $('banniere'); el.classList.remove('vu'); void el.offsetWidth; el.classList.add('vu');
-    this.tBan = duree;
+    this.tBan = duree; this.tCadres = 0;
   }
   // le bandeau du carnet (succes.js) : un succès gagné, son titre et sa ligne ; palier sur paliers : ses étoiles (0 : un
   // succès simple) ; null : il se retire
@@ -282,12 +282,12 @@ export class Hud {
       this.tLigne -= dt;
       if (this.tLigne <= 0) { const fin = this.ligne.fin; this.suivante(); if (fin) fin(); }
     }
-    if (this.tBan > 0) { this.tBan -= dt; if (this.tBan <= 0) $('banniere').classList.remove('vu'); }
+    if (this.tBan > 0) { this.tBan -= dt; if (this.tBan <= 0) { $('banniere').classList.remove('vu'); this.tCadres = 0; } }
     if (this.tRadio > 0) { this.tRadio -= dt; if (this.tRadio <= 0) $('radio').classList.remove('vu'); }
     if (son.annonceRadio !== this.annonceVue) { this.annonceVue = son.annonceRadio; this.radio(son.radioAllumee, this.tactile); }
     // le HUD du haut (la mini-carte, l'objectif et le véhicule qu'il faut, l'argent et l'heure) : ses cadres, relus deux fois
     // par seconde, que les étiquettes bornées évitent (plus bas)
-    if ((this.tCadres -= dt) <= 0) { this.tCadres = 0.5; for (let i = 0; i < CADRES.length; i++) { const el = $(CADRES[i]); this.cadres[i] = el && el.offsetParent && el.offsetHeight ? el.getBoundingClientRect() : null; } }
+    if ((this.tCadres -= dt) <= 0) { this.tCadres = 0.5; for (let i = 0; i < CADRES.length; i++) { const el = $(CADRES[i]); this.cadres[i] = el && el.offsetParent && el.offsetHeight && (i < 3 || this.tBan > 0) ? el.getBoundingClientRect() : null; } }
     if (this.argentAff !== this.argentV) {
       const d = this.argentV - this.argentAff;
       this.argentAff += Math.sign(d) * Math.max(1, Math.min(Math.abs(d), Math.abs(d) * dt * 4));

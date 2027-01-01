@@ -154,6 +154,8 @@ export const OBJECTIFS = {
 export const BANNIERES = {
   cheque: r => ['Chèque récupéré', `${eur(r.ttc)} · facture ${r.facture}`],
   prospect: ['Prospect rencontré', 'Visite notée dans le bureau, à rappeler'],
+  // (01/01/2027) le bon de livraison signé : ce qui est livré, et ce qu'il reste à en faire (les ventes du jour comptent ce qui est facturé)
+  livree: (c, ht) => ['Livraison signée', `${c.cartons} carton${s(c.cartons)} · ${eur(ht)} HT à facturer dans Vitisoft`],
   fin: ht => ['C\'est réglé', `3 commandes livrées et facturées, 1 chèque saisi, 1 prospect à rappeler, la DRM calculée. +${eur(ht)} HT`],
 };
 
