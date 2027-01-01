@@ -338,7 +338,7 @@ export function* construireMonde(scene, col, opts) {
   /* Le jour clair (d, de 0 à 1 : uDore, main.js doreA), en décembre : le soleil reste bas (à midi, 19 degrés au-dessus de
      l'horizon en Anjou ; celui du jeu est à 24) mais sa lumière est d'un blanc chaud, le ciel d'un bleu pâle, une brume
      légère d'un gris bleuté, la terre renvoie une lumière brune ; le matin et à la fin de l'après-midi, l'heure dorée
-     (JOUR : la lumière du départ, 17 h 40). */
+     (JOUR : la lumière de la fin de tournée ; le départ est à 15 h depuis le 01/01/2027, presque clair). */
   const JOUR = { brume: new THREE.Color(BRUME), milieu: new THREE.Color('#e38a78'), zenith: new THREE.Color('#2b4888'), ciel: new THREE.Color('#d3cfe6'), sol: new THREE.Color('#9a6a45'), soleil: new THREE.Color('#ffb46e'), nuages: new THREE.Color('#ffffff'), cielH: new THREE.Color(1.0, 0.7, 0.48), cielZ: new THREE.Color(0.3, 0.4, 0.7) };
   const CLAIR = { brume: new THREE.Color('#c2ccd6'), milieu: new THREE.Color('#a9c0d8'), zenith: new THREE.Color('#4776b4'), ciel: new THREE.Color('#c9d2df'), sol: new THREE.Color('#8a7a62'), soleil: new THREE.Color('#ffe6c9'), nuages: new THREE.Color('#ffffff'), cielH: new THREE.Color(0.74, 0.8, 0.86), cielZ: new THREE.Color(0.3, 0.45, 0.76) };
   const NUIT = { brume: new THREE.Color('#252d49'), milieu: new THREE.Color('#2a3354'), zenith: new THREE.Color('#0a1130'), ciel: new THREE.Color('#93a5dc'), sol: new THREE.Color('#3c3c50'), soleil: new THREE.Color('#90a8ee'), nuages: new THREE.Color('#3a4262') };

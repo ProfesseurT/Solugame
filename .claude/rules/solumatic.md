@@ -48,3 +48,4 @@ Ouvert à toute heure (18/12/2026, Teddy : « on peut rentrer n'importe quand »
 - Dehors : l'enrobé (`T.enrobe`) lisait crème à contre-jour, son reflet rasant (`RUGO_M[20]` 0,6, modeles.js) : 0,86.
 - Jugé sur captures (9 h, 12 h 30, 17 h, 19 h, 23 h, le samedi ; 1280 x 720 et 390 x 844). Ce qui reste : la vue ne montre pas la neige ni la brume du jour ; les six fenêtres de l'ouest et deux du nord ont leur volet baissé (photos), ces pièces n'ont que leurs lampes.
 - Banc `solumatic` (10 c) : `DEFAUT=vue|jour|lampes|casque|mars|colis|parler`, chacun vu.
+(01/01/2027) La borne (solumatic-visite.js `dessiner`) : « Demander une démonstration » au pied, avant « Fermer » (demo.js, source `borne` ; envoyée, la borne se referme) ; pas dans un navigateur piloté. La visite finie compte dans la mesure d'audience (`mesurer('visite-solumatic')`, éteinte : audience.md). Depuis que la tournée part à 15 h, l'équipe est à son poste dès la première partie.

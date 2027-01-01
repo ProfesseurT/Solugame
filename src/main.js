@@ -97,7 +97,9 @@ import { SECOURS } from './textes.js'; // (le dernier recours : secourir)
 import { MISE as MX } from './textes.js';
 import { Mise, CHARIOT6 } from './mission6.js'; // (la mission 6, la mise en bouteille)
 import { TRAVAUX_DOMAINE, OBJECTIFS } from './textes.js'; // (la ligne des travaux du domaine, à l'accueil : missionsAccueil)
-import { OUTILS, A_PROPOS, DEMO_URL, VERSION } from './textes.js'; // (les quatre outils : la dernière carte du jeu, montrerFin ; « À propos », aPropos)
+import { demo } from './demo.js'; // (« Demander une démonstration » : À propos, la dernière carte, la borne de Solumatic)
+import { mesure, mesurer } from './mesure.js'; // (la mesure d'audience, éteinte tant que UMAMI_ID est vide)
+import { OUTILS, A_PROPOS, VERSION } from './textes.js'; // (les quatre outils : la dernière carte du jeu, montrerFin ; « À propos », aPropos)
 import { Reseau, longueur, ecart } from './reseau.js';
 import { lod } from './lod.js';
 import { Envois } from './envois.js';
@@ -812,7 +814,7 @@ const jeu = {
     return on;
   },
   libre: false, // (« Rejoindre mon domaine » : aucune mission ne court)
-  auVolant: false, ventes: 0, minutes: 17 * 60 + 40, heureTxt: '17:40',
+  auVolant: false, ventes: 0, minutes: 15 * 60, heureTxt: '15:00', // (01/01/2027, Teddy : « avance à 15H » : à 17 h 40, les boutiques fermant à 19 h 30, la tournée ne finissait pas le premier soir)
   // Mode WTF (Réglages ; décision de Teddy du 23/11/2026) : on vole les voitures, et l'on aplatit les passants (un gag :
   // ils se relèvent en râlant). Sinon, on emprunte une voiture à son conducteur, on prend une voiture garée (Teddy,
   // 01/12/2026 : toutes les voitures se conduisent, partout). Gardé d'une partie à l'autre.
@@ -880,7 +882,7 @@ function lienOutil(o, texte) {
   return a;
 }
 function montrerFin(F, phyto, id) {
-  finDe = id;
+  finDe = id; mesurer('mission-gagnee', { mission: id });
   $('fin-sur').textContent = F.sur; $('fin-titre').textContent = F.titre; $('fin-texte').textContent = F.texte; $('fin-h').textContent = F.h;
   $('fin-suite').replaceChildren(...F.suite.map(s => { const li = document.createElement('li'); li.textContent = s; return li; }));
   const cta = $('fin-cta'), lien = phyto ? { t: PHYTO.cta, u: LP_URL, c: 'bt cyan' } : F.cta ? { t: F.cta, u: F.url, c: 'bt viticode' } : null;
@@ -2631,7 +2633,7 @@ jeu.travaux = travaux; ETQ_ACTION.push(travaux.etq);
 
 // les actions (touche E, téléphone, son, radio, échap) et les touchers courts sur l'écran
 function lireEntrees() {
-  if ($('ma-partie').open || $('a-propos').open) { ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la manette n'agit pas derrière « Ma partie » ni « À propos »)
+  if ($('ma-partie').open || $('a-propos').open || demo.ouverte) { ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la manette n'agit pas derrière « Ma partie » ni « À propos »)
   if (travaux.tableauOuvert) { travaux.manetteTableau(ctrl.actions, ctrl); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (le tableau des travaux, devant soi)
   if (solu.borneOuverte) { solu.accueil.manette(ctrl.actions, ctrl); ctrl.actions.length = 0; ctrl.touchers.length = 0; return; } // (la borne de Solumatic, devant soi : solumatic-visite.js)
   for (const a of ctrl.actions) {
@@ -3118,7 +3120,7 @@ function nuitA(minutes) {
 }
 // L'heure dorée (modeles.js : uDore ; monde.js : nuit), de 0 (un jour clair de décembre) à 1 : le matin jusque vers 9 h 30,
 // le ciel s'éclaircit jusqu'à 10 h 30 ; l'après-midi se dore de 14 h 30 à 16 h 50 (en Anjou, le 8 décembre, le soleil se lève
-// vers 8 h 30 et se couche vers 17 h), puis la nuit prend le relais (nuitA). Le départ, à 17 h 40 : dorée.
+// vers 8 h 30 et se couche vers 17 h), puis la nuit prend le relais (nuitA). Le départ, à 15 h (17 h 40 jusqu'au 31/12/2026) : encore clair, la tournée se dore en avançant.
 function doreA(minutes) {
   const m = ((minutes % 1440) + 1440) % 1440;
   if (m < 570 || m >= 1010) return 1;
@@ -3886,7 +3888,7 @@ function vitrine(dt) {
   if (!pose) { pose = true; joueur.placer(...PLAN.heros); }
   // au clavier et à la manette : Entrée, E ou A lancent ce que propose le grand bouton (controles.js : 'agir' ; rien
   // n'arrive ici quand une fenêtre est ouverte, ses touches ne remontent pas)
-  if (ctrl.actions.length) { const agir = ctrl.actions.includes('agir'); ctrl.actions.length = 0; if (agir && !$('ma-partie').open && !$('partage').open && !$('a-propos').open) $('jouer').click(); }
+  if (ctrl.actions.length) { const agir = ctrl.actions.includes('agir'); ctrl.actions.length = 0; if (agir && !$('ma-partie').open && !$('partage').open && !$('a-propos').open && !demo.ouverte) $('jouer').click(); }
   if (!dt) return;
   cam.plan(PLAN, 0, largeur > hauteurE * 1.15);
   VISE.set(PLAN.vise[0], PLAN.vise[1] - 1.2, PLAN.vise[2]); // (l'ombre suit ce qu'on regarde)
@@ -4043,7 +4045,7 @@ const photo = new Photo({
   sujet: () => { const p = jeu.auVolant ? tr.pos : joueur.pos; SUJET.x = p.x; SUJET.y = p.y; SUJET.z = p.z; SUJET.vehicule = jeu.auVolant; SUJET.fixe = !!jeu.dedans; return SUJET; },
   contexte: () => ({ domaine: nomDomaine(), date: dateHeure(jeu.minutes) }),
   // (ni à l'accueil, ni derrière l'ordinateur, la carte de fin, « Ma partie » ou l'inscription, ni pendant un fondu)
-  peut: () => etat === 'jeu' && !pc.ouvert && $('fin').hidden && !$('ma-partie').open && !$('a-propos').open && !inscription.ouverte && !$('fondu').classList.contains('noir'),
+  peut: () => etat === 'jeu' && !pc.ouvert && $('fin').hidden && !$('ma-partie').open && !$('a-propos').open && !demo.ouverte && !inscription.ouverte && !$('fondu').classList.contains('noir'),
   entrer() { if (tel.ouvert) tel.fermer(); ctrl.relacher(); son.jouer('tap'); taille.sansReperes(); },
   sortir() { ctrl.relacher(); ctrl.actions.length = 0; ctrl.touchers.length = 0; dernier = performance.now(); },
 });
@@ -4084,6 +4086,7 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
   // pas fini : il protège la mission en cours.)
   if (m === 'domaine' && jeuFiniEnregistre()) m = 'reprendre';
   peupler();
+  mesure.demarrer(); mesurer('partie', { mission: String(m) }); // (mesure.js : après « Jouer » seulement ; 'domaine' : le jeu libre, 'reprendre' : « Continuer »)
   ctrl.actions.length = 0; ctrl.touchers.length = 0; // rien de ce qui a été tapé sur l'accueil n'est rejoué
   son.demarrer();
   if (!document.fullscreenElement) pleinEcran();
@@ -4438,13 +4441,14 @@ maPartie.brancher({ sauver, libelle: P => MISSIONS.enCours[libelle(P)] }); // (�
 jeu.maPartie = quoi => maPartie.ouvrir(quoi); // (quoi : 'domaine', le nom du domaine sous le doigt)
 // « À propos » (31/12/2026) : qui a fait le jeu, les quatre outils et leur lien sourcé, la version ; ouvert du pied de
 // l'accueil (« Un jeu de l'équipe Solumatic ») et des Réglages du téléphone. Une fenêtre comme « Ma partie » : rien de ce
-// qu'on y fait n'atteint le jeu derrière. « Demander une démonstration » : seulement si son adresse est donnée (DEMO_URL).
+// qu'on y fait n'atteint le jeu derrière. « Demander une démonstration » : demo.js (le formulaire dans une carte du jeu).
 {
   const D = $('a-propos');
   for (const e of ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'wheel', 'contextmenu']) D.addEventListener(e, x => x.stopPropagation());
   $('apr-h').textContent = A_PROPOS.titre; $('apr-qui').textContent = A_PROPOS.qui; $('apr-outils-h').textContent = A_PROPOS.h; $('apr-visite').textContent = A_PROPOS.visite;
   $('apr-outils').replaceChildren(...OUTILS.map(o => lienOutil(o, o.quoi)));
-  if (DEMO_URL) { const a = $('apr-demo'); a.textContent = A_PROPOS.demo; a.href = DEMO_URL; a.hidden = false; }
+  demo.bouton($('apr-demo'), 'a-propos', envoyee => { if (envoyee) D.close(); }); // (envoyée : on reprend le jeu, « À propos » se referme aussi)
+  demo.bouton($('fin-demo'), 'fin'); // (la dernière carte du jeu : montrerFin, F.bilan)
   $('apr-version').textContent = A_PROPOS.version(VERSION); $('apr-fermer').textContent = A_PROPOS.fermer;
   $('apr-fermer').addEventListener('click', () => D.close());
   $('acc-apropos').textContent = A_PROPOS.lien;

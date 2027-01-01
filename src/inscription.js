@@ -8,10 +8,11 @@
 import { INSCRIPTION as T } from './textes.js';
 import { SAUVE } from './sauvegarde.js';
 
-const TALLY = 'https://tally.so', FORMULAIRES = { inscription: 'WJ0pGk', question: 'aOGrbX' };
+export const TALLY = 'https://tally.so';
+const FORMULAIRES = { inscription: 'WJ0pGk', question: 'aOGrbX' };
 // (les deux formulaires publiés le 23/12/2026) false : plus d'inscription ni de questions, sauf à l'adresse ?inscription
 const OUVERTE = true;
-const SITES = ['professeurt.github.io', 'tournee-generale-solumatic.pages.dev', 'localhost', '127.0.0.1']; // (ailleurs, l'Artifact d'essai par exemple : rien)
+export const SITES = ['professeurt.github.io', 'tournee-generale-solumatic.pages.dev', 'localhost', '127.0.0.1']; // (ailleurs, l'Artifact d'essai par exemple : rien)
 const CLE = 'tournee-generale-inscription', TARD = 'tournee-generale-inscription-tard', ATTENTE = 12000;
 const $ = id => document.getElementById(id);
 
@@ -44,6 +45,34 @@ const SANS_DOMAINE = /^(œnologue|caviste|fournisseur|formation|rien à voir)/i;
 // (ce que dit Tally est une donnée : un texte, coupé ; il ne s'affiche que par textContent et ne part que dans une adresse encodée)
 const texte = f => { try { return [].concat(f?.answer?.value ?? '').slice(0, 8).map(String).join(' ').trim().slice(0, 200); } catch (_) { return ''; } };
 const titreDe = f => (typeof f.title === 'string' ? f.title : '');
+
+// Le cadre d'un formulaire Tally, au plus juste (l'inscription, la question, la démonstration : demo.js) : ses scripts, son
+// formulaire, son origine (ses messages sont reconnus à elle), le lien des données dans un nouvel onglet ; pas le droit de
+// changer l'adresse de la page du jeu, ni caméra, ni micro, ni position. champs : les champs cachés, dans l'adresse
+export function cadreTally(formulaire, titre, champs) {
+  const f = document.createElement('iframe');
+  f.title = titre;
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+  f.setAttribute('allow', 'camera \'none\'; microphone \'none\'; geolocation \'none\'; payment \'none\'');
+  f.referrerPolicy = 'strict-origin';
+  f.src = `${TALLY}/embed/${formulaire}?` + new URLSearchParams({ hideTitle: 1, alignLeft: 1, transparentBackground: 1, formEventsForwarding: 1, ...champs });
+  return f;
+}
+// Ce que dit le cadre f du formulaire : chargé, envoyé (ses champs : une liste d'objets, 40 au plus). On n'écoute que
+// l'origine et le cadre de Tally. Rend de quoi ne plus écouter
+export function ecouterTally(f, formulaire, { charge, recu }) {
+  const ecoute = e => {
+    if (e.origin !== TALLY || e.source !== f.contentWindow || typeof e.data !== 'string' || !e.data.includes('Tally.')) return;
+    let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+    if (!m || typeof m !== 'object' || m.payload?.formId !== formulaire) return;
+    if (m.event === 'Tally.FormLoaded') charge();
+    else if (m.event === 'Tally.FormSubmitted') recu((Array.isArray(m.payload.fields) ? m.payload.fields.slice(0, 40) : []).filter(x => x && typeof x === 'object'));
+  };
+  addEventListener('message', ecoute);
+  return () => removeEventListener('message', ecoute);
+}
+// l'identifiant du joueur, s'il s'est inscrit ou a répondu ici (sinon '' : la démonstration n'en crée pas)
+export const joueurConnu = () => D.joueur;
 
 export const inscription = {
   ouverte: false,
@@ -93,28 +122,15 @@ export const inscription = {
   montrer(X, formulaire, champs, { passer, recu, deja }) {
     if (!D.joueur) { D.joueur = Math.random().toString(36).slice(2, 10); garder(); } // (relie l'inscription et les réponses)
     this.ouverte = true; $('accueil').inert = true; // (rien derrière la carte ne prend le clavier)
-    const boite = $('inscription'), cadre = $('ins-cadre'), f = document.createElement('iframe');
+    const boite = $('inscription'), cadre = $('ins-cadre');
     $('ins-sur').textContent = X.sur; $('ins-titre').textContent = X.titre; $('ins-texte').textContent = X.texte; $('ins-texte').hidden = !X.texte;
     const second = deja ? X.deja.lien : X.tard;
     $('ins-deja').hidden = true; $('ins-suite').hidden = true; $('ins-tard').hidden = !second; $('ins-tard').textContent = second || ''; // (l'inscription n'a pas de « plus tard » : on ne joue pas sans ; une question se passe)
     cadre.hidden = false; cadre.className = 'attend'; cadre.classList.toggle('court', formulaire === FORMULAIRES.question);
-    f.title = X.titre;
-    // Le cadre de Tally, au plus juste : ses scripts, son formulaire, son origine (ses messages sont reconnus à elle), le lien
-    // des données dans un nouvel onglet ; pas le droit de changer l'adresse de la page du jeu, ni caméra, ni micro, ni position
-    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
-    f.setAttribute('allow', 'camera \'none\'; microphone \'none\'; geolocation \'none\'; payment \'none\'');
-    f.referrerPolicy = 'strict-origin';
-    f.src = `${TALLY}/embed/${formulaire}?` + new URLSearchParams({ hideTitle: 1, alignLeft: 1, transparentBackground: 1, formEventsForwarding: 1, joueur: D.joueur, source: 'jeu-tournee-generale', ...champs });
+    const f = cadreTally(formulaire, X.titre, { joueur: D.joueur, source: 'jeu-tournee-generale', ...champs });
     cadre.replaceChildren(f);
-    const ecoute = e => {
-      if (e.origin !== TALLY || e.source !== f.contentWindow || typeof e.data !== 'string' || !e.data.includes('Tally.')) return;
-      let m; try { m = JSON.parse(e.data); } catch (_) { return; }
-      if (!m || typeof m !== 'object' || m.payload?.formId !== formulaire) return;
-      if (m.event === 'Tally.FormLoaded') { clearTimeout(this.minuterie); cadre.classList.remove('attend'); }
-      else if (m.event === 'Tally.FormSubmitted') recu((Array.isArray(m.payload.fields) ? m.payload.fields.slice(0, 40) : []).filter(f => f && typeof f === 'object'));
-    };
-    addEventListener('message', ecoute);
-    this.nettoyer = () => { removeEventListener('message', ecoute); clearTimeout(this.minuterie); cadre.replaceChildren(); };
+    const sourd = ecouterTally(f, formulaire, { charge: () => { clearTimeout(this.minuterie); cadre.classList.remove('attend'); }, recu });
+    this.nettoyer = () => { sourd(); clearTimeout(this.minuterie); cadre.replaceChildren(); };
     this.minuterie = setTimeout(() => this.message(T.panne.titre, T.panne.texte, T.panne.bouton, passer), ATTENTE);
     $('ins-tard').onclick = deja || (() => this.fermer(passer));
     boite.hidden = false; boite.scrollTop = 0;

@@ -20,7 +20,7 @@
 // relance que de 8 h à 20 h. Arrivé chez un client fermé, on entend pourquoi ; l'objectif propose d'abord ce qui se fait
 // seul (charger au chai, les tâches du bureau, Vitisoft au bureau du chai), sinon de rentrer dormir (la balise sur la
 // maison) ; au réveil, la journée reprend où elle en était, et le bureau dit ce qui reste. Les étoiles de retard ne
-// montent pas quand les clients sont fermés. La tournée se finit en une soirée, ou le lendemain.
+// montent pas quand les clients sont fermés. La tournée part à 15 h (01/01/2027 ; avant, 17 h 40) : elle se finit dans l'après-midi, ou le lendemain.
 // Finie (ou une mission suivante lancée depuis l'accueil), elle est validée (valider) : rien ne la relance. Un autre jour de
 // livraisons (mission 4, le jour des invitations : ouvrirJour, journees.js) : ses commandes à la place de celles de la
 // tournée, la même mécanique (le bureau, la palette, le chai, la tournée, le bon de livraison) ; la mission 4 lit son
