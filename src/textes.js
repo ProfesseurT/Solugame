@@ -140,6 +140,9 @@ export const OBJECTIFS = {
     prospects: 'On dit que des restaurateurs du coin cherchent un vin de Loire',
     carnet: (n, t) => `Le carnet du téléphone : ${n} succès sur ${t}`,
   },
+  // (01/01/2027, l'audit M123-14) une mission finie en pleine journée : d'abord ce qui attend au domaine (une ligne de `libres`),
+  // puis dormir ; « rentrez dormir » y reste écrit tel quel (main.js : objectifLibre)
+  puisDormir: quoi => `${quoi}. Puis rentrez dormir`,
   // la nuit (outils.js : HORAIRES), les clients fermés : d'abord ce qui se fait seul (charger au chai, les tâches du
   // bureau, Vitisoft), sinon rentrer dormir ; le matin, avant 8 h, les clients ne s'appellent pas encore
   nuit: {

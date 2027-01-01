@@ -8001,9 +8001,8 @@ if (scenario === 'bilan') {
     J.minutes = Math.floor(J.minutes / 1440) * 1440 + 15 * 60; CL.step(2);
     CL.teleporter(r.L.x + Math.sin(r.L.h) * 1.8, r.L.z + Math.cos(r.L.h) * 1.8, r.L.h + Math.PI); CL.step(90);
     // (« Présenter nos vins », la présentation, le verre servi, l'avis, noté : une réplique en cours passe d'abord)
-    for (let k = 0; k < 5 && !r.visite; k++) { J.hud.vider(); CL.step(30); CL.agir(); CL.step(5); }
-    for (let i = 0; i < 2400 && r.visite === 'parle'; i++) CL.step(1);
-    CL.step(2); CL.agir(); for (let i = 0; i < 3000 && r.statut === 'inconnu'; i++) CL.step(1);
+    // (« Présenter nos vins », puis le verre servi : redemandé toutes les quatre secondes tant que rien n'est en cours, un passant ou une réplique pouvant passer devant)
+    for (let i = 0; i < 9000 && r.statut === 'inconnu'; i++) { if (i % 240 === 0 && !CL.gestes.actif && !J.joueur.service && (!r.visite || r.visite === 'verre')) { if (!r.visite) J.hud.vider(); CL.agir(); } CL.step(1); }
     J.hud.vider(); CL.step(60);
     // (la journée de traitement en cours : pas de carte)
     CL.garderBilan = true; const j0 = Math.floor(J.minutes / 1440); CL.dormir();
@@ -8016,17 +8015,22 @@ if (scenario === 'bilan') {
     J.minutes = Math.floor(J.minutes / 1440) * 1440 + 15 * 60; CL.step(2);
     CL.teleporter(r.L.x + Math.sin(r.L.h) * 1.8, r.L.z + Math.cos(r.L.h) * 1.8, r.L.h + Math.PI); CL.step(90);
     // (« Présenter nos vins », la présentation, le verre servi, l'avis, noté : une réplique en cours passe d'abord)
-    for (let k = 0; k < 5 && !r.visite; k++) { J.hud.vider(); CL.step(30); CL.agir(); CL.step(5); }
-    for (let i = 0; i < 2400 && r.visite === 'parle'; i++) CL.step(1);
-    CL.step(2); CL.agir(); for (let i = 0; i < 3000 && r.statut === 'inconnu'; i++) CL.step(1);
+    // (« Présenter nos vins », puis le verre servi : redemandé toutes les quatre secondes tant que rien n'est en cours, un passant ou une réplique pouvant passer devant)
+    for (let i = 0; i < 9000 && r.statut === 'inconnu'; i++) { if (i % 240 === 0 && !CL.gestes.actif && !J.joueur.service && (!r.visite || r.visite === 'verre')) { if (!r.visite) J.hud.vider(); CL.agir(); } CL.step(1); }
     J.hud.vider(); CL.step(60); J.ventes = 57; // (une vente du jour : comme un bon signé, main.js payer)
     const P = CL.sauver(), bj = P && P.bj;
-    CL.traitement.aller('dodo'); CL.step(5); CL.garderBilan = true; CL.dormir();
-    return { statut: r.statut, bj, matin: CL.bilan.matin, auberge: R.get('auberge').statut };
+    // (01/01/2027, l'audit M123-14) la mission finie à 15 h : l'objectif propose d'abord ce qui attend au domaine, puis de dormir ;
+    // le soir venu (18 h), celui de la mission ; la balise sur la maison dans les deux cas
+    J.tel.fermer(); CL.traitement.aller('dodo'); CL.step(90); const jour = J.hud.objTxt, cible = CL.traitement.cible === J.lieux.maison;
+    J.minutes = Math.floor(J.minutes / 1440) * 1440 + 18 * 60; CL.step(90); const soir = J.hud.objTxt;
+    CL.garderBilan = true; CL.dormir();
+    return { statut: r.statut, bj, matin: CL.bilan.matin, auberge: R.get('auberge').statut, jour, soir, cible };
   });
+  ok(/^(Le bureau : .+ à rappeler|Au chai : |Marc a noté des travaux au tableau du chai|Décembre : |On dit que |Au domaine : |Le tableau du chai)/.test(a.jour) && a.jour.endsWith('. Puis rentrez dormir') && !/carnet/i.test(a.jour) && a.cible && a.soir === 'Rentrez dormir : demain, l\'habillage du Clos 2025',
+    `la journée de traitement finie à 15 h : « ${a.jour} » (la balise sur la maison : ${a.cible}) ; à 18 h : « ${a.soir} »`);
   c = await lire();
-  ok(c.ouvert && c.jour.includes('Un prospect rencontré, noté dans Le bureau') && c.jour.includes('Un verre servi') && c.jour.includes('Ventes du jour : 57,00 € HT') && !c.jour.some(l => /tranquille|2 prospects/.test(l)),
-    `la journée de traitement finie : « ${c.jour.join(' | ')} » (le prospect de la veille et l'Auberge du Moulin ne sont pas comptés)`);
+  ok(c.ouvert && c.jour.includes('Un prospect rencontré, noté dans Le bureau') && c.jour.some(l => /^(Un verre servi|\d verres servis)$/.test(l)) && c.jour.includes('Ventes du jour : 57,00 € HT') && !c.jour.some(l => /tranquille|2 prospects/.test(l)),
+    `la journée de traitement finie : « ${c.jour.join(' | ')} » (le prospect de la veille et l'Auberge du Moulin ne sont pas comptés ; ${a.statut}, relevé ${JSON.stringify(a.matin)})`);
   ok(c.reveil[0] === 'L\'habillage du Clos 2025 commence' && c.reveil.some(l => /^Le bureau : .*Auberge du Moulin.* à rappeler$/.test(l)) && c.reveil.length <= 4, `au réveil : « ${c.reveil.join(' | ')} » (l'auberge : ${a.auberge})`);
   ok(!!a.bj && a.bj.j === a.matin.j && a.bj.n.prospects === a.matin.n.prospects, `le relevé du matin est gardé avec la partie (${JSON.stringify(a.bj)})`);
   await capture('bilan-journee');

@@ -4139,11 +4139,20 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
    prospects, le carnet). Rien au téléphone ; jamais pendant une mission ni une tournée hors tournée. Relu deux fois par seconde. */
 let objLibre = null, objL = null, tObjL = 0;
 function objectifLibre(dt) {
-  const M = enCours();
-  if (!((jeu.libre && M === mission && M.etape === 'libre') || (jeu.fini && jeu.fini())) || mission.horsActif) return (objL = null);
+  const M = enCours(), hh = heureDe(jeu.minutes);
+  // (01/01/2027, l'audit M123-14) une mission finie en pleine journée (son étape « dodo », de 7 h 30 à 17 h 30) disait aussitôt
+  // « rentrez dormir » : l'objectif propose d'abord ce qui attend au domaine (la même liste, sans le carnet), « puis rentrez
+  // dormir » ; rien à proposer, ou le soir venu : l'objectif de la mission, comme avant. La balise reste sur la maison.
+  const dodo = M.etape === 'dodo' && hh >= 450 && hh < 1050 && !jeu.finVue;
+  if (!((jeu.libre && M === mission && M.etape === 'libre') || (jeu.fini && jeu.fini()) || dodo) || mission.horsActif) return (objL = null);
   if ((tObjL -= dt) > 0) return objL;
   tObjL = 0.5;
+  const o = ceQuiAttend(!dodo);
+  return (objL = o && dodo ? OBJECTIFS.puisDormir(o) : o);
+}
+function ceQuiAttend(carnet) {
   const X = OBJECTIFS.libres, m = jeu.minutes, h = heureDe(m), jour = jourDe(m), ouvre = h >= 450 && h < 1110, appel = h >= 480 && h < 1200;
+  let objL = null;
   if (mission.aCharger.length) return (objL = X.charger);
   const f = mission.extras.find(c => c.statut === 'livree');
   if (f) return (objL = X.facturer(f.nom));
@@ -4155,8 +4164,8 @@ function objectifLibre(dt) {
   const L = [];
   if (ouvre && !travaux.E.t) L.push(X.tableau); else if (ouvre && travaux.liste.some(W => travaux.aFaire(W, m))) L.push(X.tableauLu);
   if (ouvre && taille.parcelles < TRAITEMENT.parcelles.length) L.push(X.taille);
-  if (ouvre && restos.rencontres.length < restos.liste.length) L.push(X.prospects);
-  if (succes.gagnes < succes.total) L.push(X.carnet(succes.gagnes, succes.total));
+  if (ouvre && restos.liste.some(r => r.statut === 'inconnu' && !r.F.tournee)) L.push(X.prospects); // (l'Auberge du Moulin, celle de la tournée, n'est pas « à découvrir »)
+  if (carnet && succes.gagnes < succes.total) L.push(X.carnet(succes.gagnes, succes.total));
   return (objL = L.length ? L[jour % L.length] : null);
 }
 let tSauve = 0, objHors = null; // (objHors : l'objectif d'une tournée hors tournée, écrit par-dessus celui de la mission)
