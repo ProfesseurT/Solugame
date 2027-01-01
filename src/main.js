@@ -1948,7 +1948,12 @@ const chai = new Chai({ jeu, monde, mission, gestes, cam, hud, tactile, conduite
   // (missions 5 et 6 : tant qu'un tuyau va de la cuve à la cour ; porte fermée, il la traversait)
   ouverte: () => (!!dechChai && !dechChai.fini) || fete.porteOuverte || ((jeu.vrac.tuyaux.length > 0 || jeu.mise.tuyaux.length > 0) && jeu.distance(jeu.lieux.chai) < 60) });
 meteo.halle = chai; // (dans la halle, pas de flocons : abriMeteo)
-jeu.charger = (piles, place, fin, dehors) => chai.charger(piles, place, fin, dehors);
+// (01/01/2027) Le chargement fini, le doigt encore posé (« Gardez le doigt posé : les cartons vont trois fois plus vite ») :
+// sans tournée lancée il n'y a pas d'itinéraire, et le van repartait droit devant lui, hors du domaine. Il reste arrêté
+// tant que le doigt, ou la flèche, n'a pas été levé (jeu.tenu : conduire) ; une tournée en cours, ou d'autres cartons
+// signés entre-temps sur la palette, il repart comme avant.
+jeu.tenu = false;
+jeu.charger = (piles, place, fin, dehors) => chai.charger(piles, place, () => { fin(); if ((ctrl.id !== null || ctrl.ky) && !mission.horsActif && !(mission.etape === 'livraisons' && mission.tour.length) && !mission.aCharger.length) jeu.tenu = true; }, dehors);
 jeu.passageChai = () => chai.passageLibre();
 jeu.decharger = (f, cols, ajout, fin) => { couperMoteur(); gestes.decharger(veh, f, cols, { sorti: aPied, ajout, fin }); };
 // À l'épicerie : arrêté devant, on descend, on va au comptoir, l'épicier parle et donne le chèque, on remonte ; à pied, on
@@ -2866,6 +2871,8 @@ function conduire(dt, dtm, dernier = true) {
   // le doigt resté posé emmenait l'enjambeur tout droit hors de la vigne, sans balise, 50 m en 15 s)
   if (traitement.tenu && ctrl.id === null && !ctrl.ky && traitement.tArret <= 0) traitement.tenu = false;
   if (M === traitement && (traitement.tArret > 0 || traitement.tenu)) { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; }
+  // (le chargement au chai fini, le doigt resté posé : jeu.charger ; levé, ou une tournée lancée : il repart)
+  if (jeu.tenu) { if ((ctrl.id === null && !ctrl.ky) || mission.horsActif || (mission.etape === 'livraisons' && mission.tour.length)) jeu.tenu = false; else { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; } }
   mobilier.heurter(tr, veh.genre, dtm); // (un poteau, un panneau sur le chemin : renversé avant que le mur ne réponde, mobilier.js)
   tr.colle = att.attelee || !!tr.remorque || M === traitement || !!tr.sansSaut; // (le saut, vehicules.js : jamais avec une remorque ni pendant le traitement)
   tr.update(dtm, gaz, braq, col, AUTOS, temps, fm, sport ? 1 : 0);
