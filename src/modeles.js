@@ -258,7 +258,8 @@ export const GRAIN = grainTuilable();
 export function texturePeinte(l, h, peindre, quand) {
   const t = new THREE.Texture();
   let cv = null;
-  const canevas = () => { if (!cv) { cv = document.createElement('canvas'); cv.width = l; cv.height = h; peindre(cv.getContext('2d'), l, h); } return cv; };
+  const canevas = () => { if (!cv) { cv = document.createElement('canvas'); cv.width = l; cv.height = h; peindre(cv.getContext('2d'), l, h); t.userData.peintes = (t.userData.peintes || 0) + 1; } return cv; };
+  t.userData.gardee = () => !!cv && !!t.userData.envoyee; // (les bancs : peinte combien de fois, son canevas gardé après l'envoi ; 01/01/2027)
   Object.defineProperty(t.source, 'data', { get: canevas, set() {}, configurable: true });
   t.onUpdate = () => { if (cv) { cv.width = cv.height = 0; cv = null; } t.userData.envoyee = true; };
   // ce qu'elle montre a changé (le nom du domaine : outils.js) : peinte de nouveau au prochain envoi à la carte graphique
