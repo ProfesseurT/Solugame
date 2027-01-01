@@ -1000,10 +1000,13 @@ function* finirQuartier(X) {
       v.rotateY(rot); v.translate(x, 0.03, z); v.userData = {}; VITRES_G.push([v, P]); // (un clone, qui partageait le userData de la géométrie gardée)
       boitesO.push([x, z, 1.85, 4.3, rot, P]);
       const q = Math.abs(Math.sin(rot)) > 0.5, a0 = contact.a.length; contact.tache(x, z, q ? 2.2 : 1.05, q ? 1.05 : 2.2, 0.4); P.contact = [a0, contact.a.length];
-      GAREES.push({ x, z, h: rot, c, couleur: c, nom: m.userData.nom, y: 0.03, genre: 'voiture', P, pris: false });
+      // (client : sur le parking du Grand Panier, la voiture d'un client, de 1 à 5, qui repart à la fermeture et revient à
+      // l'ouverture ; parti : elle n'est pas là ; main.js parkingMagasin, 01/01/2027. Branchée à une borne, elle reste.)
+      GAREES.push({ x, z, h: rot, c, couleur: c, nom: m.userData.nom, y: 0.03, genre: 'voiture', P, pris: false, elec: !!e, client: 0, parti: false });
     };
     const libres = PARK.filter(p => !p.pmr);
     for (const k of [1, 4, 9, 12, 17, 22, 25]) { const p = libres[k % libres.length]; if (p) garer(p.x, p.z + (p.h ? 0.3 : -0.3), p.h + (rq() < 0.3 ? Math.PI : 0), COUL[Math.floor(rq() * COUL.length)]); yield; }
+    { let n = GAREES.filter(g => g.elec).length; for (let i = GAREES.length - 1; i >= 0; i--) { const g = GAREES[i]; if (!g.elec && n++ >= 2) g.client = 1 + i % 5; } } // (deux restent au moins : le personnel)
     for (const x of [-27.25, -10.75, 0.25, 16.75, 33.25]) { garer(x, (Q.res.park[0] + Q.res.park[1]) / 2 - 0.0, Math.PI / 2 * (rq() < 0.5 ? 1 : -1), COUL[Math.floor(rq() * COUL.length)]); yield; }
     if (VITRES_G.length) {
       let n = 0;

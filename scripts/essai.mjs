@@ -17705,7 +17705,7 @@ if (scenario === 'musique') {
 }
 
 if (scenario === 'quartier') {
-  await ev(d => { window.__defaut = d; if (d === 'allume') { const F = CL.monde.lieux.fermer, f = () => {}; f.morceaux = F.morceaux; f.etat = F.etat; CL.monde.lieux.fermer = f; } }, process.env.DEFAUT || ''); // (DEFAUT=allume : rien ne s'éteint à la fermeture, lieux.fermer)
+  await ev(d => { window.__defaut = d; if (d === 'allume') { const F = CL.monde.lieux.fermer, f = () => {}; f.morceaux = F.morceaux; f.etat = F.etat; CL.monde.lieux.fermer = f; } if (d === 'parking') for (const g of CL.monde.lieux.quartier.garees) { g.client0 = g.client; g.client = 0; } }, process.env.DEFAUT || ''); // (DEFAUT=allume : rien ne s'éteint à la fermeture, lieux.fermer ; parking : les voitures des clients restent la nuit)
   // Le quartier des Varennes (quartier.js ; Teddy, 29/11/2026 : « une nouvelle route derrière le domaine, en retrait, avec
   // un joli supermarché inclu dans une petite zone d'habitations à immeubles, pas très hautes. avec un tabac et une gare de
   // bus ») : le décor (la rue dans le réseau, pas un raccourci vers le château ; les bâtiments arrêtent) ; en van, en conduite assistée, du
@@ -17948,6 +17948,23 @@ if (scenario === 'quartier') {
         const nuit = M.filter(plat).length;
         J.minutes = Math.floor(J.minutes / 1440) * 1440 + 1440 + 19 * 60 + 30; CL.step(90); const soir = M.filter(plat).length; // (19 h 30, ouvert, la nuit tombée)
         log.push([`les spots de l'auvent du Grand Panier : ${M.length} flaques (6), ${nuit} éteintes à 23 h, le magasin fermé (6), ${soir} à 19 h 30, ouvert (0)`, M.length === 6 && nuit === 6 && soir === 0]);
+      }
+      // (01/01/2027) le parking du magasin fermé : les voitures des clients repartent hors de la vue (main.js parkingMagasin),
+      // deux restent ; rien dans la sauvegarde, leur place libre ; le matin elles reviennent, sauf celle dont la place est
+      // prise (elle attend) et celle qu'on a prise la veille
+      {
+        const G = L.garees, C = G.filter(g => g.client || g.client0), P = G.slice(0, 7), j0 = Math.floor(J.minutes / 1440) * 1440, loin = () => { CL.teleporter(-90, -20, 0); CL.step(60 * 9); };
+        const la = l => l.filter(g => !g.parti && !g.pris).length, ot = () => ((CL.mondeBouge.instantane() || {}).ot || []).filter(id => id[0] === 'q').join();
+        const libre = g => { const p = { x: g.x, z: g.z }; return !CL.col.resoudre(p, 0.6); }, plage = g => { const mo = g.P.morceaux[0], a = mo.m.geometry.index.array; let n = 0; for (let i = mo.i0; i < mo.i0 + mo.n; i++) if (a[i] !== a[mo.i0]) n++; return n; };
+        J.minutes = j0 + 15 * 60; loin(); const jour = la(P), tri0 = plage(C[0]), pris = C[1];
+        CL.sourcesGarees.find(S => S.liste() === G).prise(pris); const otJour = ot(); // (une cliente prise dans l'après-midi)
+        J.minutes = j0 + 23 * 60; loin(); const nuit = la(P), partis = C.filter(g => g.parti).length, otNuit = ot(), vide = C.filter(g => g.parti).every(g => libre(g) && plage(g) === 0);
+        CL.teleporter(C[0].x, C[0].z, 0); CL.step(20); const proche = CL.voitureProche, sur = Math.hypot(J.joueur.pos.x - C[0].x, J.joueur.pos.z - C[0].z); // (debout sur une place vide : on n'y prend pas la voiture partie)
+        const van = J.vehicules.find(v => v.genre === 'van'), x0 = van.p.pos.x, z0 = van.p.pos.z; van.p.pos.x = C[0].x; van.p.pos.z = C[0].z; // (le van laissé sur une place)
+        J.minutes = j0 + 1440 + 11 * 60; loin(); const matin = C.filter(g => !g.parti).length, attend = C[0].parti;
+        van.p.pos.x = x0; van.p.pos.z = z0; loin(); const revenu = !C[0].parti && !libre(C[0]) && plage(C[0]) === tri0;
+        log.push([`le parking du Grand Panier : ${jour} voitures à 15 h (7) ; à 23 h, le magasin fermé, ${nuit} restent (2, plus aucune cliente : ${partis} parties sur ${C.length}, 4), leurs places vides et libres (${vide}), on s'y tient debout (à ${sur.toFixed(2)} m de son centre) sans pouvoir la prendre (${proche ? proche.id || 'une autre' : 'rien'} à portée), la sauvegarde ne retient que celle qu'on a prise (« ${otJour} » puis « ${otNuit} ») ; à 11 h, ${matin} présentes sur ${C.length} (4 : celle dont le van occupe la place attend, ${attend}), puis elle revient, entière (${revenu}) ; la voiture prise ne revient pas (${pris.pris && !pris.parti})`,
+          jour === 7 && C.length === 5 && nuit === 2 && partis === 4 && vide && sur < 0.3 && proche !== C[0] && otJour === pris.id && otNuit === pris.id && matin === 4 && attend && revenu && pris.pris && !pris.parti]);
       }
       J.minutes = 5 * 1440 + 14 * 60; CL.teleporter(-90, -20, 0); CL.step(60 * 3); // (le dimanche 13 décembre, 14 h)
       CL.teleporter(-50, -127, Math.PI); CL.step(60 * 2);
