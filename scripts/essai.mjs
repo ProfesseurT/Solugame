@@ -967,6 +967,10 @@ if (scenario === 'debut') {
     clic('#tel .home'); o.home2 = { ouvert: T.ouvert };
     q('#poche').click(); clic('[data-a="ouvrir:bureau"]'); if (q('#app [data-a="ranger"]')) q('#app [data-a="ranger"]').click();
     CL.step(30); o.range = { ouvert: T.ouvert, objectif: q('#objectif').textContent };
+    // (01/01/2027) dans la cour, on cherche le van : une voiture garée ne se propose plus en passant, seulement contre elle
+    { const v = CL.vehicule('van').p.pos, g = CL.jeu.lieux.garees.map(c => ({ x: c[0], z: c[1], h: c[2] })).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[0];
+      const a = d => { CL.teleporter(g.x + Math.cos(g.h) * d, g.z - Math.sin(g.h) * d, 0); CL.step(4); const c = CL.voitureProche; return { vu: !!c, etq: [...document.querySelectorAll('#etiquettes > *, .etiquette')].filter(e => e.getBoundingClientRect().width > 0 && !e.hidden).map(e => e.textContent).join(' | ') }; };
+      o.cour = { van: Math.hypot(g.x - v.x, g.z - v.z), voulu: (CL.mission.vehiculeVoulu || {}).v, passe: a(2.6), contre: a(1.35) }; }
     // au volant du van : le bandeau de la radio sort
     { const p = CL.vehicule('van').p.pos; CL.teleporter(p.x + 2.4, p.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.step(2);
     const R = q('#radio').getBoundingClientRect();
@@ -980,6 +984,7 @@ if (scenario === 'debut') {
     ok(r.sous0 === '3 rappels, 1 règlement en retard et 1 prospect aujourd\'hui.' && /^Reste : /.test(r.sous4) && !/rappel/.test(r.sous4) && /livraisons/.test(r.sous4) && /Auberge du Moulin/.test(r.sous4) && /^Reste : /.test(r.sous5) && !/€|\d{2}\/\d{2}|IA\b/.test(r.sous4 + r.sous5), `Ma journée suit ce qui reste : « ${r.sous0} », puis « ${r.sous4} », puis « ${r.sous5} »`);
     ok(!r.avant.ranger && r.avant.taches === 4 && r.avant.aCharger > 0, `quatre tâches sur cinq, des commandes déjà signées (${r.avant.aCharger}) : pas encore de « Ranger le téléphone »`);
     ok(r.apres.ranger && /Tout est traité/.test(r.apres.texte) && /à charger au chai/.test(r.apres.texte) && r.defile > 100 && r.apres.haut === 0, `la cinquième tâche faite : « ${r.apres.texte.replace(/\s+/g, ' ').trim()} », l'écran remonté sur la carte (défilé de ${r.defile}, puis ${r.apres.haut})`);
+    ok(/^Van/.test(r.cour.passe.etq) && r.cour.van < 30 && !r.cour.passe.vu && r.cour.contre.vu && /Prendre la voiture/.test(r.cour.contre.etq), `dans la cour, le van demandé à ${r.cour.van.toFixed(0)} m : en passant à côté d'une voiture garée, pas de « Prendre la voiture » (« ${r.cour.passe.etq} ») ; contre elle, si (« ${r.cour.contre.etq} »)`);
     ok(r.home1.ouvert && r.home1.app === 'accueil' && !r.home2.ouvert, 'la barre du bas du téléphone : d\'une appli, son écran d\'accueil ; de l\'écran d\'accueil, il se range');
     ok(!r.range.ouvert && r.range.objectif === 'Chargez les commandes signées au chai', `« Ranger le téléphone » le range ; l'objectif dit une seule chose : « ${r.range.objectif} »`);
     // le doigt posé sur le bandeau de la radio (un vrai toucher) : c'est le manche, le van avance ; une tape : la radio coupée

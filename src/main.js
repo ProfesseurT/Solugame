@@ -2121,6 +2121,7 @@ function auBord(g, x, z) {
   const dx = x - g.x, dz = z - g.z, co = Math.cos(g.h), si = Math.sin(g.h), D = g.demi || DEMI_VOITURE;
   return Math.hypot(Math.max(0, Math.abs(dx * co - dz * si) - D[0]), Math.max(0, Math.abs(dx * si + dz * co) - D[1]));
 }
+const DOMAINE_G = new Set(['van', 'tracteur', 'enjambeur']), COUR_BON = 30; // (m)
 function voitureProche() {
   let best = null, dmin = 4.5;
   for (const v of voitures) {
@@ -2137,7 +2138,8 @@ function voitureProche() {
   const x = joueur.pos.x, z = joueur.pos.z;
   for (const S of SOURCES_GAREES) for (const g of S.liste()) {
     if (g.pris || Math.abs(g.x - x) > 9 || Math.abs(g.z - z) > 9) continue;
-    const d = auBord(g, x, z) + 2.2;
+    const b = auBord(g, x, z), d = b + 2.2;
+    if (bonPres < COUR_BON && b > 0.8) continue; // (on cherche le véhicule du domaine, tout près : celle-ci, seulement contre elle)
     if (d < dmin) { dmin = d; best = g; g.src = S; }
   }
   // les machines de la coopérative (pas dans SOURCES_GAREES : ni les chocs, ni la conversion d'une figée ne les voient)
@@ -2682,6 +2684,10 @@ function lireEntrees() {
 // plus proche de ceux qui conviennent (son nom, l'itinéraire jusqu'à lui), l'objectif dit lequel, où et pourquoi, une
 // phrase le rappelle une fois par étape (loin de lui à pied, ou en montant dans un autre)
 let guideIt = null, guideDit = '', tGuide = 0;
+// (01/01/2027) à pied, le véhicule du domaine que demande la mission est à bonPres mètres (1e9 : aucun) : tout près de lui, dans
+// la cour, une voiture garée ne se propose plus que si l'on va jusqu'à elle (voitureProche) ; avant, « Prendre la voiture »
+// s'affichait en passant, pendant qu'on cherchait le van
+let bonPres = 1e9;
 jeu.garerACote = (pts, P) => garerACote(pts, P); // (mission3.js : au bureau du chai en van)
 // (31/12/2026) Au volant d'un autre véhicule, on ne se gare pas devant celui qu'il faut : la conduite assistée s'arrêtait à
 // 4,2 m de lui, dans l'axe par où il sort (le van dans l'ouverture du hangar, devant l'enjambeur : monté dans l'enjambeur,
@@ -2729,7 +2735,7 @@ function ouEst(v) {
 }
 function guider(dt) {
   const M = mission.horsActif ? mission : enCours(), w = M && M.vehiculeVoulu; // (une tournée hors tournée : mission.js, horsActif)
-  jeu.guide = null;
+  jeu.guide = null; bonPres = 1e9;
   if (!w || jeu.dedans || gestes.actif || etat !== 'jeu') { guideIt = null; hud.guide(null); return; }
   const ok = v => Array.isArray(w.v) ? w.v.includes(v.genre) : typeof w.v === 'string' ? v.genre === w.v : v === w.v;
   if (jeu.auVolant && ok(veh)) { guideIt = null; hud.guide(null); return; }
@@ -2737,6 +2743,7 @@ function guider(dt) {
   let best = null, dmin = 1e9;
   for (const v of VEHICULES) if (ok(v)) { const d = Math.hypot(v.p.pos.x - o.x, v.p.pos.z - o.z); if (d < dmin) { dmin = d; best = v; } }
   if (!best) { guideIt = null; hud.guide(null); return; }
+  if (!jeu.auVolant && DOMAINE_G.has(best.genre)) bonPres = dmin;
   // l'itinéraire jusqu'à lui : refait s'il a bougé ou si l'on s'en écarte
   const P = best.p.pos;
   if ((tGuide -= dt) <= 0 || !guideIt || guideIt.v !== best) {
