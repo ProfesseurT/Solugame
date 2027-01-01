@@ -110,8 +110,10 @@ export const OBJECTIFS = {
   tel: 'Regardez votre téléphone',
   rappels: n => `Le bureau : traitez les tâches du jour (${n} sur 5)`,
   saisie: c => `Commande ${c.de} : saisissez ${c.demande} carton${s(c.demande)}`,
-  chai: 'Chargez les commandes signées au chai, en tracteur ou en van',
-  tournee: 'Le bureau, écran Tournée : lancez la tournée, ou allez à un arrêt',
+  // (01/01/2027) une chose à la fois : le véhicule, c'est la ligne du dessous qui le dit (main.js guider) ; aller à un seul
+  // arrêt reste possible, l'écran Tournée et la réplique le disent
+  chai: 'Chargez les commandes signées au chai',
+  tournee: 'Regardez votre téléphone : lancez la tournée',
   signatures: 'Les clients signent leurs commandes sur leur téléphone',
   livrer: nom => `Tournée : livrez ${nom}`,
   bl: nom => `Faites signer le bon de livraison à ${nom}`.replace(' à le ', ' au '), // (« au Bar Le Cep », « au Château des Tourelles »)
@@ -157,6 +159,8 @@ export const OBJECTIFS = {
 export const BANNIERES = {
   cheque: r => ['Chèque récupéré', `${eur(r.ttc)} · facture ${r.facture}`],
   prospect: ['Prospect rencontré', 'Visite notée dans le bureau, à rappeler'],
+  // (01/01/2027) le bon de livraison signé : ce qui est livré, et ce qu'il reste à en faire (les ventes du jour comptent ce qui est facturé)
+  livree: (c, ht) => ['Livraison signée', `${c.cartons} carton${s(c.cartons)} · ${eur(ht)} HT à facturer dans Vitisoft`],
   fin: ht => ['C\'est réglé', `3 commandes livrées et facturées, 1 chèque saisi, 1 prospect à rappeler, la DRM calculée. +${eur(ht)} HT`],
 };
 
@@ -2423,6 +2427,7 @@ export const PARTAGE = {
 
 // « Ma partie » (partie.js ; la fenêtre : index.html, #ma-partie)
 export const MA_PARTIE = {
+  titre: 'Ma partie', // (le titre de la fenêtre ; « Votre domaine » quand on l'ouvre pour le nom seul : domaine.titre)
   vide: 'Rien d\'enregistré pour l\'instant.', sansCours: 'Pas de mission en cours',
   gagnees: n => `${n} mission${n > 1 ? 's' : ''} gagnée${n > 1 ? 's' : ''} sur 6`, quand: (j, h) => `enregistrée le ${j} à ${h}`,
   essai: 'Vous essayez le jeu fini : rien ne s\'enregistre ici.',
@@ -2434,7 +2439,7 @@ export const MA_PARTIE = {
   // une carte de mission touchée à l'accueil alors qu'une partie est en cours (main.js)
   remplacer: { titre: 'Remplacer la partie en cours ?', texte: p => `Votre partie (${p}) sera remplacée par cette mission, sans retour possible. Pour la reprendre, touchez plutôt « Continuer ».`, oui: 'Lancer la mission' },
   // le nom du domaine (outils.js : nommerDomaine) : le lien de l'accueil (neuf : jamais ouvert), ce que dit la fenêtre
-  domaine: { lien: n => `Votre domaine : ${n}`, neuf: 'Votre domaine', change: n => `C'est noté : ${n}.`, defaut: n => `Nom remis : ${n}.`, meme: 'C\'est déjà ce nom.', reglage: 'Le nom de votre domaine' },
+  domaine: { lien: n => `Votre domaine : ${n}`, neuf: 'Votre domaine', titre: 'Votre domaine', change: n => `C'est noté : ${n}.`, defaut: n => `Nom remis : ${n}.`, meme: 'C\'est déjà ce nom.', reglage: 'Le nom de votre domaine' },
   zero: { titre: 'Tout recommencer ?', texte: 'Missions gagnées, partie en cours, clients trouvés, record à la caisse : tout est effacé de cet appareil, sans retour possible. Pour pouvoir y revenir, exportez d\'abord votre partie.', oui: 'Tout effacer' },
 };
 

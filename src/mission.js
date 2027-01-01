@@ -724,6 +724,9 @@ export class Mission {
   // La tournée : tous les arrêts prêts, dans l'ordre (une tournée complète, ou avec ce qui est déjà signé et chargé) ;
   // ou un seul arrêt (id). Lancée pendant une autre, elle la remplace.
   // (Hors de la journée, une tournée des commandes hors tournée : l'étape ne change pas, elle mène la balise : horsActif.)
+  // (01/01/2027) la tournée du premier jour prête à lancer, plus rien à traiter ni à charger : le téléphone s'ouvre sur
+  // l'écran Tournée (telephone.js, ouvrir)
+  get tourneePrete() { return this.etape === 'journee' && !this.jour && !this.horsActif && this.nbTaches >= 5 && !this.aCharger.length && this.arretsPrets.length > 0 && !this.nuit && this.tourneePossible; }
   get tourneePossible() { return (this.menee ? ['journee', 'livraisons'].includes(this.etape) : true) && !this.attenteBL && !this.attenteCheque && !this.enChargement; }
   demarrerTournee(id) {
     if (!this.tourneePossible) return;
@@ -790,6 +793,9 @@ export class Mission {
     c.veh.p.charge = Math.max(0, c.veh.p.charge - c.cartons);
     son.jouer('carton'); succes.compter('cartons', c.cartons); if (c.hors) succes.compter('livres');
     j.hud.dire(c.livre || DIALOGUES.livre(c, this.soir));
+    // (01/01/2027) le bon signé : une bannière, comme pour le chèque (les ventes du jour ne montent qu'à la facture,
+    // dans Vitisoft : jusque-là le compteur restait à 0 € et rien ne fêtait la première livraison)
+    if (!c.hors && !this.jour) j.hud.banniere(...BANNIERES.livree(c, this.htClient(c)), 3.2);
     // (une commande hors tournée : livrée aujourd'hui ; son prospect rentre ses cartons, restaurateurs.js)
     if (c.hors) { j.hud.dire(HORS.resteFacture); c.jourL = jourDe(j.minutes); c.livree(this.deposes.filter(x => x.userData.client === id && x.visible)); }
     // (un autre jour, mission 4 : au château, les flyers et l'affiche avant de repartir ; main.js s'en charge, puis fini)

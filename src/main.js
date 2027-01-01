@@ -1949,7 +1949,12 @@ const chai = new Chai({ jeu, monde, mission, gestes, cam, hud, tactile, conduite
   // (missions 5 et 6 : tant qu'un tuyau va de la cuve à la cour ; porte fermée, il la traversait)
   ouverte: () => (!!dechChai && !dechChai.fini) || fete.porteOuverte || ((jeu.vrac.tuyaux.length > 0 || jeu.mise.tuyaux.length > 0) && jeu.distance(jeu.lieux.chai) < 60) });
 meteo.halle = chai; // (dans la halle, pas de flocons : abriMeteo)
-jeu.charger = (piles, place, fin, dehors) => chai.charger(piles, place, fin, dehors);
+// (01/01/2027) Le chargement fini, le doigt encore posé (« Gardez le doigt posé : les cartons vont trois fois plus vite ») :
+// sans tournée lancée il n'y a pas d'itinéraire, et le van repartait droit devant lui, hors du domaine. Il reste arrêté
+// tant que le doigt, ou la flèche, n'a pas été levé (jeu.tenu : conduire) ; une tournée en cours, ou d'autres cartons
+// signés entre-temps sur la palette, il repart comme avant.
+jeu.tenu = false;
+jeu.charger = (piles, place, fin, dehors) => chai.charger(piles, place, () => { fin(); if ((ctrl.id !== null || ctrl.ky) && !mission.horsActif && !(mission.etape === 'livraisons' && mission.tour.length) && !mission.aCharger.length) jeu.tenu = true; }, dehors);
 jeu.passageChai = () => chai.passageLibre();
 jeu.decharger = (f, cols, ajout, fin) => { couperMoteur(); gestes.decharger(veh, f, cols, { sorti: aPied, ajout, fin }); };
 // À l'épicerie : arrêté devant, on descend, on va au comptoir, l'épicier parle et donne le chèque, on remonte ; à pied, on
@@ -2499,6 +2504,10 @@ function toucher(tp) {
   if (mise.jeu && mise.toucher()) return; // (mission 6 : toucher n'importe où, c'est « Stop ! » ou « La retirer ! »)
   if (manege.tour && !tel.ouvert) { const e = manege.etq.el, q = e.getBoundingClientRect(); if (!e.hidden && tp.x > q.left - 12 && tp.x < q.right + 12 && tp.y > q.top - 12 && tp.y < q.bottom + 12) manege.agir(); else if (manege.tour.assis) manege.changer(); return; } // (sur le manège : l'étiquette descend, ailleurs on change de vue)
   if (tel.ouvert || pc.ouvert || gestes.actif) return;
+  // (01/01/2027) Le bandeau de la radio : une tape courte dessus change de station ou la coupe, comme avant. Il ne prend
+  // plus le doigt : au téléphone tenu debout il sort sous le pouce, à l'instant où le jeu dit « Doigt posé : on avance » ;
+  // le doigt posé dessus ne faisait pas avancer, et coupait la radio en se levant.
+  { const b = $('radio'); if (jeu.auVolant && veh.genre !== 'velo' && b.classList.contains('vu')) { const r = b.getBoundingClientRect(); if (tp.x > r.left && tp.x < r.right && tp.y > r.top && tp.y < r.bottom) { son.jouer('tap'); jeu.basculerRadio(); return; } } }
   if (rencontres.toucher(tp)) return; // (« Parler », une réponse, la bulle de qui parle : rencontres.js)
   for (const e of ETQ_ACTION) {
     if (e.el.hidden) continue;
@@ -2866,6 +2875,8 @@ function conduire(dt, dtm, dernier = true) {
   // le doigt resté posé emmenait l'enjambeur tout droit hors de la vigne, sans balise, 50 m en 15 s)
   if (traitement.tenu && ctrl.id === null && !ctrl.ky && traitement.tArret <= 0) traitement.tenu = false;
   if (M === traitement && (traitement.tArret > 0 || traitement.tenu)) { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; }
+  // (le chargement au chai fini, le doigt resté posé : jeu.charger ; levé, ou une tournée lancée : il repart)
+  if (jeu.tenu) { if ((ctrl.id === null && !ctrl.ky) || mission.horsActif || (mission.etape === 'livraisons' && mission.tour.length)) jeu.tenu = false; else { gaz = tr.v > 0.3 ? -1 : tr.v < -0.3 ? 1 : 0; braq = 0; fm = false; } }
   mobilier.heurter(tr, veh.genre, dtm); // (un poteau, un panneau sur le chemin : renversé avant que le mur ne réponde, mobilier.js)
   tr.colle = att.attelee || !!tr.remorque || M === traitement || !!tr.sansSaut; // (le saut, vehicules.js : jamais avec une remorque ni pendant le traitement)
   tr.update(dtm, gaz, braq, col, AUTOS, temps, fm, sport ? 1 : 0);
@@ -4120,7 +4131,13 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
   else if (m === 'portes') { jourPortes(); mission4 = false; jeu.minutes = 3 * 1440 + 420; horloge(0); portesOuvertes.demarrer(); voirPortes(); } // le lendemain de l'habillage, 7 h
   else if (m === 'vrac') lancerVrac(); // le lundi après les portes ouvertes, 7 h
   else if (m === 'mise') lancerMise(); // le mardi, 7 h
-  else mission.demarrer();
+  else {
+    mission.demarrer();
+    // (01/01/2027) la première image d'une partie neuve : le van du domaine devant soi, à son nom (avant, le tronc du
+    // chêne ; le van, et la balise qui s'y pose une fois les commandes signées, restaient hors du cadre, à droite)
+    const v = VEHICULES.find(x => x.genre === 'van');
+    if (v) { joueur.placer(L.depart.x, L.depart.z, Math.atan2(v.p.pos.x - L.depart.x, v.p.pos.z - L.depart.z)); cam.yaw = joueur.h; cam.pret = false; }
+  }
   // (la tournée derrière nous, dans cette partie ou gagnée un jour : l'Auberge du Moulin est dans Le bureau ; une partie d'avant aussi)
   if (SAUVE.gagnees.tournee || enCours() !== mission || m === 'fin') restos.pont();
   // (la taille et la galerie murée : acquises au domaine, quelle que soit la partie lancée, rejouée ou reprise)

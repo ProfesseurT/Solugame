@@ -87,6 +87,9 @@
 //   fermeture la nuit, les professionnels fermés : les clients rentrent à 19 h 30, ce qui se fait seul se fait encore,
 //             rentrer dormir, la tournée reprend le matin et se finit, les dates suivent (missions 2 et 3), pas d'appel
 //             la nuit, le labo, Marc et l'imprimerie fermés (mission 3), la partie reprise le lendemain
+//   debut     le premier quart d'heure d'un nouveau venu (01/01/2027) : « Votre domaine », « Ranger le téléphone », la barre
+//             du bas, le bandeau de la radio sous le doigt, le doigt resté posé après le chargement, les objectifs,
+//             le téléphone ouvert sur la tournée, la bannière du bon signé (HTML=<une page d'avant> : tout échoue)
 //   aides     les cas limites qui doivent toujours finir : objectif juste, relance du bureau, aides devant un client pas
 //             prêt, prospect quitté sans verre, chèque déposé en cours de journée, bon de livraison rouvert
 //   conduite  toute la tournée en conduite assistée au doigt (VEHICULE=van : en van)
@@ -922,6 +925,106 @@ if (scenario === 'souple') {
   for (const [msg, c] of r) ok(c, msg);
 }
 
+if (scenario === 'debut') {
+  // (01/01/2027) Le premier quart d'heure, ce qu'un nouveau venu rencontre (390x844, au doigt) : « Votre domaine » n'ouvre
+  // que le nom ; les cinq tâches faites, le téléphone dit de le ranger, et sa barre du bas le range ; le bandeau de la
+  // radio ne prend pas le doigt posé ; le chargement fini, le doigt resté posé n'emmène pas le van ; l'objectif dit une
+  // chose à la fois ; le téléphone s'ouvre sur la tournée prête ; le bon signé a sa bannière. Chaque contrôle échoue sur
+  // la page d'avant (HTML=<la page du 01/01/2027 au matin>).
+  const dors = ms => new Promise(f => setTimeout(f, ms));
+  await page.waitForFunction(() => !document.querySelector('#jouer').classList.contains('charge'), { timeout: 120000 });
+  let r = await ev(() => {
+    const q = s => document.querySelector(s), vu = e => !!e && e.getClientRects().length > 0, D = q('#ma-partie'), o = {};
+    q('#bt-domaine').click();
+    o.nom = { ouvert: D.open, titre: q('#mp-h').textContent, exporter: vu(q('#mp-exporter')), zero: vu(q('#mp-zero')), champ: vu(q('#mp-domaine')), fermer: vu(q('#mp-fermer')) && q('#mp-fermer').getBoundingClientRect().bottom <= innerHeight };
+    q('#mp-fermer').click(); q('#bt-partie').click();
+    o.partie = { titre: q('#mp-h').textContent, exporter: vu(q('#mp-exporter')), zero: vu(q('#mp-zero')) };
+    q('#mp-fermer').click(); return o;
+  });
+  ok(r.nom.ouvert && r.nom.titre === 'Votre domaine' && r.nom.champ && !r.nom.exporter && !r.nom.zero && r.nom.fermer, `« Votre domaine » : la fenêtre s'appelle « ${r.nom.titre} », le nom seul (ni exporter, ni recommencer), « Fermer » à l'écran`);
+  ok(r.partie.titre === 'Ma partie' && r.partie.exporter && r.partie.zero, '« Ma partie » reste entière : son titre, exporter, recommencer');
+  r = await ev(() => {
+    const q = s => document.querySelector(s), m = CL.mission, T = CL.jeu.tel, o = {};
+    const clic = s => { const e = q(s); if (!e) throw new Error('absent : ' + s + ' (appli ' + T.app + ', étape ' + m.etape + ')'); e.click(); };
+    const saisir = n => { for (let i = 0; i < n; i++) clic('[data-a="qte:1"]'); clic('[data-a="signer"]'); };
+    CL.jouer(); CL.step(260);
+    { const v = CL.vehicule('van').p.pos, p = CL.jeu.joueur.pos, c = CL.camera, P = v.clone(); P.y += 1; P.project(c);
+      o.depart = { ecart: Math.abs(Math.atan2(v.x - p.x, v.z - p.z) - CL.jeu.joueur.h), sx: (P.x + 1) / 2, sy: (1 - P.y) / 2, devant: P.z < 1 }; }
+    q('#poche').click();
+    clic('[data-a="rappel:cave"]'); CL.step(900); saisir(6);
+    clic('[data-a="ouvrir:bureau"]'); clic('[data-a="rappel:treille"]'); CL.step(700); saisir(3);
+    clic('[data-a="ouvrir:bureau"]'); clic('[data-a="rappel:bar"]'); clic('[data-a="msg"]'); CL.step(400); T.action('cmd:bar'); saisir(2);
+    clic('[data-a="ouvrir:bureau"]'); clic('[data-a="cheque"]'); CL.step(1600); // (les signatures arrivent)
+    o.avant = { ranger: !!q('#app [data-a="ranger"]'), taches: m.nbTaches, aCharger: m.aCharger.length };
+    q('#app').scrollTop = 400; o.defile = q('#app').scrollTop;
+    clic('[data-a="prospect"]'); CL.step(2);
+    const b = q('#app [data-a="ranger"]');
+    o.apres = { ranger: !!b, texte: b ? b.closest('.carte-a-faire').textContent : '', haut: q('#app').scrollTop, taches: m.nbTaches };
+    // la barre du bas : d'une appli, l'écran d'accueil du téléphone ; de l'écran d'accueil, le téléphone se range
+    clic('#tel .home'); o.home1 = { ouvert: T.ouvert, app: T.app };
+    clic('#tel .home'); o.home2 = { ouvert: T.ouvert };
+    q('#poche').click(); clic('[data-a="ouvrir:bureau"]'); if (q('#app [data-a="ranger"]')) q('#app [data-a="ranger"]').click();
+    CL.step(30); o.range = { ouvert: T.ouvert, objectif: q('#objectif').textContent };
+    // au volant du van : le bandeau de la radio sort
+    { const p = CL.vehicule('van').p.pos; CL.teleporter(p.x + 2.4, p.z, 0); } CL.step(3); CL.agir(); CL.finirGeste(); CL.step(2);
+    const R = q('#radio').getBoundingClientRect();
+    o.radio = { vu: q('#radio').classList.contains('vu'), x: R.left + R.width / 2, y: R.top + R.height / 2, dessous: document.elementFromPoint(R.left + R.width / 2, R.top + R.height / 2).id, nom: q('#radio b').textContent, volant: CL.jeu.auVolant };
+    return o;
+  }).catch(e => ({ erreur: e.message }));
+  if (r.erreur) ok(false, 'scénario interrompu : ' + r.erreur);
+  else {
+    ok(r.depart.ecart < 0.05 && r.depart.devant && r.depart.sx > 0.25 && r.depart.sx < 0.75 && r.depart.sy > 0.05 && r.depart.sy < 0.6, `la première image : le van du domaine devant soi, dans le cadre (à ${Math.round(r.depart.sx * 100)} % de la largeur, ${Math.round(r.depart.sy * 100)} % de la hauteur)`);
+    ok(!r.avant.ranger && r.avant.taches === 4 && r.avant.aCharger > 0, `quatre tâches sur cinq, des commandes déjà signées (${r.avant.aCharger}) : pas encore de « Ranger le téléphone »`);
+    ok(r.apres.ranger && /Tout est traité/.test(r.apres.texte) && /à charger au chai/.test(r.apres.texte) && r.defile > 100 && r.apres.haut === 0, `la cinquième tâche faite : « ${r.apres.texte.replace(/\s+/g, ' ').trim()} », l'écran remonté sur la carte (défilé de ${r.defile}, puis ${r.apres.haut})`);
+    ok(r.home1.ouvert && r.home1.app === 'accueil' && !r.home2.ouvert, 'la barre du bas du téléphone : d\'une appli, son écran d\'accueil ; de l\'écran d\'accueil, il se range');
+    ok(!r.range.ouvert && r.range.objectif === 'Chargez les commandes signées au chai', `« Ranger le téléphone » le range ; l'objectif dit une seule chose : « ${r.range.objectif} »`);
+    // le doigt posé sur le bandeau de la radio (un vrai toucher) : c'est le manche, le van avance ; une tape : la radio coupée
+    ok(r.radio.vu && r.radio.volant && r.radio.y > H * 0.5, `au volant, le bandeau de la radio est sorti, sous le pouce (y = ${Math.round(r.radio.y)} sur ${H})`);
+    await page.touchscreen.touchStart(r.radio.x, r.radio.y); await dors(700);
+    const pose = await ev(() => ({ id: CL.ctrl.id !== null, v: CL.tr.v, nom: document.querySelector('#radio b').textContent }));
+    await page.touchscreen.touchEnd(); await dors(200);
+    const leve = await ev(() => ({ id: CL.ctrl.id !== null, nom: document.querySelector('#radio b').textContent, on: CL.son.radioAllumee }));
+    ok(r.radio.dessous !== 'radio' && pose.id && pose.v > 0.3 && !leve.id && leve.on && leve.nom === r.radio.nom, `le doigt posé 0,7 s sur le bandeau : le manche est pris, le van avance (${pose.v.toFixed(1)} m/s), la radio n'a pas changé (« ${leve.nom} »)`);
+    const R2 = await ev(() => { CL.tr.v = 0; CL.jeu.hud.radio(CL.son.radioAllumee, true); const R = document.querySelector('#radio').getBoundingClientRect(); return { x: R.left + R.width / 2, y: R.top + R.height / 2 }; });
+    await page.touchscreen.touchStart(R2.x, R2.y); await dors(60); await page.touchscreen.touchEnd(); await dors(400);
+    const tape = await ev(() => ({ on: CL.son.radioAllumee, nom: document.querySelector('#radio b').textContent }));
+    ok(tape.nom !== r.radio.nom, `une tape courte sur le bandeau : la radio change (« ${r.radio.nom} », puis « ${tape.nom} »)`);
+    r = await ev(() => {
+      const q = s => document.querySelector(s), m = CL.mission, T = CL.jeu.tel, C = CL.ctrl, o = {};
+      // le chargement, le doigt posé du début à la fin (« Gardez le doigt posé ») et encore 3 s après
+      C.id = 1; C.jx = 0; C.jy = 0;
+      CL.teleporter(-83.4, -47.4, 2.83); CL.step(30); o.charge = m.etape === 'chargement';
+      for (let n = 0; n < 6000 && (CL.jeu.gestes.actif || m.enChargement); n++) CL.step(1);
+      const p = CL.tr.pos, x0 = p.x, z0 = p.z; let vmax = 0;
+      for (let n = 0; n < 180; n++) { CL.step(1); vmax = Math.max(vmax, Math.abs(CL.tr.v)); }
+      o.tenu = { doigt: C.id !== null, d: Math.hypot(p.x - x0, p.z - z0), vmax, etape: m.etape, cartons: CL.tr.charge };
+      // levé, reposé : il avance
+      C.id = null; CL.step(3); C.id = 1; CL.step(90); o.repose = { v: CL.tr.v, d: Math.hypot(p.x - x0, p.z - z0) };
+      C.id = null; CL.step(60);
+      o.objectif = q('#objectif').textContent;
+      // le téléphone : droit sur l'écran Tournée
+      q('#poche').click(); o.tel = { app: T.app, bouton: !!q('#app [data-a="tournee"]'), notif: T.notif };
+      T.action('aller:cave'); CL.step(5);
+      { const a = CL.jeu.lieux.arrets.cave; CL.teleporter(a.x + 3, a.z, -Math.PI / 2); CL.step(30); CL.finirGeste(4000); CL.step(10); }
+      o.bl = T.ouvert && T.app === 'bl';
+      T.encre = 200; q('#bt-livrer').disabled = false; q('#bt-livrer').click(); CL.step(12);
+      const B = q('#banniere');
+      o.ban = { vu: B.classList.contains('vu'), t: q('#ban-t').textContent, s: q('#ban-s').textContent, cadre: !!CL.jeu.hud.cadres[3], ventes: CL.jeu.ventes };
+      CL.finirGeste(2000); CL.step(300); o.apresBan = { vu: B.classList.contains('vu'), cadre: !!CL.jeu.hud.cadres[3] };
+      return o;
+    }).catch(e => ({ erreur: e.message }));
+    if (r.erreur) ok(false, 'scénario interrompu : ' + r.erreur);
+    else {
+      ok(r.charge && r.tenu.cartons === 11 && r.tenu.etape === 'journee' && r.tenu.doigt && r.tenu.d < 1 && r.tenu.vmax < 0.5, `le chargement fini (11 cartons), le doigt resté posé 3 s : le van ne repart pas sans itinéraire (${r.tenu.d.toFixed(1)} m, ${r.tenu.vmax.toFixed(1)} m/s au plus)`);
+      ok(r.repose.v > 1 && r.repose.d > 1, `le doigt levé puis reposé : il avance (${r.repose.v.toFixed(1)} m/s)`);
+      ok(r.objectif === 'Regardez votre téléphone : lancez la tournée', `tout est chargé, l'objectif : « ${r.objectif} »`);
+      ok(r.tel.app === 'tournee' && r.tel.bouton && !r.tel.notif, `le téléphone s'ouvre sur l'écran Tournée (${r.tel.app}), « Démarrer la tournée » dessus`);
+      ok(r.bl && r.ban.vu && r.ban.t === 'Livraison signée' && r.ban.s === '6 cartons · 342,00 € HT à facturer dans Vitisoft' && r.ban.ventes === 0, `le bon signé : la bannière « ${r.ban.t} », « ${r.ban.s} » ; les ventes du jour attendent la facture (${r.ban.ventes} €)`);
+      ok(r.ban.cadre && !r.apresBan.vu && !r.apresBan.cadre, 'tant que la bannière se lit, les étiquettes l\'évitent (un cadre du HUD) ; partie, plus rien ne les écarte');
+    }
+  }
+  await capture('debut');
+}
 if (scenario === 'aides') {
   // ce qui garantit qu'on finit : l'objectif juste à chaque instant, la relance du bureau, ce qui manque quand on s'arrête
   // chez un client pas prêt, le prospect qu'on quitte sans lui servir un verre (visite à refaire), le chèque déposé en
@@ -6711,7 +6814,7 @@ if (scenario === 'fermeture') {
       const t = q('#app').textContent;
       log.push(['Ma journée : ce que dit le bureau ce matin ; La Treille silencieuse un jour de plus ; avant 8 h, le bar pas encore (« Dès 8 h »)', t.includes('Ce matin : 1 rappel') && t.includes('rien depuis 39 jours') && t.includes('Trop tôt pour appeler') && !q('[data-a="rappel:bar"]') && [...document.querySelectorAll('#app button[disabled]')].some(b => b.textContent === 'Dès 8 h')]);
       T.fermer();
-      log.push([`l'objectif : « ${obj()} »`, obj() === 'Le bureau, écran Tournée : lancez la tournée, ou allez à un arrêt']);
+      log.push([`l'objectif : « ${obj()} »`, obj() === 'Regardez votre téléphone : lancez la tournée']);
       // la tournée reprend : le chèque, la cave, La Treille, le prospect
       CL.remonter('tracteur');
       T.ouvrir('tournee'); clic('[data-a="tournee"]');
