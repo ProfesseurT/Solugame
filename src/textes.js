@@ -58,9 +58,19 @@ export const OUTILS = [
     quoi: 'Au domaine : commandes, factures, caisse du caveau, stock ; il génère les DAE sur Gamma 2 et calcule la DRM, que vous validez dans CIEL.',
     vecu: 'Les règlements et les factures, les invitations ciblées, la caisse, le DAE, la DRM, le stock.' },
 ];
-// L'écran « À propos » (l'accueil, les Réglages du téléphone). `DEMO_URL` : l'adresse où demander une démonstration ;
-// vide tant que Teddy ne l'a pas donnée : le bouton n'est pas affiché (aucune adresse inventée, ni e-mail, ni téléphone).
-export const DEMO_URL = '';
+// « Demander une démonstration » (demo.js ; 01/01/2027, Teddy : « tu vas créer un tally juste pour ça, intégré au jeu ») :
+// le formulaire Tally de l'espace Solucorp (https://tally.so/r/QodWaX : prénom, nom, domaine ou société, email, téléphone,
+// l'outil à voir, un mot ; champs cachés joueur et source), dans une carte du jeu. Vide : plus de bouton nulle part.
+// Le mot de merci reprend celui du formulaire (« L'équipe Solumatic vous rappelle ») : aucun délai promis.
+export const DEMO_TALLY = 'QodWaX';
+export const DEMO = {
+  bouton: 'Demander une démonstration',
+  titre: 'Demander une démonstration',
+  fermer: 'Fermer',
+  merci: { titre: 'Merci, c\'est envoyé', texte: 'L\'équipe Solumatic vous rappelle. Vous pouvez reprendre la partie.', bouton: 'Reprendre le jeu' },
+  panne: { titre: 'Le formulaire ne répond pas', texte: 'Vérifiez votre connexion, ou ouvrez le formulaire dans un nouvel onglet.', lien: 'Ouvrir le formulaire' },
+};
+// L'écran « À propos » (l'accueil, les Réglages du téléphone).
 export const A_PROPOS = {
   lien: 'Un jeu de l\'équipe Solumatic', // (le pied de l'accueil : il ouvre l'écran)
   reglage: 'À propos',
@@ -68,7 +78,6 @@ export const A_PROPOS = {
   qui: 'Tournée générale est un jeu de l\'équipe Solumatic, qui édite quatre outils pour les vignerons. Les missions s\'en servent, en version simplifiée.',
   h: 'Nos outils',
   visite: 'Dans le jeu, nos bureaux se visitent : aux Coteaux, à la sortie est du bourg.',
-  demo: 'Demander une démonstration',
   version: v => `Tournée générale · ${v}`,
   fermer: 'Fermer',
 };
@@ -200,7 +209,7 @@ export const REPOS = {
   demain: reposTxt('Trop tard pour le canapé : demain, ce sont les portes ouvertes. Au lit !'),
 };
 export const DIALOGUES = {
-  intro: [{ qui: '', txt: '17 h 40. La journée n\'est pas finie.' }],
+  intro: [{ qui: '', txt: '15 h. La journée n\'est pas finie.' }], // (le départ de la tournée : main.js, jeu.minutes ; 15 h depuis le 01/01/2027)
   appel: {
     cave: [
       { qui: 'Cave du Pressoir', txt: 'Allô ? Ah, c\'est vous ! Mes 6 cartons pour Noël, ça arrive ?' },

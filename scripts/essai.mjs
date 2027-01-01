@@ -3218,7 +3218,7 @@ if (scenario === 'outils') {
   await capture('a-propos');
   ok(apE.ouvert && apE.haut === 0 && apE.dedans && !apE.dehors && /jeu de l'équipe Solumatic/.test(ap.t) && ['Le bureau', 'Soluphyto', 'Viticode', 'Vitisoft'].every(n => ap.liens.some(l => l[0].startsWith(n))) && ap.liens.length === 4 && /Tournée générale · Démo/.test(ap.t) && /nos bureaux se visitent/.test(ap.t) && apE.cibles.every(h => h >= 44),
     `« À propos » : ouvert en haut, dans l'écran${apE.defile > 1 ? ` (il défile de ${apE.defile} px)` : ', sans défiler'}, qui a fait le jeu, les quatre outils (${ap.liens.map(l => (l[0].match(/^(Le bureau|Soluphyto|Viticode|Vitisoft)/) || [''])[0]).join(', ')}), la version, des cibles de ${Math.min(...apE.cibles)} px au moins`);
-  ok(!apE.demo && !apE.demoAdr && !/démonstration/i.test(ap.t), '« À propos » : pas de bouton « Demander une démonstration » tant que son adresse n\'est pas donnée (DEMO_URL vide)');
+  ok(!apE.demo && !apE.demoAdr && !/démonstration/i.test(ap.t), '« À propos » : pas de bouton « Demander une démonstration » dans un navigateur piloté (demo.js ; le banc demo le montre, Tally remplacé)');
   ok(!/@|\b0[1-9](?:[ .]?\d\d){4}\b|mailto:|tel:/.test(ap.t + ap.liens.map(l => l[1]).join(' ')), '« À propos » : ni adresse e-mail, ni téléphone');
   liensBons(ap, '« À propos »'); vrai(ap, '« À propos »');
   if (apE.defile > 1) { await ev(() => { document.getElementById('a-propos').scrollTop = 9999; }); await capture('a-propos-bas'); }
@@ -4318,6 +4318,10 @@ if (scenario === 'securite') {
     const ins = SRC.find(([f]) => f === 'inscription.js')[1], bac = (/setAttribute\('sandbox', '([^']*)'\)/.exec(ins) || [])[1] || '';
     ok(/allow-scripts/.test(bac) && /allow-same-origin/.test(bac) && /allow-forms/.test(bac) && !/top-navigation|allow-modals|allow-downloads/.test(bac) && /e\.origin !== TALLY \|\| e\.source !== f\.contentWindow/.test(ins),
       `le cadre de Tally : sandbox « ${bac} » (il ne peut pas changer l'adresse du jeu) ; ses messages reconnus à leur origine et à leur fenêtre`);
+    // (01/01/2027) la démonstration passe par le même cadre et la même écoute ; la mesure d'audience éteinte ne charge rien
+    const demoJs = SRC.find(([f]) => f === 'demo.js')[1], mesureJs = SRC.find(([f]) => f === 'mesure.js')[1], cadres = SRC.filter(([, t]) => /createElement\('iframe'\)/.test(t)).map(([f]) => f), balisesScript = SRC.filter(([, t]) => /createElement\('script'\)/.test(t)).map(([f]) => f);
+    ok(String(cadres) === 'inscription.js' && /cadreTally\(DEMO_TALLY/.test(demoJs) && /ecouterTally\(f, DEMO_TALLY/.test(demoJs) && !/innerHTML|sandbox/.test(demoJs) && String(balisesScript) === 'mesure.js' && /^export const UMAMI_ID = '';$/m.test(mesureJs) && !/umami/i.test(csp),
+      `un seul endroit fabrique un cadre (${cadres}) : la démonstration (demo.js) prend celui de l'inscription, son bac à sable et son écoute ; un seul endroit ajoute un script (${balisesScript}), éteint : la politique ne nomme pas Umami`);
     const mails = [...new Set(html.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[a-z]{2,}/g) || [])];
     const secrets = html.match(/sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|xox[bap]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]+|eyJhbGciOi[\w-]+|AIza[\w-]{35}|sk_live_[A-Za-z0-9]+/g) || [];
     ok(!mails.length && !secrets.length, `la page construite : aucune adresse e-mail (${mails.length}), aucune clé ni jeton (${secrets.length})`);
@@ -23683,6 +23687,200 @@ if (scenario === 'inscription' || scenario === 'inscription-sans') { // (deux mo
   await clic('#ins-suite'); e = await etat(); ok(!e.ins && e.jeu === 'jeu', 'et la partie part quand même');
   }
   srv.close();
+}
+
+if (scenario === 'demo') {
+  // « Demander une démonstration » (demo.js ; 01/01/2027) : le formulaire Tally QodWaX dans une carte du jeu. La page servie
+  // en http (la carte ne se montre que sur les adresses du jeu), tally.so remplacé par une fausse page, comme le banc
+  // inscription : RIEN ne part chez Tally. Un navigateur piloté sans ?demo : pas de bouton ; avec : « À propos », la
+  // dernière carte du jeu, la borne de Solumatic (le champ caché source : a-propos, fin, borne ; joueur : celui de
+  // l'inscription s'il existe), un faux message ignoré, « Fermer », l'envoi (le merci, on reprend le jeu), Tally muet
+  // (12 s : on le dit, le lien du formulaire) ; hors des adresses du jeu (la page en fichier) : un lien vers un nouvel onglet.
+  const { createServer } = await import('node:http');
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(join(root, 'index.html')), fichier = page.url().split('?')[0];
+  const srv = createServer((q, r) => {
+    const u = q.url.split('?')[0];
+    if (u === '/manifest.webmanifest') { r.writeHead(200, { 'Content-Type': 'application/manifest+json' }); r.end(readFileSync(join(root, 'manifest.webmanifest'))); return; }
+    r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end(u === '/' ? html : '');
+  });
+  await new Promise(f => srv.listen(0, '127.0.0.1', f));
+  const URL0 = `http://127.0.0.1:${srv.address().port}/`;
+  let muet = false; const vus = [];
+  await page.evaluateOnNewDocument(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + (e.blockedURI || '').slice(0, 80))); });
+  await page.setRequestInterception(true);
+  page.on('request', r => {
+    if (!r.url().startsWith('https://tally.so/')) { r.continue(); return; }
+    vus.push(new URL(r.url()));
+    const id = new URL(r.url()).pathname.split('/').pop();
+    r.respond({ status: 200, contentType: 'text/html; charset=utf-8', body: `<body>Tally (essai) : Demander une démonstration<script>
+      const dire = (event, p) => parent.postMessage(JSON.stringify({ event, payload: { formId: '${id}', ...p } }), '*');
+      ${muet ? '' : "dire('Tally.FormLoaded');"}
+      addEventListener('message', e => { if (e.data === 'envoyer') dire('Tally.FormSubmitted', { fields: [{ title: 'Prénom', type: 'INPUT_TEXT', answer: { value: 'Camille' } }, { title: 'Email', type: 'INPUT_EMAIL', answer: { value: 'camille@example.com' } }] }); });
+    </script>` });
+  });
+  const pause = ms => new Promise(f => setTimeout(f, ms)), clic = s => ev(x => document.querySelector(x).click(), s);
+  const aller = async q => { await page.goto(URL0 + q, { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 }); };
+  const etat = () => ev(() => { const D = document.getElementById('demo'), f = D.querySelector('iframe'), v = e => !!e && !e.hidden && !!e.offsetParent, r = D.getBoundingClientRect();
+    return { ouverte: D.open, titre: document.getElementById('demo-h').textContent, texte: document.getElementById('demo-texte').textContent, cadre: !!f, attend: document.getElementById('demo-cadre').classList.contains('attend'), bac: f ? f.getAttribute('sandbox') : '', permis: f ? f.getAttribute('allow') : '',
+      suite: v(document.getElementById('demo-suite')) ? document.getElementById('demo-suite').textContent : '', fermer: v(document.getElementById('demo-fermer')), lien: v(document.getElementById('demo-lien')) ? [document.getElementById('demo-lien').textContent, document.getElementById('demo-lien').href, document.getElementById('demo-lien').target] : null,
+      dedans: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, apropos: document.getElementById('a-propos').open, borne: document.getElementById('borne-solu').open, fin: !document.getElementById('fin').hidden, jeu: CL.etat }; });
+  const bouton = sel => ev(s => { const a = document.querySelector(s); if (!a) return null; const r = a.getBoundingClientRect(); return { vu: !a.hidden && !!a.offsetParent, t: a.textContent, h: Math.round(r.height), adr: a.getAttribute('href') || '' }; }, sel);
+  const charge = () => page.waitForFunction(() => document.querySelector('#demo-cadre iframe') && !document.querySelector('#demo-cadre').classList.contains('attend'), { timeout: 10000 });
+  const envoyer = async () => { await ev(() => document.querySelector('#demo-cadre iframe').contentWindow.postMessage('envoyer', '*')); await page.waitForFunction(() => !document.getElementById('demo-suite').hidden, { timeout: 10000 }); };
+  const BORNE = '#borne-solu .bs-pied a';
+  let e, b;
+
+  // 1. un navigateur piloté, sans ?demo : aucun bouton, rien demandé à Tally
+  await aller('');
+  await clic('#acc-apropos'); await pause(300); b = await bouton('#apr-demo');
+  await clic('#apr-fermer'); await clic('#jouer'); await ev(() => { CL.step(5); CL.jeu.finMission6(); CL.solu.accueil.ouvrir(); });
+  const b2 = await bouton('#fin-demo'), b3 = await bouton(BORNE);
+  ok(!b.vu && !b2.vu && !b3 && !vus.length, 'un navigateur piloté (les bancs), sans ?demo : pas de bouton « Demander une démonstration » (À propos, dernière carte, borne), rien demandé à Tally');
+
+  // 2. « À propos » : le bouton, la carte, le bon formulaire, la source ; un faux message ; « Fermer » ; l'envoi
+  await aller('?demo');
+  await clic('#acc-apropos'); await pause(300); b = await bouton('#apr-demo');
+  ok(b.vu && b.t === 'Demander une démonstration' && b.h >= 44 && /^https:\/\/tally\.so\/r\/QodWaX\?source=a-propos$/.test(b.adr) && !vus.length, `« À propos » : le bouton « ${b.t} » (${b.h} px) ; rien de Tally n'est chargé avant de le toucher`);
+  await capture('a-propos');
+  await clic('#apr-demo'); await charge(); e = await etat();
+  let u = vus[vus.length - 1];
+  ok(e.ouverte && e.cadre && e.dedans && e.titre === 'Demander une démonstration' && e.fermer && !e.suite && vus.length === 1, `la carte du jeu s'ouvre par-dessus, dans l'écran : « ${e.titre} », le formulaire dans son cadre, « Fermer »`);
+  ok(u.pathname === '/embed/QodWaX' && u.searchParams.get('source') === 'a-propos' && !u.searchParams.has('joueur') && u.searchParams.get('formEventsForwarding') === '1' && ![...u.searchParams.keys()].some(k => /mail|nom|domaine/i.test(k)),
+    `le bon formulaire (${u.pathname}), source « ${u.searchParams.get('source')} », pas de joueur (personne d'inscrit ici), aucune donnée personnelle dans l'adresse`);
+  ok(/allow-scripts/.test(e.bac) && /allow-forms/.test(e.bac) && !/top-navigation|allow-modals|allow-downloads/.test(e.bac) && /camera 'none'/.test(e.permis) && /payment 'none'/.test(e.permis), `le cadre en bac à sable, comme l'inscription : « ${e.bac} »`);
+  await capture('demo');
+  await ev(() => { postMessage(JSON.stringify({ event: 'Tally.FormSubmitted', payload: { formId: 'QodWaX', fields: [] } }), '*'); }); await pause(150);
+  await page.keyboard.press('e'); await pause(150); e = await etat();
+  ok(e.ouverte && e.cadre && !e.suite && e.jeu === 'accueil', 'un message qui ne vient pas de Tally est ignoré ; une touche n\'atteint pas le jeu derrière');
+  await clic('#demo-fermer'); await pause(150); e = await etat();
+  ok(!e.ouverte && !e.cadre && e.apropos, '« Fermer » sans envoyer : la carte se ferme, le cadre s\'en va, « À propos » est toujours là');
+  await clic('#apr-demo'); await charge(); await envoyer(); e = await etat();
+  ok(e.ouverte && !e.cadre && e.titre === 'Merci, c\'est envoyé' && /L'équipe Solumatic vous rappelle/.test(e.texte) && e.suite === 'Reprendre le jeu' && !e.fermer && !/camille/i.test(e.titre + e.texte), `envoyé : « ${e.titre} » « ${e.texte} », le bouton « ${e.suite} »`);
+  await capture('demo-merci');
+  await clic('#demo-suite'); await pause(150); e = await etat();
+  ok(!e.ouverte && !e.apropos && e.jeu === 'accueil', '« Reprendre le jeu » : la carte et « À propos » se ferment, on retrouve le jeu');
+
+  // 3. la dernière carte du jeu, inscrit (le joueur part en champ caché) ; 4. la borne de Solumatic
+  await ev(() => localStorage.setItem('tournee-generale-inscription', JSON.stringify({ v: 1, joueur: 'abc12345', prenom: 'Camille', email: 'camille@example.com', inscrit: true, questions: {} })));
+  await aller('?demo'); await clic('#jouer'); await ev(() => { CL.step(5); CL.jeu.finDemo(); }); await pause(300);
+  b = await bouton('#fin-demo');
+  ok(!b.vu, 'la carte de fin de la mission 1 : pas de bouton (la dernière carte seulement)');
+  await ev(() => { document.getElementById('fin').hidden = true; CL.jeu.finVue = false; CL.jeu.finMission6(); }); await pause(500);
+  b = await bouton('#fin-demo');
+  await ev(() => document.getElementById('fin-demo').scrollIntoView({ block: 'center' })); await capture('fin');
+  const n3 = vus.length; await clic('#fin-demo'); await charge(); u = vus[vus.length - 1];
+  ok(b.vu && b.t === 'Demander une démonstration' && b.h >= 44 && vus.length === n3 + 1 && u.searchParams.get('source') === 'fin' && u.searchParams.get('joueur') === 'abc12345' && !/camille/i.test(u.search), `la dernière carte du jeu : le bouton (${b.h} px), source « ${u.searchParams.get('source')} », le joueur de l'inscription, ni prénom ni email`);
+  await envoyer(); await clic('#demo-suite'); await pause(150); e = await etat();
+  ok(!e.ouverte && e.fin, 'envoyé depuis la dernière carte : on y revient (« Continuer » reste à toucher)');
+  await ev(() => { document.getElementById('fin').hidden = true; CL.jeu.finVue = false; CL.solu.accueil.ouvrir(); }); await pause(300);
+  b = await bouton(BORNE);
+  await capture('borne');
+  await clic(BORNE); await charge(); u = vus[vus.length - 1]; e = await etat();
+  ok(b && b.vu && b.t === 'Demander une démonstration' && b.h >= 44 && e.ouverte && e.borne && u.searchParams.get('source') === 'borne', `la borne des bureaux de Solumatic : le bouton (${b && b.h} px), source « ${u.searchParams.get('source')} »`);
+  await envoyer(); await clic('#demo-suite'); await pause(150); e = await etat();
+  ok(!e.ouverte && !e.borne && e.jeu === 'jeu', 'envoyé depuis la borne : elle se referme, on reprend le jeu');
+
+  // 5. Tally muet : on le dit au bout de 12 s, avec le lien du formulaire ; la carte se ferme
+  muet = true;
+  await ev(() => document.getElementById('a-propos').showModal()); await clic('#apr-demo');
+  await page.waitForFunction(() => !document.getElementById('demo-lien').hidden, { timeout: 20000 }); e = await etat();
+  ok(e.titre === 'Le formulaire ne répond pas' && !e.cadre && e.lien && e.lien[0] === 'Ouvrir le formulaire' && /^https:\/\/tally\.so\/r\/QodWaX\?source=a-propos&joueur=abc12345$/.test(e.lien[1]) && e.lien[2] === '_blank' && e.fermer, `Tally muet : « ${e.titre} » au bout de 12 s, le lien « ${e.lien && e.lien[0]} » vers un nouvel onglet, « Fermer »`);
+  await capture('demo-panne');
+  await clic('#demo-fermer'); await ev(() => document.getElementById('a-propos').close());
+  const refus = await ev(() => window.__csp);
+  ok(!refus.length, `la politique de sécurité n'a rien refusé (${refus.length ? refus.join(' ; ') : 'le cadre de Tally est le seul permis'})`);
+
+  // 6. hors des adresses du jeu (la page en fichier, un navigateur qui ne se dit pas piloté) : un lien, nouvel onglet
+  await page.evaluateOnNewDocument(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  const n6 = vus.length;
+  await page.goto(fichier, { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 });
+  await clic('#acc-apropos'); await pause(300);
+  const h = await ev(() => { const a = document.getElementById('apr-demo'); let empeche = false; a.addEventListener('click', x => { empeche = x.defaultPrevented; x.preventDefault(); }); a.click(); return { vu: !a.hidden && !!a.offsetParent, adr: a.href, cible: a.target, rel: a.rel, empeche, carte: document.getElementById('demo').open }; });
+  ok(h.vu && h.adr === 'https://tally.so/r/QodWaX?source=a-propos' && h.cible === '_blank' && /noopener/.test(h.rel) && !h.empeche && !h.carte && vus.length === n6, `hors des adresses du jeu : le bouton est un lien vers ${h.adr}, dans un nouvel onglet ; pas de cadre (la politique d'ailleurs le refuserait)`);
+  srv.close();
+}
+
+if (scenario === 'mesure') {
+  // La mesure d'audience (mesure.js ; 01/01/2027) : Umami, éteinte tant que UMAMI_ID est vide. Aucun compte, rien d'appelé
+  // chez Umami : A. la page du jeu (éteinte) : une partie, des cartes, des clics : aucune balise script ajoutée, aucune
+  // requête, la politique inchangée ; B. une page construite à part (MESURE_ESSAI : dist/mesure.html), un identifiant
+  // d'essai, un faux script et une fausse adresse d'envoi sur trois ports locaux : rien avant « Jouer », puis le script, la
+  // page vue et les événements (partie, outil, mission gagnée, démonstration ouverte et envoyée, partage, visite de
+  // Solumatic), sans donnée personnelle, sous la politique de la page ; sous ?fin, rien.
+  const { createServer } = await import('node:http');
+  const { readFileSync } = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  const pause = ms => new Promise(f => setTimeout(f, ms)), clic = s => ev(x => document.querySelector(x).click(), s);
+  const recus = [], scripts = []; let pageHtml = readFileSync(join(root, 'index.html'));
+  const FAUX = `(()=>{const s=document.currentScript,h=s.dataset.hostUrl,w=s.dataset.websiteId;const e=p=>fetch(h+'/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'event',payload:{website:w,url:location.pathname+location.search,...p}})}).catch(()=>{});window.umami={track:(n,d)=>e({name:n,data:d})};e({});})();`;
+  const ecoute = quoi => new Promise(f => { const s = createServer((q, r) => {
+    const u = q.url.split('?')[0], cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type' };
+    if (quoi === 'page') { if (u === '/manifest.webmanifest') { r.writeHead(200, { 'Content-Type': 'application/manifest+json' }); r.end(readFileSync(join(root, 'manifest.webmanifest'))); return; } r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end(u === '/' ? pageHtml : ''); return; }
+    if (quoi === 'script') { scripts.push(u); r.writeHead(200, { 'Content-Type': 'application/javascript', ...cors }); r.end(FAUX); return; }
+    if (q.method === 'OPTIONS') { r.writeHead(204, cors); r.end(); return; }
+    let t = ''; q.on('data', d => { t += d; }); q.on('end', () => { try { recus.push(JSON.parse(t).payload); } catch (_) { recus.push({ illisible: t }); } r.writeHead(200, { 'Content-Type': 'application/json', ...cors }); r.end('{}'); });
+  }); s.listen(0, '127.0.0.1', () => f(s)); });
+  const sP = await ecoute('page'), sS = await ecoute('script'), sE = await ecoute('envoi');
+  const oP = `http://127.0.0.1:${sP.address().port}`, oS = `http://127.0.0.1:${sS.address().port}`, oE = `http://127.0.0.1:${sE.address().port}`;
+  const demandes = [];
+  await page.evaluateOnNewDocument(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + (e.blockedURI || '').slice(0, 80))); });
+  await page.setRequestInterception(true);
+  page.on('request', r => {
+    const a = r.url(); demandes.push(a);
+    if (!a.startsWith('https://tally.so/')) { r.continue(); return; }
+    const id = new URL(a).pathname.split('/').pop();
+    r.respond({ status: 200, contentType: 'text/html; charset=utf-8', body: `<body>Tally (essai)<script>const dire = (event, p) => parent.postMessage(JSON.stringify({ event, payload: { formId: '${id}', ...p } }), '*'); dire('Tally.FormLoaded');
+      addEventListener('message', e => { if (e.data === 'envoyer') dire('Tally.FormSubmitted', { fields: [{ title: 'Prénom', type: 'INPUT_TEXT', answer: { value: 'Camille' } }, { title: 'Email', type: 'INPUT_EMAIL', answer: { value: 'camille@example.com' } }, { title: 'Votre domaine ou votre société', type: 'INPUT_TEXT', answer: { value: 'Domaine Essai' } }] }); });</script>` });
+  });
+  const aller = async q => { await page.goto(oP + '/' + q, { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => window.CL && !document.querySelector('#jouer').classList.contains('charge'), { timeout: 180000 }); };
+  const cspDe = h => (/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(String(h)) || [])[1] || '';
+  // ce qu'on fait dans les deux pages : un lien d'outil touché sur l'accueil (sans quitter la page), « Jouer », une mission gagnée
+  const lienOutil = () => ev(() => { document.getElementById('acc-apropos').click(); const a = document.querySelector('#apr-outils a.viticode'); a.addEventListener('click', x => x.preventDefault(), { once: true }); a.click(); document.getElementById('apr-fermer').click(); });
+  const balises = () => ev(() => ({ n: [...document.scripts].filter(s => s.src).map(s => s.src), umami: typeof window.umami }));
+
+  // A. éteinte : la page du jeu
+  const csp0 = cspDe(pageHtml), src = readFileSync(join(root, 'src', 'mesure.js'), 'utf8');
+  ok(/^export const UMAMI_ID = '';$/m.test(src) && !/umami/i.test(csp0) && /connect-src 'none'/.test(csp0) && (csp0.match(/script-src ([^;]*)/)[1].trim().split(/\s+/)).every(x => /^'sha256-/.test(x)), 'éteinte (UMAMI_ID vide) : la politique de la page n\'a pas changé (les scripts par leur empreinte seulement, connect-src \'none\')');
+  await aller('?demo'); await lienOutil(); await clic('#jouer'); await ev(() => { CL.step(5); CL.jeu.finDemo(); }); await pause(600);
+  let B = await balises(); const dehors = demandes.filter(a => !a.startsWith(oP) && !/fonts\.(googleapis|gstatic)\.com/.test(a) && !a.startsWith('data:') && !a.startsWith('blob:'));
+  ok(!B.n.length && B.umami === 'undefined' && !scripts.length && !recus.length && !dehors.length, `éteinte : une partie lancée, un lien touché, une mission gagnée : aucune balise script ajoutée, aucune requête (${dehors.length ? dehors.slice(0, 3).join(' ; ') : 'rien hors de la page et des polices'})`);
+
+  // B. allumée, sur de fausses adresses : la page construite à part
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs')], { cwd: root, env: { ...process.env, MESURE_ESSAI: `essai-0000,${oS}/script.js,${oE}` }, stdio: 'pipe' });
+  pageHtml = readFileSync(join(root, 'dist', 'mesure.html'));
+  const csp1 = cspDe(pageHtml), D1 = Object.fromEntries(csp1.split(';').map(d => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+  ok(D1['script-src'].length === 3 && D1['script-src'][2] === oS && String(D1['connect-src']) === oE && String(D1['frame-src']) === 'https://tally.so' && String(D1['default-src']) === '\'none\'',
+    `allumée : la politique autorise le script (${D1['script-src'][2]}) et l'envoi (${D1['connect-src']}), au plus juste, rien d'autre`);
+  // (la partie de A s'enregistre en quittant la page : le navigateur vidé une fois parti, pour que « Jouer » lance la mission 1)
+  await page.goto('about:blank'); { const c = await page.createCDPSession(); await c.send('Storage.clearDataForOrigin', { origin: oP, storageTypes: 'local_storage' }); await c.detach(); }
+  demandes.length = 0;
+  await aller('?demo'); await lienOutil(); await pause(500); B = await balises();
+  ok(!B.n.length && !scripts.length && !recus.length, 'allumée : rien avant « Jouer » (ni script, ni envoi), même un lien touché sur l\'accueil');
+  await clic('#jouer'); await page.waitForFunction(() => window.umami, { timeout: 10000 }); await pause(500); B = await balises();
+  const noms = () => recus.map(p => p.name || 'page');
+  ok(B.n.length === 1 && B.n[0] === oS + '/script.js' && scripts.length === 1 && recus.every(p => p.website === 'essai-0000') && noms().includes('page') && noms().includes('outil') && noms().includes('partie'), `après « Jouer » : le script (une fois), la page vue, puis ce qui attendait : ${noms().join(', ')}`);
+  const de = n => recus.find(p => p.name === n) || {};
+  ok(JSON.stringify(de('outil').data) === '{"outil":"viticode","lieu":"a-propos"}' && JSON.stringify(de('partie').data) === '{"mission":"tournee"}', `le lien d'outil (${JSON.stringify(de('outil').data)}), la partie lancée (${JSON.stringify(de('partie').data)})`);
+  await ev(() => { CL.step(5); CL.jeu.finDemo(); }); await pause(400);
+  // le partage (le fichier n'est pas téléchargé : le clic du lien neutralisé), la démonstration, la visite de Solumatic
+  await clic('#fin-partage'); await page.waitForFunction(() => document.getElementById('pg-img').naturalWidth > 0, { timeout: 20000 });
+  await ev(async () => { const c0 = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {}; try { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); } catch (_) { /* déjà absent */ } document.getElementById('pg-partager').click(); await new Promise(f => setTimeout(f, 400)); HTMLAnchorElement.prototype.click = c0; document.getElementById('pg-fermer').click(); });
+  await ev(() => { document.getElementById('fin').hidden = true; CL.jeu.finVue = false; CL.jeu.aPropos(); document.getElementById('apr-demo').click(); });
+  await page.waitForFunction(() => document.querySelector('#demo-cadre iframe') && !document.querySelector('#demo-cadre').classList.contains('attend'), { timeout: 10000 });
+  await ev(() => document.querySelector('#demo-cadre iframe').contentWindow.postMessage('envoyer', '*')); await page.waitForFunction(() => !document.getElementById('demo-suite').hidden, { timeout: 10000 }); await clic('#demo-suite');
+  await ev(() => { const A = CL.solu.accueil; A.tour = { g: { pause: false, tache: null, etat: '', vu: false }, monObj: '\u0000', obj: null, tache: {} }; A.finir(true); });
+  await pause(800);
+  const attendus = ['mission-gagnee', 'partage', 'demo-ouverte', 'demo-envoyee', 'visite-solumatic'], manque = attendus.filter(n => !noms().includes(n));
+  ok(!manque.length && de('mission-gagnee').data.mission === 'tournee' && de('demo-ouverte').data.source === 'a-propos' && de('demo-envoyee').data.source === 'a-propos', `les événements partent : ${noms().join(', ')}${manque.length ? ' ; MANQUE : ' + manque.join(', ') : ''}`);
+  const tout = JSON.stringify(recus), cles = [...new Set(recus.flatMap(p => Object.keys(p.data || {})))];
+  ok(!/camille|example\.com|@|Domaine Essai|abc12345/i.test(tout) && cles.every(k => ['mission', 'outil', 'lieu', 'source'].includes(k)), `aucune donnée personnelle dans ce qui part (ni prénom, ni email, ni nom de domaine) ; les seuls mots : ${cles.join(', ')}`);
+  const refus = await ev(() => window.__csp);
+  ok(!refus.length && demandes.filter(a => /umami\.(is|dev)/.test(a)).length === 0, `sous la politique de la page : aucun refus${refus.length ? ' (' + refus.join(' ; ') + ')' : ''} ; rien n'est allé chez Umami`);
+  const nS = scripts.length, nE = recus.length;
+  await aller('?fin'); await clic('#jouer'); await ev(() => CL.step(5)); await pause(600); B = await balises();
+  ok(!B.n.length && scripts.length === nS && recus.length === nE, 'le jeu fini (?fin) : ni script, ni envoi');
+  sP.close(); sS.close(); sE.close();
 }
 
 if (scenario === 'meteo') {

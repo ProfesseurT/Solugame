@@ -10,6 +10,7 @@
 // - Le carnet de succès est prévenu au premier partage (l'événement 'tg-succes', détail 'partage').
 import { PARTAGE as T, URL_JEU, URL_PARTAGE } from './textes.js';
 import { peindreNom } from './lettres.js';
+import { mesurer } from './mesure.js';
 
 const $ = id => document.getElementById(id);
 const UI = '"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
@@ -104,7 +105,7 @@ export function carteMission(photo, { n, mission, domaine, quand, gagnees }) {
 let cours = null, prevenu = false, branche = false;
 const dire = (t, erreur = false) => { $('pg-dit').textContent = t; $('pg-dit').classList.toggle('non', erreur); };
 const fichier = () => new File([cours.blob], cours.nom, { type: 'image/jpeg' });
-function succes() { if (!prevenu) { prevenu = true; dispatchEvent(new CustomEvent('tg-succes', { detail: 'partage' })); } }
+function succes() { mesurer('partage'); if (!prevenu) { prevenu = true; dispatchEvent(new CustomEvent('tg-succes', { detail: 'partage' })); } }
 function telecharger() {
   const a = document.createElement('a'), u = URL.createObjectURL(cours.blob);
   a.href = u; a.download = cours.nom; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000);

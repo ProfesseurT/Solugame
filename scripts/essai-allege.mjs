@@ -26,7 +26,7 @@ const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 const page0 = await readFile(join(root, 'index.html'), 'utf8');
 const a = page0.lastIndexOf('<script>') + 8, z = page0.lastIndexOf('</script>');
 const paquet = async plugins => (await build({
-  entryPoints: [join(root, 'src', 'main.js')], bundle: true, minify: true, format: 'iife', target: 'es2020',
+  entryPoints: [join(root, 'src', 'main.js')], bundle: true, minify: true, format: 'iife', target: 'es2020', define: { TG_MESURE_ESSAI: 'null' },
   charset: 'utf8', legalComments: 'none', write: false, logLevel: 'warning', plugins,
 })).outputFiles[0].text.trim().replace(/<\/script/gi, '<\\/script');
 const dossier = await mkdtemp(join(tmpdir(), 'essai-allege-'));

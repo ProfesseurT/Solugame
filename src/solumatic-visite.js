@@ -4,6 +4,8 @@
 // heure, équipe ou pas. Les textes : textes.js, SOLUMATIC.borne, .ecran, .visite (règle de vérité : rien que ce que disent
 // CLAUDE.md, VITICODE et PHYTO). Aucun HTML écrit en texte : la carte est faite nœud par nœud (banc securite).
 import { SOLUMATIC as TXT } from './textes.js';
+import { demo } from './demo.js'; // (« Demander une démonstration », au pied de la borne ; 01/01/2027)
+import { mesurer } from './mesure.js';
 
 // qui guide, dans l'ordre (textes.js : EQUIPE) ; les arrêts, appelée depuis la borne (ALLER) ou partie de son poste (RETOUR)
 const GUIDES = ['alice', 'camila', 'romane', 'teddy'], ALLER = ['atelier', 'soleil', 'atlas', 'jupiter', 'saturne'], RETOUR = ['saturne', 'jupiter', 'atlas', 'atelier', 'soleil'];
@@ -60,6 +62,7 @@ export class AccueilSolu {
     if (O.cta) { const a = el('a', 'bt cyan', O.cta); a.href = O.url; a.target = '_blank'; a.rel = 'noopener'; fiche.appendChild(a); }
     const pied = el('div', 'bs-pied');
     if (this.guide()) { const v = el('button', 'bt rose', B.visite); v.dataset.a = 'bs-visite:1'; pied.appendChild(v); }
+    if (demo.visible) pied.appendChild(demo.bouton(el('a', 'bt'), 'borne', envoyee => { if (envoyee) D.close(); })); // (envoyée : la borne se referme, on reprend le jeu)
     const f = el('button', 'bt', B.fermer); f.dataset.a = 'bs-fermer:1'; pied.appendChild(f);
     const h2 = el('h2', '', B.titre); h2.id = 'bs-h'; h2.tabIndex = -1;
     D.replaceChildren(h2, el('p', '', B.sous), tabs, fiche, pied);
@@ -132,7 +135,7 @@ export class AccueilSolu {
     if (h.objTxt === T.monObj && T.obj != null) h.objectif(T.obj);
     if (mot && g.vu && S.dedans) { h.bulle(g.etq, `${g.e.prenom} : ${mot}`, 3.0); S.tBulle = 3.4; }
     if (g.tache === T.tache) { g.tache = null; if (g.etat === 'poste' && g.mode !== 'cache') S.rentrer(g); }
-    if (gagne) { this.faites++; dispatchEvent(new CustomEvent('tg-succes', { detail: 'visite' })); }
+    if (gagne) { this.faites++; dispatchEvent(new CustomEvent('tg-succes', { detail: 'visite' })); mesurer('visite-solumatic'); }
   }
   // une image de la visite
   mener(dt) {

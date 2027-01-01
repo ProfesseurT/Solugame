@@ -38,9 +38,17 @@ const body = src.slice(b + 8).replace(/<!--[\s\S]*?-->/g, '').replace(/>\s*\n\s*
 // NOMS=1 : les noms des fonctions gardés (pour lire un profil du processeur : scripts/essai-perf.mjs, PROFIL=1), la page
 // écrite dans dist/noms.html (index.html et dist/jeu.html ne changent pas)
 const NOMS = !!process.env.NOMS;
+// La mesure d'audience (src/mesure.js) : ses trois constantes, lues ici pour la politique de sécurité (plus bas). Éteinte
+// (UMAMI_ID vide) : la politique ne change pas. MESURE_ESSAI='identifiant,adresse du script,origine de l'envoi' : la page du
+// banc `mesure` (dist/mesure.html, rien d'autre n'est écrit), allumée sur de fausses adresses locales.
+const mesureJs = await readFile(join(srcDir, 'mesure.js'), 'utf8');
+const cste = nom => { const m = new RegExp(`^export const ${nom} = '([^']*)';$`, 'm').exec(mesureJs); if (!m) { process.stderr.write(`src/mesure.js : la constante ${nom} n'est plus lisible.\n`); process.exit(1); } return m[1]; };
+const MESURE_ESSAI = process.env.MESURE_ESSAI ? (([id, script, envoi]) => ({ id, script, envoi }))(process.env.MESURE_ESSAI.split(',')) : null;
+const UMAMI = MESURE_ESSAI || { id: cste('UMAMI_ID'), script: cste('UMAMI_SCRIPT'), envoi: cste('UMAMI_ENVOI') };
 const res = await build({
   entryPoints: [join(srcDir, 'main.js')], bundle: true, minify: !NOMS, format: 'iife', target: 'es2020',
   charset: 'utf8', legalComments: 'none', write: false, logLevel: 'warning',
+  define: { TG_MESURE_ESSAI: JSON.stringify(MESURE_ESSAI) },
   plugins: [allegeThree({ srcDir })],
 });
 const js0 = res.outputFiles[0].text.trim().replace(/<\/script/gi, '<\\/script');
@@ -115,6 +123,8 @@ const partageTete = [
      `npm run serve` passe par 'self', les bancs qui servent la musique eux-mêmes lèvent la politique (essai.mjs, SANS_CSP) ;
    - un seul cadre : Tally (l'inscription) ; aucun envoi de formulaire, aucune balise base, aucun greffon ;
    - aucune requête du script (le jeu n'en fait pas : connect-src 'none' ; un script injecté n'aurait nulle part où envoyer).
+     (01/01/2027) La mesure d'audience allumée (src/mesure.js, UMAMI_ID rempli) : l'origine du script d'Umami s'ajoute à
+     script-src, son adresse d'envoi remplace 'none' dans connect-src ; éteinte, rien ne change ;
    frame-ancestors ne se pose pas dans une balise meta (il faudrait un en-tête, que GitHub Pages ne permet pas) : la page peut
    être mise dans le cadre d'un autre site ; elle n'a ni compte ni action qui coûte, le risque est nul.
    Changer ce que la page charge (une autre origine, un script de plus) : l'ajouter ici ; le banc `securite` compte les
@@ -122,13 +132,13 @@ const partageTete = [
 const sha = t => `'sha256-${createHash('sha256').update(t, 'utf8').digest('base64')}'`;
 const CSP = [
   'default-src \'none\'',
-  `script-src ${sha(MANIFESTE)} ${sha(depart)}`,
+  `script-src ${sha(MANIFESTE)} ${sha(depart)}` + (UMAMI.id ? ' ' + new URL(UMAMI.script).origin : ''), // (la mesure allumée : le script d'Umami, de son origine seule)
   'style-src \'unsafe-inline\' https://fonts.googleapis.com',
   'font-src https://fonts.gstatic.com',
   'img-src \'self\' data: blob:',
   'media-src \'self\' blob: https://tournee-generale-solumatic.pages.dev',
   'frame-src https://tally.so',
-  'connect-src \'none\'',
+  UMAMI.id ? `connect-src ${new URL(UMAMI.envoi).origin}` : 'connect-src \'none\'', // (la mesure allumée : l'adresse d'envoi d'Umami, elle seule)
   'manifest-src \'self\'',
   'base-uri \'none\'', 'form-action \'none\'', 'object-src \'none\'',
 ].join('; ');
@@ -142,6 +152,7 @@ const page = '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
   + `${head}<style>${css}</style></head><body>${body}<script>${depart}</script></body></html>\n`;
 
 await mkdir(join(root, 'dist'), { recursive: true });
+if (MESURE_ESSAI) { await writeFile(join(root, 'dist', 'mesure.html'), page); console.log('dist/mesure.html (la mesure allumée, pour le banc)'); process.exit(0); }
 if (NOMS) { await writeFile(join(root, 'dist', 'noms.html'), page); console.log('dist/noms.html (noms gardés)'); process.exit(0); }
 await writeFile(join(root, 'dist', 'jeu.html'), fragment);
 await writeFile(join(root, 'index.html'), page);
