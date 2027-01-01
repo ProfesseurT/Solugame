@@ -1720,9 +1720,12 @@ vec3 nonPerturbedNormal = normal;
 // (01/01/2027) Les maisons blanches (blancs.js) : leur blanc un peu froid, réglé au soleil, multiplié par le bleu du ciel,
 // sortait lavande à l'ombre. Là où le soleil ne donne pas (ce que la face a reçu de lui, rapporté à sa couleur), la lumière
 // du ciel est réchauffée pour ces seules couleurs ; au soleil, rien ne change.
-if ( ( ( vMat > 0.5 && vMat < 1.5 ) || ( vMat > 29.5 && vMat < 30.5 ) ) && vColor.r > 0.7 && vColor.b > vColor.r * 1.035 ) {
+// Le granit de l'église (type 31), sombre, sortait presque noir sur ses faces nord et au chevet : à l'ombre, il reçoit
+// davantage du ciel (ses assises et son grain se lisent), un peu réchauffé.
+bool cl_gra = vMat > 30.5 && vMat < 31.5;
+if ( cl_gra || ( ( ( vMat > 0.5 && vMat < 1.5 ) || ( vMat > 29.5 && vMat < 30.5 ) ) && vColor.r > 0.7 && vColor.b > vColor.r * 1.035 ) ) {
   float cl_so = dot( reflectedLight.directDiffuse, vec3( 0.333 ) ) / max( dot( diffuseColor.rgb, vec3( 0.333 ) ), 0.05 );
-  irradiance *= mix( vec3( 1.09, 1.015, 0.905 ), vec3( 1.0 ), smoothstep( 0.0, 0.2, cl_so ) );
+  irradiance *= mix( cl_gra ? mix( vec3( 1.0 ), vec3( 2.0, 1.86, 1.66 ), cl_ton ) : vec3( 1.09, 1.015, 0.905 ), vec3( 1.0 ), smoothstep( 0.0, 0.2, cl_so ) );
 }
 #if CL_NIVEAU > 1
 if ( uPano > 0.5 ) {
