@@ -13401,6 +13401,7 @@ if (scenario === 'ecole') {
   // la cour pendant la classe (les élèves aux fenêtres), la nuit, après la garderie, le samedi ; moins d'enfants le mercredi ;
   // la sortie de 16 h 30 (le portail s'ouvre, ils le passent, rejoignent leurs parents et disparaissent chez eux) ; des
   // enfants divers ; aucune étiquette près d'eux ; un véhicule ne leur roule jamais dessus ; ce que coûte l'école
+  await ev(d => { window.__defaut = d; }, process.env.DEFAUT || '');
   const r = await ev(async () => {
     const log = [], E = CL.ecole, J = CL.jeu, Z = CL.monde.lieux.ecole.zone, loin = () => CL.photo(60, 40, 120, 60, 0, 200);
     const dansZ = (x, z, m = 0) => x > Z.x0 - m && x < Z.x1 + m && z > Z.z0 - m && z < Z.z1 + m;
@@ -13527,6 +13528,27 @@ if (scenario === 'ecole') {
         }
       }
       log.push([`de 7 h 58 à 8 h 32, vus de la place : jusqu'à ${marcheurs} personnes de l'école en chemin à la fois (plus de 8), ${paires} paire(s) fondue(s) l'une dans l'autre trois secondes de suite (aucune ; 12 avant)${qui.length ? ' : ' + qui.join(', ') : ''}`, marcheurs > 8 && paires === 0]);
+    }
+    // (01/01/2027) la cour à midi et la sortie de 16 h 30 : les enfants ne courent plus les uns à travers les autres (deux
+    // personnes de l'école qui avancent à moins de 30 cm l'une de l'autre : des paires × secondes, relevées deux fois par
+    // seconde ; avant : 84 à midi, 240 à la sortie) et le portail garde son débit (19 enfants sortis en trois minutes, avant
+    // comme après). `DEFAUT=fondus` : sans les couloirs ni le pas de côté (ecole.js `sansEcart`).
+    {
+      E.sansEcart = window.__defaut === 'fondus';
+      const mesurer = (j, h, m, dur) => {
+        loin(); CL.teleporter(108, -20, Math.PI / 2); J.minutes = j * 1440 + h * 60 + m; CL.step(40); CL.photo(112, 6, -26, 124, 0.5, -24); CL.step(6);
+        let ps = 0, sortis = 0;
+        for (let i = 0; i < dur * 60 * 30; i++) {
+          CL.step(1, 1 / 30); if (i % 15) continue;
+          const G = E.gens.filter(e => e.m.groupe.visible && Math.abs(e.p.v) > 0.3);
+          for (let a = 0; a < G.length; a++) for (let b = a + 1; b < G.length; b++) if (Math.hypot(G[a].p.pos.x - G[b].p.pos.x, G[a].p.pos.z - G[b].p.pos.z) < 0.3) ps += 0.5;
+          if (i === 3 * 60 * 30) sortis = E.enfants.filter(e => e.phase === 'retour' || e.phase === 'maison').length;
+        }
+        return { ps, sortis };
+      };
+      const midi = mesurer(0, 11, 53, 6), soir = mesurer(2, 16, 27, 8);
+      E.sansEcart = false; CL.photo();
+      log.push([`la cour à midi : ${midi.ps} paires × secondes d'enfants fondus l'un dans l'autre (30 au plus ; 43 à 84 avant) ; la sortie de 16 h 30 : ${soir.ps} (45 au plus ; 240 avant), ${soir.sortis} enfants sortis en trois minutes (16 au moins : le débit gardé)`, midi.ps <= 30 && soir.ps <= 45 && soir.sortis >= 16]);
     }
     // des enfants divers : tous les âges, filles et garçons, tous les teints, des coiffures de toutes sortes
     {
