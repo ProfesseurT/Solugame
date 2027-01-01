@@ -1024,7 +1024,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     }
     vec4 c = texture(tCailloux, uv / 0.9);
     // (29/12/2026 : une seconde lecture, tournée, mêlée par taches : le carreau de 0,9 m ne se lit plus en trame)
-    if (uFin > 0.5) { vec2 u2 = mat2(0.8, 0.6, -0.6, 0.8) * uv / 1.07 + 0.37; vec4 c2 = texture(tCailloux, u2); c2.ba = mat2(0.8, -0.6, 0.6, 0.8) * (c2.ba * 2.0 - 1.0) * 0.5 + 0.5; c = mix(c, c2, smoothstep(0.44, 0.56, texture(tBruit, uv * 0.31).b)); }
+    if (uFin > 0.5) { vec2 u2 = mat2(0.8, 0.6, -0.6, 0.8) * uv / 1.07 + 0.37; vec4 c2 = texture(tCailloux, u2); c2.ba = mat2(0.8, -0.6, 0.6, 0.8) * (c2.ba * 2.0 - 1.0) * 0.5 + 0.5; c = mix(c, c2, smoothstep(0.44, 0.56, texture(tBruit, uv * 0.31).g)); } // (01/01/2027 : .g, les grandes taches ; .b, le mouchetis, mêlait les deux lectures d'un galet à l'autre et faisait scintiller tout le gravier : banc scintille, 2,01 -> 2,11)
     vec2 pc = c.ba * 2.0 - 1.0;
     // (des galets d'un pixel ou moins : le relief dessiné et le seuil des galets fondus dans la moyenne de la texture ; la
     // texture, même filtrée, laissait au loin un semis de points qui clignotaient en roulant : le filtrage anisotrope
