@@ -22,7 +22,7 @@
 // de la nuit (lieux.flaques : monde.js).
 import { blanchir } from './blancs.js';
 import * as THREE from 'three';
-import { facades, souche, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
+import { facades, souche, futBombe, B, C, S, toit, teinter, fusion, deplacer, tournerY, indexer, T, MAT, lignesFil } from './modeles.js';
 import { Atelier } from './engins.js';
 import { COTEAU, CLOS, COURS, NORD, GRILLE_N, ROUTE_C, VERGE, dansCoteau, procheCoop, terrain, dalle } from './relief.js';
 import { hasard, hache } from './outils.js';
@@ -241,8 +241,9 @@ export function* construireHameaux(K) {
   // une barrique debout ou couchée (le parvis d'une cave)
   yield;
   const barrique = (x, z, y, couchee = false, ry = 0) => {
-    if (couchee) { H.G.push(bois(C(0.3, 0.3, 0.92, 10, '#6e4227', x, y + 0.34, z, 'z', ry), '#6e4227')); for (const s of [-0.3, 0.3]) H.D.push(C(0.315, 0.315, 0.04, 10, '#3a3a3e', x + Math.sin(ry) * s, y + 0.34, z + Math.cos(ry) * s, 'z', ry, 0)); }
-    else { H.G.push(bois(C(0.27, 0.27, 0.9, 10, '#6e4227', x, y + 0.45, z), '#6e4227')); for (const yy of [0.2, 0.7]) H.D.push(C(0.285, 0.285, 0.04, 10, '#3a3a3e', x, y + yy, z, 'y', 0, 0)); }
+    // (01/01/2027 : bombées, modeles.js futBombe ; avant, des cylindres droits)
+    const [G, F] = couchee ? futBombe('#6e4227', x, y + 0.34, z, 'z', ry, 0.33, 0.92) : futBombe('#6e4227', x, y + 0.45, z, 'y', 0, 0.3, 0.9);
+    H.G.push(...G); H.D.push(...F);
     boite(x - 0.4, z - 0.4, x + 0.4, z + 0.4);
   };
 
@@ -682,7 +683,7 @@ export function* construireHameaux(K) {
       if (!table) return;
       const [x, z] = Lt.W((u0 + u1) / 2, (v0 + v1) / 2 + 0.3);
       H.G.push(bois(B(1.5, 0.06, 0.9, BOIS_CLAIR, x, 0.8, z), BOIS_CLAIR)); for (const [dx, dz] of [[-0.6, -0.3], [0.6, -0.3], [-0.6, 0.3], [0.6, 0.3]]) H.D.push(B(0.06, 0.74, 0.06, BOIS, x + dx, 0.42, z + dz));
-      for (const [dx, dz] of [[-0.5, -0.85], [0.5, -0.85], [-0.5, 0.85], [0.5, 0.85]]) H.D.push(B(0.42, 0.05, 0.42, ANTH, x + dx, 0.5, z + dz), B(0.42, 0.45, 0.05, ANTH, x + dx, 0.72, z + dz + Math.sign(dz) * 0.2));
+      for (const [dx, dz] of [[-0.5, -0.72], [0.5, -0.72], [-0.5, 0.72], [0.5, 0.72]]) H.D.push(B(0.42, 0.05, 0.42, ANTH, x + dx, 0.47, z + dz), B(0.42, 0.45, 0.04, ANTH, x + dx, 0.72, z + dz + Math.sign(dz) * 0.19), B(0.03, 0.45, 0.4, ANTH, x + dx - 0.19, 0.225, z + dz), B(0.03, 0.45, 0.4, ANTH, x + dx + 0.19, 0.225, z + dz)); /* (01/01/2027 : comme nord.js, les chaises plus près de la table, hors du mur, et leur piètement) */
       boite(x - 0.8, z - 0.5, x + 0.8, z + 0.5);
     };
     const abri = (Lt, u, v, c = '#7d6b55') => {

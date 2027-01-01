@@ -62,3 +62,5 @@ Ensuite la semaine du 20 au 26 recommence (`CYCLE`). Les jours : `JOURS_METEO` ;
 - Banc `meteo` (3 bis) : sous le hangar par temps de neige, les points blanchis (19 sur 146 000 ; 1 200 avant) et les flocons (0 ; une soixantaine avant).
 
 (27/12/2026) Tant que la mise en bouteille n'est pas notée, le jour même est sec (main.js `meteo.c.sec`) : tout se passe dans la cour.
+
+(01/01/2027) La neige sur le terrain lit sa normale lissée (plus de facettes grises et blanches sur les pentes raides) ; elle s'accroche aussi aux flancs des haies et des conifères (modeles.md).

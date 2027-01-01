@@ -16,7 +16,7 @@
 // tournières du Clos et de la Croix : l'enjambeur y tourne). construireCroix(K) (monde.js, après le nord) : les outils de
 // faubourgs.js (outilsQuartier), son propre tirage au sort, ce qu'on renverse au rang 14 du registre. Tout est à y = 0.
 // Rend { lieux (lieux.croix), reseau (aucune ligne : pas de rue neuve), groupes }.
-import { B, C, S, toit, teinter, deplacer, tournerY, T } from './modeles.js';
+import { B, C, S, futBombe, toit, teinter, deplacer, tournerY, T } from './modeles.js';
 import { Atelier } from './engins.js';
 import { SOLS_X } from './relief.js';
 import { ferie } from './outils.js';
@@ -75,7 +75,7 @@ export function* construireCroix(K) {
     for (let i = 0; i < 14; i++) { const a = i * 2.4, yy = 0.75 + i * 0.13, r0 = 0.86 * (1 - (yy - 0.5) / 2.5) + 0.05; H.D.push(S(0.055 * k, ['#b8202a', '#d6a92a', '#e9ecef'][i % 3], x + Math.cos(a) * r0 * k, y + yy * k, z + Math.sin(a) * r0 * k)); }
     H.D.push(S(0.08 * k, '#d6a92a', x, y + 2.9 * k, z)); boite(x - 0.45 * k, z - 0.45 * k, x + 0.45 * k, z + 0.45 * k); contact.tache(x, z, 0.9 * k, 0.9 * k, 0.3, y + 0.03);
   };
-  const barrique = (x, z, couchee = false) => { H.G.push(bois(couchee ? C(0.34, 0.34, 0.95, 10, '#8a6a48', x, 0.36, z, 'x') : C(0.3, 0.3, 0.95, 10, '#8a6a48', x, 0.48, z), '#8a6a48')); for (const e of [-0.3, 0.3]) H.D.push(couchee ? C(0.35, 0.35, 0.04, 10, NOIR, x + e, 0.36, z, 'x', 0, 0) : C(0.31, 0.31, 0.04, 10, NOIR, x, 0.48 + e, z, 'y', 0, 0)); boite(x - (couchee ? 0.5 : 0.32), z - 0.34, x + (couchee ? 0.5 : 0.32), z + 0.34); contact.tache(x, z, 0.9, 0.8, 0.3, 0.06); };
+  const barrique = (x, z, couchee = false) => { { const [G, F] = couchee ? futBombe('#8a6a48', x, 0.37, z, 'x', 0, 0.36, 0.95, NOIR) : futBombe('#8a6a48', x, 0.48, z, 'y', 0, 0.33, 0.95, NOIR); H.G.push(...G); H.D.push(...F); } /* (01/01/2027 : bombée, futBombe) */ boite(x - (couchee ? 0.5 : 0.32), z - 0.34, x + (couchee ? 0.5 : 0.32), z + 0.34); contact.tache(x, z, 0.9, 0.8, 0.3, 0.06); };
   // un poteau de panneau (renversable) et ses faces : [largeur et hauteur du dessin, dessin, largeur, hauteur, y, cap]
   const pan = (x, z, faces, y0 = 0.11, hp = 2.75) => {
     const F = [], G = [B(0.06, hp, 0.06, '#8d9196', x, y0 + hp / 2, z)];

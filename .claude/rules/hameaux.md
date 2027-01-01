@@ -49,3 +49,7 @@ relief.js (`COTEAU`, `CLOS`, `dansCoteau`, `aHameau`, `COURS`, `chausseeH` ; une
 (27/12/2026, le lot du moteur) Les sols restent visibles de loin : une copie de `h.S` (prise avant `maillage(h.S)`, la fusion vidant ses morceaux) va dans le maillage de loin de chaque hameau, avec la silhouette (aucun appel de dessin de plus) ; avant, chaussées, trottoirs et cours disparaissaient avec le groupe de près. La portée est celle de tous les quartiers : `QUARTIER` (lod.js).
 
 (27/12/2026) Le premier portail de la cour des caves s'ouvre : `lieux.coteau.visite` ({ x, y, front }), son portail et sa galerie bâtis par caves.js ; ici, sa plaque et son ombre. `poserLogis` passe par `blanchir` (blancs.js : les maisons blanches).
+
+(01/01/2027) Les barriques de la cour des caves et des façades sont bombées (modeles.js `futBombe`).
+
+(01/01/2027) Les chaises de terrasse : un piètement, à 72 cm de l'axe de la table (comme nord.js).

@@ -331,7 +331,7 @@ class Vitrines {
       etat[qui] = k;
       const a = geo.attributes.color;
       for (const [i0, c] of plages[qui]) teinte(a, i0, c, k);
-      for (const o of formes[qui]) { const c = o.geometry.attributes.color; teinte(c, 0, c.count, Math.max(k, 0.16)); }
+      for (const o of formes[qui]) { const c = o.geometry.attributes.color; teinte(c, 0, c.count, Math.max(k, 0.03)); } // (01/01/2027 : 0,16 avant, et la vitrine à 0,08 : fermé, on voyait encore les rayons éclairés)
     };
     return { m, allumer, etat, formes };
   }
@@ -1504,7 +1504,7 @@ export class Quartier {
     const cam = this.c.camera.position, dc = Math.hypot(cam.x - this.centre.x, cam.z - this.centre.z), m = ((c.minutes % 1440) + 1440) % 1440;
     // les vitrines : allumées aux heures d'ouverture (une fois par minute de jeu)
     const mi = Math.floor(c.minutes);
-    if (mi !== this.minute) { this.minute = mi; const V = this.L.vitrines; V.allumer('super', ouvertQ(c.minutes, 'supermarche') ? 1 : 0.08); V.allumer('tabac', ouvertQ(c.minutes, 'tabac') ? 1 : 0.08); }
+    if (mi !== this.minute) { this.minute = mi; const V = this.L.vitrines; V.allumer('super', ouvertQ(c.minutes, 'supermarche') ? 1 : 0.025); V.allumer('tabac', ouvertQ(c.minutes, 'tabac') ? 1 : 0.08); }
     // l'intérieur du supermarché : de près seulement (on ne le voit que par la vitrine)
     { const I = this.L.vitrines.interieur, vis = (cam.x + 61) ** 2 + (cam.z + 161) ** 2 < 4900; if (I && I.visible !== vis) I.visible = vis; }
     // les gens : seulement quand on approche

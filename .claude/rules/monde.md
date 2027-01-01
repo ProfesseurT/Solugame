@@ -108,3 +108,7 @@ La maison du domaine (18/12/2026) : `maison({ ..., creux: true })` creuse le rez
 
 (28/12/2026) Le faubourg de la Croix (croix.js, fiche croix.md) : `construireCroix` appelé après le nord ; les peupliers de l'alignement de la départementale (z = -3,5) tirés mais pas plantés de x = -72 à -14, sauf les deux de la placette (vers -62 et -52) ; `lieux.croix`, ses flaques dans `flaquesNuit`, ses cheminées passées à hiver.js, son porche dans `lieux.toits`. Le panneau en (24 ; 4,2) dit « CENTRE-BOURG » à listel noir : l'entrée d'agglomération « LE BOURG » est au bout ouest du faubourg (-78,1 ; 4,5), dans croix.js ; il ne bouge pas au registre.
 (28/12/2026) L'îlot des Vendangeurs (ilot.js, sa fiche) : `construireIlot` appelé après le nord de la ville ; `COUPE[7]` (la huitième vigne ne garde que trois rangs, la vigne du jardin partagé : comme la neuvième, sa parcelle entière est tirée au sort) ; la ligne de rive du sud de la départementale ouverte de x = 12,4 à 22 (la bouche de la rue des Sarments) ; ses maisons `feu` passées à hiver.js, ses flaques à `flaquesNuit` ; `lieux.ilot`, ses lignes dans le réseau, `noeud` (V1 et E1 glissés dans la ligne de la départementale, aucune longueur ne change), `raccorder` (V2, V3).
+
+(01/01/2027) La vigne vierge nue des pignons : en brun d'écorce ('#5a4535'), le pied de 5 cm (elle se lisait, dans la lumière dorée, comme des traînées rouges).
+
+(01/01/2027) Les poteaux de bois de la départementale ont leur ombre de contact (`it.tache`, comme les réverbères).

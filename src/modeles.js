@@ -1024,7 +1024,7 @@ vec3 cl_detail(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
     }
     vec4 c = texture(tCailloux, uv / 0.9);
     // (29/12/2026 : une seconde lecture, tournée, mêlée par taches : le carreau de 0,9 m ne se lit plus en trame)
-    if (uFin > 0.5) { vec2 u2 = mat2(0.8, 0.6, -0.6, 0.8) * uv / 1.07 + 0.37; vec4 c2 = texture(tCailloux, u2); c2.ba = mat2(0.8, -0.6, 0.6, 0.8) * (c2.ba * 2.0 - 1.0) * 0.5 + 0.5; c = mix(c, c2, smoothstep(0.44, 0.56, texture(tBruit, uv * 0.31).b)); }
+    if (uFin > 0.5) { vec2 u2 = mat2(0.8, 0.6, -0.6, 0.8) * uv / 1.07 + 0.37; vec4 c2 = texture(tCailloux, u2); c2.ba = mat2(0.8, -0.6, 0.6, 0.8) * (c2.ba * 2.0 - 1.0) * 0.5 + 0.5; c = mix(c, c2, smoothstep(0.44, 0.56, texture(tBruit, uv * 0.31).g)); } // (01/01/2027 : .g, les grandes taches ; .b, le mouchetis, mêlait les deux lectures d'un galet à l'autre et faisait scintiller tout le gravier : banc scintille, 2,01 -> 2,11)
     vec2 pc = c.ba * 2.0 - 1.0;
     // (des galets d'un pixel ou moins : le relief dessiné et le seuil des galets fondus dans la moyenne de la texture ; la
     // texture, même filtrée, laissait au loin un semis de points qui clignotaient en roulant : le filtrage anisotrope
@@ -1545,6 +1545,7 @@ export function abriter(boites) {
 const glslHiver = () => `
 uniform float uNeige;
 uniform float uGivre;
+vec3 cl_nS = vec3(0.0); // (la normale du sommet, vue de la caméra, posée avant l'appel quand la matière en a une)
 vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
 #ifdef CL_CHAI
   return col;
@@ -1563,7 +1564,9 @@ vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   else if (m == 10 || m == 19) { kn = 0.42; kg = 0.2; }
   else if (m == 3 || m == 20) { kn = 0.1; kg = 0.1; }
   if (kn == 0.0) return col;
-  vec3 nW = normaleMonde();
+  // (01/01/2027) le terrain a des normales lissées : la normale de ses grandes facettes, autour du seuil, sortait la
+  // colline en triangles gris et blancs
+  vec3 nW = (uCl.x > 0.5 || dot(cl_nS, cl_nS) < 0.01) ? normaleMonde() : normalize((vec4(cl_nS, 0.0) * viewMatrix).xyz) * ((uCl.w > 0.5 && !gl_FrontFacing) ? -1.0 : 1.0);
   if (nW.y < -0.15) return col;
   ${ABRIS}
   ${ABRIS_OUVERTS}
@@ -1575,6 +1578,9 @@ vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   }
   if (uNeige > 0.0) {
     float a = uNeige * kn, haut = smoothstep(0.28, 0.62, nW.y);
+    // (01/01/2027) la neige s'accroche aussi aux flancs de ce qui est feuillu et vert (haies taillées, thuyas, cèdres),
+    // par paquets : vues à hauteur d'homme, les haies restaient d'un vert net dans un pays blanc
+    if (m == 8 && col.g > col.r) haut = max(haut, 0.5 * smoothstep(0.32, 0.72, texture(tBruit, vec2(vPosM.x + vPosM.z, vPosM.y * 1.6) * 0.16).r));
     float couche = haut * smoothstep(0.0, 0.3, a * 1.3 - (1.0 - (g * 0.8 + f * 0.2)));
     col = mix(col, vec3(0.8, 0.84, 0.9) * (0.95 + 0.07 * f), couche);
     cl_bosse *= 1.0 - couche; cl_brille = mix(cl_brille, 0.12, couche); cl_rug = mix(cl_rug, 0.7, couche);
@@ -1704,13 +1710,23 @@ else {
 vec3 nonPerturbedNormal = normal;
 ` + GLSL_BOSSE)
       .replace('#include <opaque_fragment>', 'if ( uCm.x > 0.5 ) diffuseColor.a = 1.0;\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 cl_bosse = vec3( 0.0 ); float cl_brille = 0.0;\ndiffuseColor.rgb = cl_detail( diffuseColor.rgb, cl_bosse, cl_brille );\ndiffuseColor.rgb = cl_hiver( diffuseColor.rgb, cl_bosse, cl_brille );')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 cl_bosse = vec3( 0.0 ); float cl_brille = 0.0;\ndiffuseColor.rgb = cl_detail( diffuseColor.rgb, cl_bosse, cl_brille );\n#ifndef FLAT_SHADED\ncl_nS = vNormal;\n#endif\ndiffuseColor.rgb = cl_hiver( diffuseColor.rgb, cl_bosse, cl_brille );')
       // (le brillant passe à l'éclairage par la matière de Lambert, RE_Direct_CL)
       .replace('#include <lights_lambert_fragment>', '#include <lights_lambert_fragment>\nmaterial.specularStrength = cl_brille;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GLSL_EMISSIF + GLSL_ALPHA)
       // (la lumière du ciel, d'après son panorama : une face regardant le ciel clair du couchant n'est pas éclairée comme celle
       // qui regarde le bleu du nord ; la réduction la plus floue, comparée à la moyenne du ciel ; dehors seulement, cl_ton)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+// (01/01/2027) Les maisons blanches (blancs.js) : leur blanc un peu froid, réglé au soleil, multiplié par le bleu du ciel,
+// sortait lavande à l'ombre. Là où le soleil ne donne pas (ce que la face a reçu de lui, rapporté à sa couleur), la lumière
+// du ciel est réchauffée pour ces seules couleurs ; au soleil, rien ne change.
+// Le granit de l'église (type 31), sombre, sortait presque noir sur ses faces nord et au chevet : à l'ombre, il reçoit
+// davantage du ciel (ses assises et son grain se lisent), un peu réchauffé.
+bool cl_gra = vMat > 30.5 && vMat < 31.5;
+if ( cl_gra || ( ( ( vMat > 0.5 && vMat < 1.5 ) || ( vMat > 29.5 && vMat < 30.5 ) ) && vColor.r > 0.7 && vColor.b > vColor.r * 1.035 ) ) {
+  float cl_so = dot( reflectedLight.directDiffuse, vec3( 0.333 ) ) / max( dot( diffuseColor.rgb, vec3( 0.333 ) ), 0.05 );
+  irradiance *= mix( cl_gra ? mix( vec3( 1.0 ), vec3( 2.0, 1.86, 1.66 ), cl_ton ) : vec3( 1.09, 1.015, 0.905 ), vec3( 1.0 ), smoothstep( 0.0, 0.2, cl_so ) );
+}
 #if CL_NIVEAU > 1
 if ( uPano > 0.5 ) {
   vec3 cl_nc = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;
@@ -2284,4 +2300,17 @@ export function geoPlages(listes) {
   const L = [], offs = [0];
   for (const l of listes) { let n = 0; for (const g of l) { n += g.attributes.position.count; L.push(g); } offs.push(offs[offs.length - 1] + n); }
   return { geo: compacter(indexer(fusion(L), true)), offs };
+}
+
+// (01/01/2027) Une barrique bombée, pour celles qu'on voit de près hors du domaine (hameaux, faubourg de la Croix, caves ;
+// avant, des cylindres droits) : trois troncs de cône (les bouts du milieu jamais dessinés) et deux cercles de fer.
+// Rend [le fût (du bois), les cercles] ; (x, y, z) : son milieu ; axe 'y' debout, 'z' ou 'x' couchée, tournée de ry.
+export function futBombe(c, x, y, z, axe = 'y', ry = 0, r = 0.3, l = 0.92, fer = '#3a3a3e') {
+  const ux = axe === 'y' ? 0 : axe === 'z' ? Math.sin(ry) : Math.cos(ry), uy = axe === 'y' ? 1 : 0, uz = axe === 'y' ? 0 : axe === 'z' ? Math.cos(ry) : -Math.sin(ry);
+  const P = s => [x + ux * s, y + uy * s, z + uz * s], re = r * 0.85, G = [], F = [];
+  // (C : rh du côté des grandes coordonnées le long de y et de z, des petites le long de x)
+  const k = axe === 'x' ? -1 : 1;
+  G.push(teinter(C(r, re, l * 0.34, 12, c, ...P(-k * l * 0.33), axe, ry, 2), c, T.bois), teinter(C(r, r, l * 0.32, 12, c, ...P(0), axe, ry, 0), c, T.bois), teinter(C(re, r, l * 0.34, 12, c, ...P(k * l * 0.33), axe, ry, 1), c, T.bois));
+  for (const s of [-0.36, 0.36]) F.push(C(r * 0.93 + 0.008, r * 0.93 + 0.008, 0.045, 12, fer, ...P(l * s), axe, ry, 0));
+  return [G, F];
 }

@@ -272,7 +272,9 @@ export function* construireNord(K) {
     if (!table) return;
     const [x, z] = Lt.W((u0 + u1) / 2, (v0 + v1) / 2);
     H.G.push(bois(B(1.5, 0.06, 0.9, BOIS_CLAIR, x, 0.8, z), BOIS_CLAIR)); for (const [dx, dz] of [[-0.6, -0.3], [0.6, -0.3], [-0.6, 0.3], [0.6, 0.3]]) H.D.push(B(0.06, 0.74, 0.06, BOIS, x + dx, 0.42, z + dz));
-    for (const [dx, dz] of [[-0.5, -0.85], [0.5, -0.85], [-0.5, 0.85], [0.5, 0.85]]) H.D.push(B(0.42, 0.05, 0.42, ANTH, x + dx, 0.5, z + dz), B(0.42, 0.45, 0.05, ANTH, x + dx, 0.72, z + dz + Math.sign(dz) * 0.2));
+    // (01/01/2027 : les chaises à 72 cm de l'axe au lieu de 85 : le dossier de celles du fond entrait dans le mur du pavillon,
+    // une tache noire en dents de scie à son pied ; et un piètement, l'assise flottait)
+    for (const [dx, dz] of [[-0.5, -0.72], [0.5, -0.72], [-0.5, 0.72], [0.5, 0.72]]) H.D.push(B(0.42, 0.05, 0.42, ANTH, x + dx, 0.47, z + dz), B(0.42, 0.45, 0.04, ANTH, x + dx, 0.72, z + dz + Math.sign(dz) * 0.19), B(0.03, 0.45, 0.4, ANTH, x + dx - 0.19, 0.225, z + dz), B(0.03, 0.45, 0.4, ANTH, x + dx + 0.19, 0.225, z + dz));
     boite(x - 0.8, z - 0.5, x + 0.8, z + 0.5);
   };
   const abri = (Lt, u, v, c = '#7d6b55') => {

@@ -27,3 +27,5 @@ Dedans, l'extérieur est retiré de la scène. Dedans, 6 appels au téléphone.
 (27/12/2026) La pierre gravée de la cave visitée est un des indices de la galerie murée (galerie.md) : `galerie.indice('cave')`.
 
 (29/12/2026) Le tonneau est bombé (un vrai galbe) ; les volets des troglos sont en bois peint (`T.bois`).
+
+(01/01/2027) À l'ombre, les blancs sortaient lavande (b* -6 à -11) : la lumière du ciel y est réchauffée pour eux seuls (modeles.md) ; b* -1 à -6, l'écart aux voisins à l'ombre ΔE 7 à 22 (11 à 24 avant), au soleil les mêmes nombres au bit près. `MESURE=1` : les faces 4, -4 et 2 disent l'ombre. Les barriques des remises sont bombées (`futBombe`).

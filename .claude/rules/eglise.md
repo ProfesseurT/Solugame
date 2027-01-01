@@ -16,3 +16,5 @@ Ouverte à toute heure (18/12/2026, Teddy : « on peut rentrer n'importe quand d
 (18/12/2026, les scintillements) L'embrasure de l'arc de la tour 2 mm en retrait : à fleur du mur, elle scintillait sur toute la largeur du fond de la nef (3,7 % de l'image avant, 0,014 % après).
 
 (31/12/2026, l'audit) La façade éclairée ne brûle plus le portail : le voile de la tour est troué devant lui (une grille de 12 x 16, la force dans les couleurs des sommets), celui du portail baissé à 0,2. Banc `post` (le cadre du portail à 22 h, moins de 6 % de pixels brûlés).
+
+(01/01/2027) Le granit à l'ombre (faces nord, chevet) reçoit le double de la lumière du ciel, un peu réchauffée (modeles.md, `cl_gra`) : il sortait presque noir (34, 33, 35). Dehors seulement.
