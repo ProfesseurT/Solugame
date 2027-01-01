@@ -3588,7 +3588,9 @@ if (scenario === 'carnet') {
     // les 50 qu'on leur laissait ; un de plus, et la mission gagnée trouvait deux bandeaux en file)
     const f0 = S.attente; let nV = 0; for (; nV < 20000 && (S.attente || S.montre); nV++) CL.step(1);
     log.push([`les ${f0} bandeaux en file montrés un à un (${(nV / 60).toFixed(0)} s de jeu) : plus rien n'attend`, !S.attente && !S.montre]);
-    CL.versMission2(); CL.step(60); R.aller('traiter');
+    CL.versMission2(); CL.step(60);
+    for (let i = 0; i < 6000 && (S.attente || S.montre); i++) CL.step(1); // (01/01/2027 : au réveil, la fiche de l'Auberge du Moulin, « Carnet d'adresses » : son bandeau d'abord)
+    R.aller('traiter');
     for (const p of R.jour) { p.traitee = true; p.notee = true; }
     CL.step(2);
     log.push([`la mission gagnée, sa bannière à l'écran (encore ${CL.jeu.hud.tBan.toFixed(1)} s) : le bandeau du carnet attend (${S.attente} en file)`, S.niveau('traitement') === 1 && S.attente === 1 && CL.jeu.hud.tBan > 0 && !document.getElementById('carnet').classList.contains('vu')]);
@@ -7944,7 +7946,7 @@ if (scenario === 'prospects') {
       CL.versMission2(); CL.step(60 * 3);
       T.ouvrir('bureau'); const txt = q('#app').textContent; T.fermer();
       const titre = (txt.match(/Prospects rencontrés : \d+ sur \d+/) || [''])[0];
-      log.push([`au réveil d'après la tournée : la fiche au statut « ${r.statut} », « ${titre} », sa note (« ${R.fil(r)} »)`, r.statut === 'rencontre' && r.gout === 'aime' && titre === `Prospects rencontrés : ${n0 + 1} sur 13` && txt.includes('Auberge du Moulin') && txt.includes('carte d\'hiver') && !txt.includes('quelques semaines')]);
+      log.push([`au réveil d'après la tournée : la fiche au statut « ${r.statut} », « ${titre} », sa note (« ${R.fil(r)} »)`, r.statut === 'rencontre' && r.gout === 'aime' && titre === `Prospects rencontrés : ${n0 + 1} sur 13` && txt.includes('Auberge du Moulin') && txt.includes('pendant la tournée') && !txt.includes('quelques semaines')]);
       const du = Math.round(r.tRel), jour = Math.floor(J.minutes / 1440);
       log.push([`le bureau proposera de le rappeler le lendemain à 10 h (jour ${Math.floor(du / 1440)}, ${Math.floor(du % 1440 / 60)} h ${du % 60})`, Math.floor(du / 1440) === jour + 1 && du % 1440 >= 595 && du % 1440 <= 605]);
       // la relance, l'appel, la commande
@@ -19558,7 +19560,7 @@ if (scenario === 'travaux') {
       X.heure(10.5); X.aller(-83, -58.5, 2.3); X.step(40);
       const bal = T.etqBalise.vu ? T.etqBalise.el.textContent : '';
       const o = X.aller(-77.6, -55.2, 2.3); X.commencer(); X.step(10);
-      const t1 = X.dlg.innerText, lu = X.dlg.open && T.E.t === 1 && T.liste.every(W => T.E.v[W.id]), li = [...X.dlg.querySelectorAll('li[data-tv]')], rD = X.dlg.getBoundingClientRect(), gros = Math.min(...[...X.dlg.querySelectorAll('button')].map(e => e.getBoundingClientRect().height));
+      const t1 = X.dlg.innerText, lu = X.dlg.open && T.E.t === 1 && T.liste.every(W => T.E.v[W.id]), li = [...X.dlg.querySelectorAll('li[data-tv]:not([data-tv="taille"])')] /* (la fiche de la taille, sans bouton, à part : banc taille2) */, rD = X.dlg.getBoundingClientRect(), gros = Math.min(...[...X.dlg.querySelectorAll('button')].map(e => e.getBoundingClientRect().height));
       log.push([`la balise à huit mètres (« ${bal} »), « ${o} » touché : le tableau s'ouvre (${lu}), dans l'écran (${rD.width.toFixed(0)} x ${rD.height.toFixed(0)}, rien qui déborde en largeur), ses six travaux avec où, quand et où ils en sont, des boutons de ${gros.toFixed(0)} px`, /tableau des travaux · \d+ m/.test(bal) && o === 'Lire le tableau' && lu && li.length === 6 && li.every(e => /À faire/.test(e.innerText) && /Où/.test(e.innerText) && /Quand/.test(e.innerText) && e.querySelector('button')) && rD.left >= 0 && rD.right <= innerWidth && rD.top >= 0 && rD.bottom <= innerHeight && X.dlg.scrollWidth <= X.dlg.clientWidth && gros >= 40]);
       // deux travaux ajoutés à la journée (le palissage, l'ouillage), un troisième ajouté puis retiré au tableau
       X.bt('tv-ajouter:palissage'); X.bt('tv-ajouter:ouillage'); X.bt('tv-ajouter:lavage'); const mis = X.dlg.querySelector('[data-id="lavage"]').getAttribute('aria-pressed'); X.bt('tv-retirer:lavage');

@@ -2917,7 +2917,7 @@ export const RESTAURATEURS = {
       vin: 'rouge', ...VINS.rouge, demande: 3, penchant: 1, heures: [[720, 840]],
       perso: { peau: '#c5926c', cheveux: '#17120f', coiffure: 'degrade', haut: '#f4f1ea', col: '#f4f1ea', bas: '#2f2f35', tablier: '#5a6b2f' }, // (main.js : CLIENTS_3D.auberge, le même homme)
       accroche: [], presentation: [], occupe: [], aime: [], mitige: [],
-      notes: { aime: 'A goûté le rouge pendant la tournée : du fruit, pas trop de bois. Il le voit sur sa carte d\'hiver.' },
+      notes: { aime: 'A goûté le rouge pendant la tournée : il lui trouve du fruit, et pas trop de bois.' }, // (sans « carte d'hiver » : `proposer` le dit déjà, juste avant)
       proposer: 'la Cuvée du Clos, rouge, pour sa carte d\'hiver',
       appel: {
         commande: n => [...dit('Mathurin', 'Mathurin, de l\'Auberge du Moulin. Vous tombez bien : ma carte d\'hiver, je l\'ai refaite plus tôt que prévu, les habitués réclamaient le civet.', `Votre rouge est dessus. Mettez-m'en ${n} cartons, pour commencer.`)],

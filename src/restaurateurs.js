@@ -67,7 +67,7 @@ const PAS_ENCORE = [1440, 900]; // min : « pas encore », rappelé un jour plus
 const ESPACE = 90, OUVERTES = 3; // min entre deux tâches de réassort nouvelles ; ouvertes en même temps, au plus
 const INSISTE = 1440;    // min : une tâche de réassort laissée de côté, le bureau insiste (deux fois au plus)
 const GARDEES = 60;      // commandes gardées par client dans la sauvegarde, les plus récentes (nb les compte toutes)
-const PONT = 27 * 60;     // min : la fiche de l'Auberge du Moulin ouverte au réveil (7 h), le bureau propose de le rappeler le lendemain à 10 h
+const H_PONT = 10 * 60;   // min : la fiche de l'Auberge du Moulin ouverte, le bureau propose de le rappeler le lendemain à 10 h
 const REVOIR = 120;      // s : une relance pas encore vue est notifiée une seconde fois
 const CHATEAU = { 'LE RELAIS DES TOURELLES': 'tourelles', 'CAFÉ DE LA POIVRIÈRE': 'poivriere', 'CRÊPERIE DU CHÂTELET': 'chatelet' };
 const REGARD = new THREE.Vector3(), V = new THREE.Vector3();
@@ -383,13 +383,13 @@ export class Restaurateurs {
   }
 
   // (01/01/2027, l'audit ANX-10) La tournée derrière nous, l'Auberge du Moulin devient le treizième prospect, déjà rencontré :
-  // il a goûté le rouge à la mission 1 et demandé qu'on le rappelle ; le bureau le proposera le lendemain en fin de matinée
-  // (reste : compté depuis l'heure de la partie, update). Le pont vers les douze autres : la rubrique « Prospects
+  // il a goûté le rouge à la mission 1 et demandé qu'on le rappelle ; le bureau le proposera le lendemain à 10 h
+  // (l'heure de la partie est connue : main.js l'appelle après l'avoir posée). Le pont vers les douze autres : la rubrique « Prospects
   // rencontrés : 1 sur 13 » existe d'emblée. Une fois pour toutes (gardé avec les autres : sauver).
   pont() {
     const r = this.get('auberge');
     if (!r || r.statut !== 'inconnu') return false;
-    r.statut = 'rencontre'; r.gout = 'aime'; r.motif = 'degustation'; r.demande = r.F.demande; r.reste = PONT;
+    r.statut = 'rencontre'; r.gout = 'aime'; r.motif = 'degustation'; r.demande = r.F.demande; r.reste = null; r.tRel = (Math.floor(this.j.minutes / 1440) + 1) * 1440 + H_PONT;
     succes.compter('prospects');
     this.changer();
     return true;
