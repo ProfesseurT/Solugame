@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Anim } from './anim.js';
 import { OS } from './perso.js';
-import { sol } from './relief.js';
+import { sol, chaussee } from './relief.js';
 // le sol (relief.js) ; les bancs d'essai le remplacent par une pente (TERRAIN.sol)
 export const TERRAIN = { sol };
 import { angle, versAngle, borne, mix, lisse } from './outils.js';
@@ -337,6 +337,18 @@ export function auPassage(pos) {
   if (d < 0.05) { const l = Math.sqrt(l2); dx = ez / l; dz = -ex / l; G.nx = dx; G.nz = dz; } else { G.nx = dx / d; G.nz = dz / d; }
   return d;
 }
+// L'écartement entre passants (01/01/2027, audit CPT-3 : ils suivaient leurs lignes sans se voir et se traversaient sur les
+// trottoirs, une à deux fois par demi-heure et par quartier). Tous les passants (ceux du bourg, les habitants, les
+// touristes, les Varennes : tout ce qui est un Passant) sont dans PASSANTS ; celui qui marche vers sa cible regarde dix
+// fois par seconde le plus proche devant lui à moins de R_ECART (ou tout contre lui), et fait un pas de côté en marchant
+// (gx, gz : ajoutés à sa direction comme ex, ez de rencontres.js, donc tenus par ses collisions : jamais dans un mur) ;
+// derrière quelqu'un qui va dans le même sens, il ralentit (glent). Face à face, chacun prend sa droite. Du côté où le
+// sol descend (le bord d'un trottoir) ou devient chaussée (roule), pas d'écart : personne n'y descend pour croiser. Rien d'alloué ; le
+// coût : un tour de PASSANTS (deux comparaisons chacun) par marcheur et par dixième de seconde.
+const PASSANTS = [], R_ECART = 1.3;
+// là où l'on roule : la départementale (sa chaussée au ras des trottoirs du bourg) et les chaussées d'enrobé (relief.js)
+const roule = (x, z, y) => (z > 6.5 && z < 13.5 && x > -262 && x < 395) || chaussee(x, z, y) === 'asphalte';
+export const ECART = { actif: true, bord: true, n: 0 }; // (les bancs : actif faux, ou bord faux (on descend sur la chaussée), remet un défaut ; n : les pas de côté décidés)
 export class Passant {
   constructor(modele, zone, rnd) {
     this.p = new Pieton(modele); this.zone = zone; this.rnd = rnd;
@@ -348,6 +360,8 @@ export class Passant {
     this.ecrase = 0; // mode WTF : aplati par un véhicule, secondes qui restent avant d'être tout à fait relevé
     // les rencontres (rencontres.js) : on s'écarte de qui vient en face sur le trottoir (ex, ez : de côté), on ralentit (lent)
     this.ex = 0; this.ez = 0; this.lent = 1;
+    this.gx = 0; this.gz = 0; this.glent = 1; this.no = PASSANTS.length; this.tG = (this.no % 6) / 60; // (l'écartement entre passants : plus haut)
+    PASSANTS.push(this);
     this.tGare = 0; this.tBord = 0; // (le passage d'un porteur : PASSAGE)
     this.cri = null; // son étiquette « Hé ! » (main.js)
     // ses heures dehors (main.js : le bourg dort la nuit ; minutes du jour), présent ou rentré ; fin : un conducteur qui nous
@@ -356,6 +370,32 @@ export class Passant {
     this.nouvelleCible();
     this.p.placer(this.cible.x, this.cible.z, rnd() * 6.28);
     this.nouvelleCible();
+  }
+  // qui est devant, tout près ? (l'écartement entre passants, plus haut) : pose gx, gz (le pas de côté) et glent
+  ecartement() {
+    const p = this.p, x = p.pos.x, z = p.pos.z, y = p.pos.y, ux = Math.sin(p.h), uz = Math.cos(p.h);
+    let qui = null, bd = R_ECART;
+    this.gx = this.gz = 0; this.glent = 1;
+    if (!ECART.actif) return;
+    for (let i = 0; i < PASSANTS.length; i++) {
+      const q = PASSANTS[i], o = q.p.pos, ex = o.x - x;
+      if (ex > bd || ex < -bd) continue;
+      const ez = o.z - z;
+      if (ez > bd || ez < -bd || q === this) continue;
+      const g = q.p.m.groupe;
+      if (!g.visible || !g.parent || q.p.assis || q.ecrase > 0 || !q.present || Math.abs(o.y - y) > 1) continue;
+      const d = Math.hypot(ex, ez);
+      if (d >= bd || (d > 0.5 && ex * ux + ez * uz < 0.2 * d)) continue; // (devant soi, ou tout contre)
+      bd = d; qui = q;
+    }
+    if (!qui) return;
+    const o = qui.p.pos, ex = o.x - x, ez = o.z - z, cote = ez * ux - ex * uz, devant = ex * ux + ez * uz; // (cote > 0 : il est à droite)
+    const face = ux * Math.sin(qui.p.h) + uz * Math.cos(qui.p.h), marche = Math.abs(qui.p.v) > 0.2;
+    // de quel côté : à l'opposé de lui ; dans l'axe, face à face chacun sa droite, sinon l'un à droite et l'autre à gauche
+    const s = cote > 0.08 ? -1 : cote < -0.08 ? 1 : marche && face < -0.3 ? 1 : this.no < qui.no ? 1 : -1, rx = -uz * s, rz = ux * s;
+    if (!ECART.bord || (TERRAIN.sol(x + rx * 0.7, z + rz * 0.7, y + 0.5) >= y - 0.05 && (!roule(x + rx * 0.7, z + rz * 0.7, y) || roule(x, z, y)))) { const k = 0.25 + 0.6 * (1 - bd / R_ECART); this.gx = rx * k; this.gz = rz * k; ECART.n++; }
+    // derrière quelqu'un qui va dans le même sens : on ne lui marche pas sur les talons
+    if (marche && face > 0.3 && devant > 0 && bd < 0.9) this.glent = Math.max(0.4, bd / 0.9);
   }
   nouvelleCible() {
     const z = this.zone, r = this.rnd;
@@ -447,6 +487,10 @@ export class Passant {
         dx /= d; dz /= d; f = 1; vit = Math.min(this.allure, 0.35 + d * 0.9) * this.lent;
         // (quelqu'un en face : un pas de côté en marchant, rencontres.js)
         if (this.ex !== 0 || this.ez !== 0) { dx += this.ex; dz += this.ez; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
+        // (un autre passant devant, tout près : un pas de côté, ou l'on ralentit derrière lui ; ecartement)
+        if ((this.tG -= dt) <= 0) { this.tG = 0.1; this.ecartement(); }
+        if (this.gx !== 0 || this.gz !== 0) { dx += this.gx; dz += this.gz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
+        vit *= this.glent;
         // (au bord du passage d'un porteur : on attend qu'il ait fini, ou l'on s'en va ailleurs)
         if (dP < PASSAGE_L + 0.6 && dx * PASSAGE.nx + dz * PASSAGE.nz < 0.15) { dx = dz = 0; f = 0; if ((this.tBord += dt) > 4) { this.tBord = 0; this.nouvelleCible(); } }
       }

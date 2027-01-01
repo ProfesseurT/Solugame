@@ -5994,7 +5994,8 @@ if (scenario === 'rencontres') {
   // court ; un habitant garde son prénom et ses mots ; deux passants qui causent ; les réactions (un coup de frein, le
   // trottoir, une poubelle, un saut) ; jamais deux bulles ni une bulle et une étiquette l'une sur l'autre ; la nuit ; le
   // mode WTF ; un verre servi ; le budget (jamais plus de six regards, rien loin) ; le coût ; captures.
-  // DEFAUT=budget (le budget levé) ou DEFAUT=bulles (les bulles laissées se couvrir) : un défaut remis, le banc le voit.
+  // DEFAUT=budget (le budget levé), DEFAUT=bulles (les bulles laissées se couvrir) DEFAUT=ecart (les passants qui se
+   // traversent) ou DEFAUT=chaussee (ils descendent sur la chaussée pour croiser) : un défaut remis, le banc le voit.
   const DEFAUT = process.env.DEFAUT || '';
   const r = await ev(async DEFAUT => {
     const log = [], J = CL.jeu, R = CL.rencontres, T = R.T, j = () => CL.joueur;
@@ -6099,7 +6100,7 @@ if (scenario === 'rencontres') {
       poser(g0, 104, -52, 0); devant(g0, 2.1, 10);
       R.rnd = () => 0.5;
       const sNeige = sujetDe(fA, () => { CL.meteo.forcer('neige'); CL.step(30); });
-      const para = (() => { for (const g of G()) { const f = g.p.rc; if (f) { f.actif = false; } } CL.step(20); return G().filter(g => g.p.tient === 2).length; })();
+      const para = (() => { G().slice(1, 12).forEach((g, i) => { if (g !== g0) poser(g, 98 + i * 1.1, -56, 0); }); /* (01/01/2027 : le banc pose lui-même des passants près de lui ; il comptait sur ceux qui passaient là, un seul ce jour-là) */ for (const g of G()) { const f = g.p.rc; if (f) { f.actif = false; } } CL.step(20); return G().filter(g => g.p.tient === 2).length; })();
       CL.meteo.forcer('givre'); a(1, 8, 45); CL.step(30); const sGivre = sujetDe(fA, () => {});
       CL.meteo.forcer('beau'); CL.step(10);
       const sSoir = sujetDe(fA, () => a(1, 18, 10)), sMesse = sujetDe(fA, () => a(5, 10, 20)), sEcole = sujetDe(fA, () => a(2, 16, 30));
@@ -6287,6 +6288,20 @@ if (scenario === 'rencontres') {
         const P = (coupe) => { R.coupe = coupe; CL.profil(20); let s = 0; for (let k = 0; k < 3; k++) s += CL.profil(120).jeu; return s / 3; };
         const sans = P(true), avec = P(false);
         log.push([`le coût : ${(ms * 1000).toFixed(1)} µs par image pour les rencontres (la place pleine, ${R.nV} voisins) ; le jeu, sans : ${sans.toFixed(2)} ms, avec : ${avec.toFixed(2)} ms par image`, ms < 0.08]); }
+      // (01/01/2027, audit CPT-3) l'écartement entre passants (pieton.js : ecartement) : deux passants face à face sur la même
+      // ligne prennent chacun leur droite ; un pressé derrière un lent ne lui passe pas au travers ; sur un trottoir, celui
+      // dont la droite est la chaussée n'y descend pas. DEFAUT=ecart : sans écartement, ils se traversent.
+      { if (DEFAUT === 'ecart') CL.ECART.actif = false; if (DEFAUT === 'chaussee') CL.ECART.bord = false;
+        calme(); a(0, 11); CL.teleporter(104, -40, Math.PI); CL.step(10); R.coupe = true;
+        const L = G(), A = L[1], B = L[2], sol = CL.relief.sol, e0 = CL.ECART.n;
+        const essai = (xa, xb, z, ha, hb, va, vb, n) => { L.slice(3).forEach((g, i) => poser(g, 79 + i * 0.9, -61, 0)); poser(A, xa, z, ha, true); poser(B, xb, z, hb, true); A.allure = va; B.allure = vb; let d = 9, zmin = 99;
+          for (let i = 0; i < n; i++) { CL.step(1); d = Math.min(d, Math.hypot(A.p.pos.x - B.p.pos.x, A.p.pos.z - B.p.pos.z)); zmin = Math.min(zmin, A.p.pos.z, B.p.pos.z); } return { d, zmin, passe: A.p.pos.x - B.p.pos.x }; };
+        const face = essai(100, 108, -47, Math.PI / 2, -Math.PI / 2, 1.2, 1.2, 420), suit = essai(100, 101.6, -49, Math.PI / 2, Math.PI / 2, 2.1, 0.8, 420);
+        log.push([`entre passants : face à face sur la même ligne, ils se croisent sans se traverser (au plus près ${face.d.toFixed(2)} m, croisés : ${face.passe > 1}) ; le pressé derrière le lent (au plus près ${suit.d.toFixed(2)} m) ; ${CL.ECART.n - e0} pas de côté`, face.d > 0.42 && face.passe > 1 && suit.d > 0.42]);
+        // le trottoir sud de la départementale (z de 13,5 à 17,5, la chaussée au nord) : celui qui va vers l'ouest a la chaussée à sa droite
+        const tr = essai(96, 104, 13.7, Math.PI / 2, -Math.PI / 2, 1.2, 1.2, 420);
+        log.push([`sur le trottoir, à 20 cm de la chaussée, personne ne s'en approche pour croiser (au plus au nord z = ${tr.zmin.toFixed(2)}, partis de 13,7, le bord à 13,5 ; au plus près ${tr.d.toFixed(2)} m)`, tr.zmin > 13.62]);
+        CL.ECART.actif = CL.ECART.bord = true; R.coupe = false; }
       calme(); a(1, 10, 30);
     } catch (e) { log.push(['le banc a planté : ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' '), false]); }
     return { log };
