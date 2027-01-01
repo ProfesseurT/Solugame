@@ -52,3 +52,5 @@ Les habitants de la levée : Barnabé, Radegonde, Mahaut (des prénoms encore li
 (27/12/2026) Le terrain raide de la falaise est ouvert de x = -0,7 à 6,7, derrière la roche dessinée : le portail des Caves du domaine (souterrain.md).
 
 (31/12/2026, l'audit) Le promeneur du trottoir des maisons marche au large des barriques du Relais (sa bande : de 2,75 à 2,45 m de l'axe ; à 3,5, il butait dessus toute la journée) ; les deux barriques sont bombées (deux troncs de cône, quatre cercles). Banc `loire` : personne ne marche sur place dix secondes, la bande du promeneur ne touche aucune boîte.
+
+(01/01/2027) Les façades nord (côté jardin), sombres et verdâtres à 11 h : corrigé dans le shader commun (modeles.md : le rebond du sol, le voile vert de `cl_murVieux`).
