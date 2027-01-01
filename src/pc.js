@@ -46,6 +46,7 @@ const cle = c => c.hors ? c.numero : c.id;
 const hl = n => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' hL';
 const VUES = ['accueil', 'factures', 'commandes', 'drm']; // les écrans où l'on agit ; les autres disent ce qu'ils font
 const NOMS = { vitisoft: 'Vitisoft', bureau: 'Le bureau', viticode: 'Viticode', phyto: 'Soluphyto', brevo: 'Brevo', gamma: HX.dae.nom };
+const COLLEE = '.vs-main > .vs-consigne, .bv-main > .bv-consigne, .gm-main > .gm-consigne'; // (la consigne collée en haut d'une fenêtre : repliable)
 const NAVIGATEUR = ['bureau', 'viticode', 'phyto']; // (les fenêtres du navigateur : les écrans du téléphone ; Brevo aussi, à part)
 // l'icône de Vitisoft : le O du logo, un cercle ouvert en haut ; Brevo : une enveloppe (son logo n'est pas imité)
 const ICONES = { vitisoft: `<img src="${ICONE_VITISOFT}" alt="" draggable="false">`, bureau: IC.bureau, viticode: IC.viticode, phyto: IC.phyto,
@@ -91,6 +92,9 @@ export class PC {
     // un message de l'ordinateur (un refus, un envoi fait), par-dessus l'écran redessiné
     this.elToast = document.createElement('p'); this.elToast.className = 'pc-toast'; this.elToast.setAttribute('role', 'status'); this.el.querySelector('.moniteur').appendChild(this.elToast);
     this.el.addEventListener('click', e => {
+      // (01/01/2027) la consigne collée en haut de Vitisoft, de Brevo, de Gamma : un toucher la replie sur une ligne, un autre la rouvre
+      const cs = e.target.closest(COLLEE);
+      if (cs) { this.pli = this.pli === cs.textContent ? '' : cs.textContent; cs.classList.toggle('plie', !!this.pli); return; }
       const b = e.target.closest('[data-a]');
       if (!b || b.disabled) return;
       e.preventDefault(); son.jouer('tap');
@@ -915,6 +919,7 @@ export class PC {
     const gamma = this.gmIcone ? icone('gamma') : ''; // (mission 3 : le DAE des palox)
     $('pc-ecran').innerHTML = `<div class="pc-bureau"><div class="pc-icones">${icone('vitisoft')}${icone('bureau')}${icone('viticode')}${icone('phyto')}${gamma}${brevo}</div>${this.penseBete(m)}${fen}
       <footer class="pc-barre"><button class="pc-lever" data-a="quitter">Se lever</button><div class="pc-taches">${taches}</div>${pied}</footer></div>`;
+    { const cs = this.el.querySelector(COLLEE); if (cs && this.pli) { if (this.pli === cs.textContent) cs.classList.add('plie'); else this.pli = ''; } } // (repliée : elle le reste tant qu'elle dit la même chose)
     const garder = (s, v) => { const e = this.el.querySelector(s); if (e) e.scrollTop = v; };
     garder('.vs-menu', menu);
     if (this.derniereVue === this.vue) garder('.vs-main', main);

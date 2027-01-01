@@ -670,6 +670,9 @@ if (scenario === 'accueil') {
   await new Promise(r => setTimeout(r, 2400));
   await page.waitForFunction(() => !document.querySelector('#jouer').classList.contains('charge'), { timeout: 40000 }); // (prêt : la mesure de la carte graphique finie)
   await capture('accueil');
+  // (01/01/2027) le lien Soluphyto s'allume après le premier dessin (main.js) : sa place est gardée, l'accueil ne se décale pas
+  { const d = await ev(() => { const a = document.querySelector('#acc-prevente'), j = document.querySelector('#jouer'), y = () => Math.round(j.getBoundingClientRect().top); a.hidden = true; const sans = y(); a.hidden = false; return { sans, avec: y(), vu: getComputedStyle(a).visibility }; });
+    ok(d.sans === d.avec && d.vu === 'visible', `le lien Soluphyto qui apparaît ne décale pas l'accueil (« Jouer » à ${d.sans} px sans lui, ${d.avec} px avec)`); }
   const v = await ev(() => {
     const q = s => document.querySelector(s), A = q('#accueil'), R = e => e.getBoundingClientRect(), css = getComputedStyle(document.documentElement);
     const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
@@ -12580,6 +12583,10 @@ if (scenario === 'portesordi') {
     CLIC('[data-a="vue:clients"]');
     CLIC('[data-a="vue:accueil"]');
     log.push(['ailleurs dans Vitisoft : la consigne dit le menu, « Clients / contacts » mis en évidence', Q('.vs-consigne').textContent.includes('Clients / contacts') && GUIDE().includes('vue:clients')]);
+    // (01/01/2027) la consigne collée se replie d'un toucher, le reste tant qu'elle dit la même chose, se rouvre d'un toucher
+    { const c = () => Q('.vs-main > .vs-consigne'), h0 = c().getBoundingClientRect().height, t0 = c().textContent; c().click(); const plie = c().classList.contains('plie'), h1 = c().getBoundingClientRect().height;
+      pc.afficher(); const garde = c().classList.contains('plie') && c().textContent === t0; c().click(); const rouvert = !c().classList.contains('plie');
+      log.push([`la consigne collée se replie d'un toucher (${Math.round(h0)} px, puis ${Math.round(h1)} px), le reste quand l'écran se redessine, se rouvre d'un toucher`, plie && h1 <= h0 && h1 < 40 && garde && rouvert]); }
     CLIC('[data-a="vue:clients"]');
     const c0 = P4.compte;
     CLIC('[data-a="po-rechercher"]');

@@ -658,6 +658,10 @@ button.ap-ret::after{content:"";position:absolute;inset:-5px}
 .vs-menu button.guide{background:#6b4a2f;outline-offset:-2px!important}
 .consigne.vs-consigne,.consigne.bv-consigne{max-width:760px}
 .vs-main>.vs-consigne,.bv-main>.bv-consigne{position:sticky;top:0;z-index:2;box-shadow:0 3px 10px rgba(0,0,0,.28)} /* (toujours lisible quand on fait défiler) */
+/* (01/01/2027) la consigne collée se replie d'un toucher (pc.js : une ligne, le reste de l'écran rendu) et se rouvre de même ; une nouvelle consigne revient dépliée */
+.vs-main>.vs-consigne,.bv-main>.bv-consigne,.gm-main>.gm-consigne{cursor:pointer}
+.consigne.plie{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:30px;opacity:.94}
+.consigne.plie::after{content:"";position:absolute;right:11px;top:50%;width:7px;height:7px;margin-top:-6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);opacity:.6}
 .vs-tu.bleu{background:#2a80b9}
 /* Vitisoft : la recherche multi-critères, la sélection, le courrier, les statistiques */
 .po-boite{margin:0 0 10px;background:#fff;border:1px solid #cdd5db}
@@ -1076,7 +1080,9 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
 #accueil:not([data-m=portes]) :is(#mi-caisse,#mi-rec){display:none}
 .acc-pied{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;gap:0 18px;justify-content:center;align-items:center}
 .version{margin:0;font:400 14px/1.35 var(--ui);text-wrap:balance} .version:empty{display:none}
-.version a{position:relative;color:#fff;font-weight:600;text-underline-offset:3px} .version a::after{content:"";position:absolute;inset:-20px 0 -10px}
+.version a{position:relative;color:#fff;font-weight:600;text-underline-offset:3px}
+/* (01/01/2027) le lien Soluphyto garde sa place avant que le jeu ne l'allume (main.js) : l'accueil ne se décale plus quand il apparaît */
+#acc-prevente[hidden]{display:inline!important;visibility:hidden} .version a::after{content:"";position:absolute;inset:-20px 0 -10px}
 /* « Un jeu de l'équipe Solumatic » : la signature, qui ouvre « À propos » (31/12/2026 : visible au téléphone aussi) */
 .version .lien{min-height:44px;border:0;background:none;padding:0 8px;color:#fff;font:600 14px/1.35 var(--ui);text-decoration:underline;text-underline-offset:3px}
 /* le tableau des travaux du chai (travaux.js) : une grande pièce, une fiche par travail, posée dans un creux */
@@ -1383,7 +1389,7 @@ ol.missions li+li::before{content:"";position:absolute;left:-1px;top:12px;bottom
       <div class="acc-pied">
         <p class="version" id="acc-carnet"></p>
         <p class="version" id="acc-travaux"></p>
-        <p class="version prev"><a id="acc-prevente" target="_blank" rel="noopener" hidden></a></p>
+        <p class="version prev"><a id="acc-prevente" target="_blank" rel="noopener" hidden>Le registre phyto est numérique depuis le 1er janvier 2027.</a></p>
         <p class="version prev"><button id="acc-apropos" class="lien">Un jeu de l'équipe Solumatic</button></p>
       </div>
     </div>
