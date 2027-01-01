@@ -829,7 +829,8 @@ float cl_motif(float pas) { return 1.0 - smoothstep(0.2 * pas, 0.7 * pas, cl_fw)
 ${GLSL_EGLISE}
 // Les vieux murs (tuffeau, moellons, enduit à la chaux) : au pied, l'humidité qui remonte (plus sombre et un peu verte, sa
 // lisière irrégulière, juste au-dessus un liseré de salpêtre blanchâtre) ; tournés au nord (vers -z), un voile vert
-// d'algues, surtout en bas. hy : la hauteur au-dessus du sol (cl_hy).
+// d'algues, en bas (01/01/2027 : il montait jusqu'au toit, à 35 % de sa force, et toute la façade nord sortait verdâtre ;
+// il s'efface vers 2,8 m, moins sombre et moins jaune). hy : la hauteur au-dessus du sol (cl_hy).
 vec3 cl_murVieux(vec3 col, vec2 uv, vec3 nW, float f, float g, float hy) {
   if (hy > 1.6 && nW.z > -0.15) return col;
   float lis = 0.3 + 0.36 * g + 0.14 * sin(uv.x * 2.3 + g * 6.0) + 0.06 * sin(uv.x * 7.1);
@@ -837,8 +838,8 @@ vec3 cl_murVieux(vec3 col, vec2 uv, vec3 nW, float f, float g, float hy) {
   float sel = smoothstep(lis - 0.02, lis + 0.03, hy) * (1.0 - smoothstep(lis + 0.03, lis + 0.13, hy)) * smoothstep(0.45, 0.62, f);
   col = mix(col, col * vec3(0.7, 0.73, 0.66), hu * 0.85);
   col = mix(col, ${LIN('#ebe8de')}, sel * 0.25 * cl_motif(0.1));
-  float nord = smoothstep(0.15, 0.8, -nW.z) * smoothstep(0.45, 0.7, g * 0.75 + f * 0.25) * (1.0 - 0.65 * smoothstep(0.5, 4.0, hy));
-  return mix(col, col * vec3(0.8, 0.88, 0.71), nord * 0.65);
+  float nord = smoothstep(0.15, 0.8, -nW.z) * smoothstep(0.45, 0.7, g * 0.75 + f * 0.25) * (1.0 - 0.88 * smoothstep(0.4, 2.8, hy));
+  return mix(col, col * vec3(0.86, 0.9, 0.78), nord * 0.65);
 }
 #ifdef CL_ROCHE
 #endif
@@ -1565,6 +1566,10 @@ vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   else if (m == 10 || m == 19) { kn = 0.42; kg = 0.2; }
   else if (m == 3 || m == 20) { kn = 0.1; kg = 0.1; }
   if (kn == 0.0) return col;
+  // (01/01/2027) un chemin de gravier (son type porte la distance à son axe, CHEMIN) : la neige tient sur ses bords comme
+  // sur l'herbe qui le longe, le passage la défait au milieu (avant, la plaque nue s'arrêtait net au bord du chemin, un
+  // rectangle brun dans le pré blanc, vu sur l'allée du domaine au format téléphone)
+  if (vMat > ${CHEMIN.min.toFixed(1)} && vMat < 249.5) kn = mix(kn, 1.0, smoothstep(0.5, 1.7, abs(vMat - mix(${CHEMIN.allee.toFixed(1)}, ${CHEMIN.champs.toFixed(1)}, step(${((CHEMIN.allee + CHEMIN.champs) / 2).toFixed(1)}, vMat))) / ${CHEMIN.k.toFixed(1)}));
   // (01/01/2027) le terrain a des normales lissées : la normale de ses grandes facettes, autour du seuil, sortait la
   // colline en triangles gris et blancs
   vec3 nW = (uCl.x > 0.5 || dot(cl_nS, cl_nS) < 0.01) ? normaleMonde() : normalize((vec4(cl_nS, 0.0) * viewMatrix).xyz) * ((uCl.w > 0.5 && !gl_FrontFacing) ? -1.0 : 1.0);
@@ -1724,10 +1729,18 @@ vec3 nonPerturbedNormal = normal;
 // Le granit de l'église (type 31), sombre, sortait presque noir sur ses faces nord et au chevet : à l'ombre, il reçoit
 // davantage du ciel (ses assises et son grain se lisent), un peu réchauffé.
 bool cl_gra = vMat > 30.5 && vMat < 31.5;
+float cl_omb = 1.0 - smoothstep( 0.0, 0.2, dot( reflectedLight.directDiffuse, vec3( 0.333 ) ) / max( dot( diffuseColor.rgb, vec3( 0.333 ) ), 0.05 ) );
+// (01/01/2027) Le rebond du sol : une façade à l'ombre (les façades nord de la Levée, à 11 h) ne recevait que le bleu du
+// ciel, et sortait sombre et gris-vert à côté du pignon au soleil. Ce qui est debout, dehors, de jour, là où le soleil ne
+// donne pas, reçoit en plus la lumière chaude que renvoient le sol et les murs d'en face (les maisons blanches : autant,
+// sans teinte ; le granit a déjà la sienne) ; rien au soleil, rien la nuit, rien dedans.
+vec3 cl_reb = vec3( 0.62, 0.5, 0.34 );
 if ( cl_gra || ( ( ( vMat > 0.5 && vMat < 1.5 ) || ( vMat > 29.5 && vMat < 30.5 ) ) && vColor.r > 0.7 && vColor.b > vColor.r * 1.035 ) ) {
-  float cl_so = dot( reflectedLight.directDiffuse, vec3( 0.333 ) ) / max( dot( diffuseColor.rgb, vec3( 0.333 ) ), 0.05 );
-  irradiance *= mix( cl_gra ? mix( vec3( 1.0 ), vec3( 2.0, 1.86, 1.66 ), cl_ton ) : vec3( 1.09, 1.015, 0.905 ), vec3( 1.0 ), smoothstep( 0.0, 0.2, cl_so ) );
+  irradiance *= mix( vec3( 1.0 ), cl_gra ? mix( vec3( 1.0 ), vec3( 2.0, 1.86, 1.66 ), cl_ton ) : vec3( 1.09, 1.015, 0.905 ), cl_omb );
+  cl_reb = cl_gra ? vec3( 0.0 ) : vec3( 0.5 );
 }
+vec3 cl_nr = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;
+irradiance *= 1.0 + cl_reb * ( cl_omb * ( 1.0 - cl_nr.y * cl_nr.y ) * cl_ton * ( 1.0 - uNuit ) );
 #if CL_NIVEAU > 1
 if ( uPano > 0.5 ) {
   vec3 cl_nc = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;

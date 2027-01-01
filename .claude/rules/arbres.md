@@ -16,3 +16,5 @@ Planté par monde.js `planter` (les tirages au sort de chaque arbre d'avant refa
 Les persistants restent verts (pins, ifs, buis, haies).
 
 (24/12/2026) Les enveloppes de brindilles blanchissent avec le givre et la neige (`uGivre`, `uNeige`, meteo.js), un peu plus fournies.
+
+(01/01/2027) Le cèdre : son premier étage de rameaux à 4,5 m (2,5 avant), les suivants resserrés (tous les 0,53 m), la cime à la même hauteur, le tronc qui se divise vers 4,5 m. À pied sous celui du parking du domaine, la caméra (à 3 m) entrait dans ses deux premiers plateaux (« une haie à côté des voitures garées »).

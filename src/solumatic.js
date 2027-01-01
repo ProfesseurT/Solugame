@@ -305,12 +305,9 @@ function peindre(c) {
       degrade(x, hz, w, y + h - hz, '#8d9968', HERBE);
       tuile(() => { c.fillStyle = '#5f6a4c'; for (let u = 0; u < VUE.M; u += 0.5) { c.beginPath(); c.ellipse(x + u * k, hz + 3, 0.42 * k, 3.5 + (u * 7 % 3), 0, 0, 7); c.fill(); } });
       // les arbres nus plantés de l'autre côté de la route (chacun son tirage, le même aux trois passes)
-      const arbre = (u, ht, graine_) => tuile(() => {
-        const ra = hasard(graine_); c.strokeStyle = '#4b4037'; c.lineCap = 'round';
-        const br = (bx, by, a, l, ep, n) => { const ex = bx + Math.sin(a) * l, ey = by - Math.cos(a) * l; c.lineWidth = ep; c.beginPath(); c.moveTo(bx, by); c.lineTo(ex, ey); c.stroke(); if (n > 0) for (let i = 0, nb = ra() < 0.35 ? 3 : 2; i < nb; i++) br(ex, ey, a * 0.75 + (i - (nb - 1) / 2) * 0.62 + (ra() - 0.5) * 0.5, l * (0.6 + ra() * 0.18), Math.max(0.8, ep * 0.6), n - 1); };
-        br(x + u * k, Y(0) + 2, (ra() - 0.5) * 0.08, ht * 0.36 * k, ht * 1.25, 5);
-      });
-      arbre(3.0, 6.0, 11); arbre(9.6, 5.2, 23); arbre(16.4, 6.3, 37);
+      // (leurs branches : ramureVue, qui sert aussi à y poser la neige, vueDehors)
+      c.strokeStyle = '#4b4037'; c.lineCap = 'round';
+      for (const [u, ht, graine_] of ARBRES_VUE) tuile(() => ramureVue(u, ht, graine_, (u0, m0, u1, m1, ep) => { c.lineWidth = ep; c.beginPath(); c.moveTo(x + u0 * k, Y(m0)); c.lineTo(x + u1 * k, Y(m1)); c.stroke(); }));
       // un lampadaire par bande (la nuit, sa lanterne s'allume : le maillage de la vue de nuit)
       { const u = VUE.LAMPE; R(x + u * k - 1.5, Y(5.2), 3, 5.2 * k + 2, '#6a6f76'); R(x + (u - 0.75) * k, Y(5.2), 0.75 * k, 2.5, '#6a6f76'); R(x + (u - 1.0) * k, Y(5.24), 0.52 * k, 4.5, '#4a4f58'); }
       // la clôture de panneaux rigides : les poteaux, les fils
@@ -578,6 +575,16 @@ export function plaqueEntree(c, W, H) {
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2b2d31'; c.font = 'bold 30px Arial, sans-serif'; c.fillText(TXT.plaque[0], W / 2, H * 0.56);
   c.fillStyle = ORANGE; c.fillRect(0, H - 50, W, 50); c.fillStyle = '#ffffff'; c.font = 'bold 26px Arial, sans-serif'; c.fillText(TXT.plaque[1], W / 2, H - 25);
 }
+// Les arbres nus peints dans la vue : [place dans la bande (m), hauteur, graine] ; ramureVue(u, ht, graine, trait) donne ses
+// branches une à une, trait(u0, m0, u1, m1, ep) : de (u0, m0) à (u1, m1), en mètres le long de la bande et en hauteur,
+// ep l'épaisseur en pixels de la texture (32 par mètre). Le même tirage pour la peinture et pour la neige.
+const ARBRES_VUE = [[3.0, 6.0, 11], [9.6, 5.2, 23], [16.4, 6.3, 37]];
+const AUTOS_VUE = [[3, 0, 0.1], [6, 1, -0.15], [8, 2, 0.05]]; // (les voitures du parking du sud : [place, couleur, décalage])
+function ramureVue(u, ht, graine_, trait) {
+  const ra = hasard(graine_);
+  const br = (bu, bm, a, l, ep, n) => { const eu = bu + Math.sin(a) * l, em = bm + Math.cos(a) * l; trait(bu, bm, eu, em, ep, a); if (n > 0) for (let i = 0, nb = ra() < 0.35 ? 3 : 2; i < nb; i++) br(eu, em, a * 0.75 + (i - (nb - 1) / 2) * 0.62 + (ra() - 0.5) * 0.5, l * (0.6 + ra() * 0.18), Math.max(0.8, ep * 0.6), n - 1); };
+  br(u, -2 / 32, (ra() - 0.5) * 0.08, ht * 0.36, ht * 1.25, 5);
+}
 /* (01/01/2027) La vue par les fenêtres (VUE) : deux maillages dans la texture des écrans, de la même sorte de matière qu'eux
    (aucun programme de plus), montrés seulement quand on est dedans. Le premier : les quatre pans du décor peint, le ciel
    au-dessus, le sol en aplats (le trottoir, la route du tour, le pré ; au sud le parking, ses places, trois voitures) ; sa
@@ -623,7 +630,7 @@ function vueDehors(tex) {
   const teinter = (g, f) => { const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) { const [u, v] = nuance(typeof f === 'function' ? f(k >> 2) : f); uv.setXY(k, u, v); } G.push(g); };
   const zp = z1 + 8.4;
   for (let x = x0 + 1.5; x < x1 - 1; x += 2.5) teinter(new THREE.PlaneGeometry(0.1, 5).rotateX(-Math.PI / 2).translate(x, Y_SOL + 0.008, zp), NU.blanc);
-  [[3, 0, 0.1], [6, 1, -0.15], [8, 2, 0.05]].forEach(([place, coul, dz]) => {
+  AUTOS_VUE.forEach(([place, coul, dz]) => {
     const cx = x0 + 1.5 + (place + 0.5) * 2.5, cz = zp + dz, k0 = NU.autos[coul], caisse = f => (f === 2 || f === 1 || f === 4 ? k0 : k0 + 1);
     teinter(new THREE.BoxGeometry(1.76, 0.62, 4.25).translate(cx, 0.61, cz), caisse); teinter(new THREE.BoxGeometry(1.6, 0.52, 2.2).translate(cx, 1.18, cz + 0.35), caisse);
     for (const s_ of [-1, 1]) { teinter(new THREE.BoxGeometry(0.02, 0.36, 1.9).translate(cx + s_ * 0.8, 1.2, cz + 0.35), NU.vitre); teinter(new THREE.BoxGeometry(1.42, 0.36, 0.02).translate(cx, 1.2, cz + 0.35 + s_ * 1.1), NU.vitre); }
@@ -636,10 +643,23 @@ function vueDehors(tex) {
   // murs, puis juste devant la bande), le lointain s'efface deux fois plus que le parking.
   const NEI = [], BRU = [], bl = nuance(NU.blanc), U4 = [bl, bl, bl, bl], HZ = 1.55;
   for (const [a, b] of [[0.2, D]]) { plat(NEI, x0 - D, z1 + a, x1 + D, z1 + b, Y_SOL + 0.014, bl); plat(NEI, x0 - D, z0 - b, x1 + D, z0 - a, Y_SOL + 0.014, bl); plat(NEI, x1 + a, z0 - 0.2, x1 + b, z1 + 0.2, Y_SOL + 0.014, bl); plat(NEI, x0 - b, z0 - 0.2, x0 - a, z1 + 0.2, Y_SOL + 0.014, bl); }
-  for (const [[sx, sz], [dx, dz], Lg, n] of PANS) {
+  for (const [[sx, sz], [dx, dz], Lg, n, ph] of PANS) {
     const pt = (s, y, r) => [sx + dx * s + n[0] * r, y, sz + dz * s + n[2] * r];
     q4(NEI, [pt(0, VUE.Y0, 0.06), pt(Lg, VUE.Y0, 0.06), pt(0, HZ, 0.06), pt(Lg, HZ, 0.06)], U4, n);
+    // (01/01/2027) la neige sur les branches des arbres peints : un liseré blanc posé sur le dessus de chaque branche
+    // qui penche (ramureVue : le tirage de la peinture), à chaque répétition de la bande
+    for (let s0 = -ph * VUE.M; s0 < Lg; s0 += VUE.M) for (const [ua, ht, graine_] of ARBRES_VUE) ramureVue(ua, ht, graine_, (u0, m0, u1, m1, ep, a) => {
+      const e = ep / 32, si = Math.abs(Math.sin(a));
+      if (ep < 0.95 || si < 0.3 || s0 + Math.min(u0, u1) < 0 || s0 + Math.max(u0, u1) > Lg) return;
+      const h0 = e * 0.2, h1 = e * 0.2 + Math.max(0.035, e * 0.45) * Math.min(1, si * 1.6);
+      q4(NEI, [pt(s0 + u0, m0 + h0, 0.07), pt(s0 + u1, m1 + h0, 0.07), pt(s0 + u0, m0 + h1, 0.07), pt(s0 + u1, m1 + h1, 0.07)], U4, n);
+    });
     for (const r of [D - 9, 0.25]) q4(BRU, [pt(r, VUE.Y0, r), pt(Lg - r, VUE.Y0, r), pt(r, VUE.HAUT, r), pt(Lg - r, VUE.HAUT, r)], U4, n);
+  }
+  // la neige sur les trois voitures du parking : le toit, le capot, le coffre
+  for (const [place, , dz] of AUTOS_VUE) {
+    const cx = x0 + 1.5 + (place + 0.5) * 2.5, cz = z1 + 8.4 + dz;
+    plat(NEI, cx - 0.76, cz + 0.35 - 1.06, cx + 0.76, cz + 0.35 + 1.06, 1.452, bl); plat(NEI, cx - 0.84, cz - 2.08, cx + 0.84, cz - 0.77, 0.932, bl); plat(NEI, cx - 0.84, cz + 1.47, cx + 0.84, cz + 2.08, 0.932, bl);
   }
   const mesh = (L, nom, voile) => { const m = new THREE.Mesh(fusion(L), new THREE.MeshBasicMaterial(voile ? { map: tex, transparent: true, depthWrite: false, opacity: 0 } : { map: tex })); m.name = nom; m.matrixAutoUpdate = false; m.visible = false; m.frustumCulled = false; if (voile) m.renderOrder = voile; return m; };
   return [mesh(G, 'vue Solumatic'), mesh(N, 'vue de nuit Solumatic'), mesh(NEI, 'neige de la vue Solumatic', -2), mesh(BRU, 'brume de la vue Solumatic', -1)];

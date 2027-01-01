@@ -1015,6 +1015,13 @@ export function* construireMonde(scene, col, opts) {
     if (f > 0) L.push(B(1.12, 0.08, 0.2, APPUI, x, y - 0.71, z + f * 0.07)); // appui, côté rue
     if (volets) L.push(...[-1, 1].map(s => teinter(B(0.46, 1.32, 0.06, volets, x + s * 0.75, y, z + f * 0.05), volets, T.bois)));
   };
+  // la même au pignon (le mur en x, tourné vers s ; 01/01/2027) : z le long du mur ; allumee : tirée par la maison, pas au sort
+  const fenetreX = (L, x, y, z, s, volets, pierre, allumee) => {
+    if (pierre) plaque(x + s * 0.006, y, z, 'x', s, 1.2, 1.58);
+    L.push(B(0.08, 1.34, 0.98, '#efe7d6', x + s * 0.02, y, z), B(0.1, 1.1, 0.74, allumee ? '#4a3a2a' : '#2f3c4f', x + s * 0.035, y, z), petitsBois(x + s * 0.087, y, z, s, 'x'));
+    L.push(B(0.2, 0.08, 1.12, APPUI, x + s * 0.07, y - 0.71, z));
+    if (volets) L.push(...[-1, 1].map(k => teinter(B(0.06, 1.32, 0.46, volets, x + s * 0.05, y, z + k * 0.75), volets, T.bois)));
+  };
   // Feuilles plates (petits losanges) plaquées contre un mur, regroupées par couleur : items [x, y, z, taille, angle, couleur].
   // axe : 'x' pour un mur dont la normale est en x, 'z' pour une façade ; s : sens de la normale (vers l'extérieur).
   function feuilles(L, items, axe, s) {
@@ -1369,6 +1376,13 @@ export function* construireMonde(scene, col, opts) {
       }
     }
     rnd = rndMaison;
+    // (01/01/2027) pignon : -1 ou 1, le côté (x) d'un pignon qui reçoit des fenêtres, deux par niveau et une au comble
+    // (celui de La Table de Clémence, aveugle et gris au-dessus de l'Épicerie du Bourg, sur le trajet de la tournée)
+    if (o.pignon && !surZ) {
+      const s = o.pignon, xg = s * w / 2;
+      for (let e = 0; e < etages; e++) for (const k of [-1, 1]) fenetreX(L, xg, 1.75 + e * 2.8, k * d * 0.23, s, o.volets, pierre, hm(20 + e * 2 + k) < 0.2);
+      fenetreX(L, xg, h + 0.95, 0, s, null, pierre, false);
+    }
     // (creux) les murs du rez-de-chaussée, 45 cm, percés : les fenêtres (0,98 x 1,34 m, de 1,08 à 2,42 m), la porte (1,15 x
     // 2,25 m) ; le soubassement de la façade, ouvert à la porte
     if (o.creux) {
@@ -2550,9 +2564,9 @@ export function* construireMonde(scene, col, opts) {
   yield;
   for (const z of [-14, -24]) {
     const RB = RESTOS_BOURG['r86' + z]; // (un restaurateur à découvrir)
-    const o = maison({ x: 86, z, w: z === -14 ? 9 : 8, d: 8, h: 6.6 + rnd(), rot: Math.PI / 2, volets: pick(VOLETS), ...devantureDe(RB) });
+    const o = maison({ x: 86, z, w: z === -14 ? 9 : 8, d: 8, h: 6.6 + rnd(), rot: Math.PI / 2, volets: pick(VOLETS), pignon: z === -14 ? -1 : 0, ...devantureDe(RB) }); // (pignon : celui du sud, vu de la départementale)
     if (RB) amenager(RB, o);
-    maison({ x: 104, z, w: z === -14 ? 9 : 8, d: 8, h: 6.6 + rnd(), rot: -Math.PI / 2, volets: pick(VOLETS) });
+    maison({ x: 104, z, w: z === -14 ? 9 : 8, d: 8, h: 6.6 + rnd(), rot: -Math.PI / 2, volets: pick(VOLETS), pignon: z === -14 ? 1 : 0 });
   }
   // la place : cave, bar, mairie, église
   const cave = maison({ x: 68, z: -46, w: 9, d: 8, h: 6.5, rot: Math.PI / 2, volets: '#8e2a3b', vitrine: '#6e1f2e', boutique: 'cave', banne: '#8e2a3b', porteC: '#6e1f2e' });
@@ -5315,6 +5329,10 @@ export function* construireMonde(scene, col, opts) {
       // étendrait la tache à tout le carré, et CustomToneMapping bleuit le noir de ses bords, qui dessinerait le carré)
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
       const G = F.map(([x, z, r, , y = 0.1]) => new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, sol(x, z) + y, z));
+      // (01/01/2027) les deux lanternes de la grande porte du chai éclairent aussi leur mur (la façade ouest, à 26 cm
+      // derrière elles) : vues de nuit, deux verres allumés sur un mur noir, leur flaque seule trois mètres plus bas ;
+      // une lueur de plus chacune, debout contre le mur, à la fin du maillage (les plages des flaques ne bougent pas)
+      for (const [x, z] of F) if (Math.abs(x + 76.26) < 0.12 && z > -58 && z < -46) G.push(new THREE.PlaneGeometry(2.5, 4.7).rotateY(-Math.PI / 2).translate(x + 0.235, 2.4, z)); // (plus haute que large, son cœur sous la lanterne : la lumière coule le long du mur jusqu'à la flaque)
       flaquesNuit = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: tex, color: '#ffd49a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       flaquesNuit.renderOrder = 4; flaquesNuit.visible = false; flaquesNuit.matrixAutoUpdate = false; flaquesNuit.name = 'flaques des réverbères';
       scene.add(flaquesNuit);

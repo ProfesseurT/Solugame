@@ -116,7 +116,7 @@ export class Chocs {
   corpsDe(o, type, S) {
     if (type === 'joueur' && o.genre === 'velo' && !o.p.cavalier) return null;
     if (type === 'car' && !(o.x < 1e5)) return null;
-    if (type === 'garees') { if (o.pris) return null; type = o.m ? 'garee' : o.P ? 'figee' : null; if (!type) return null; }
+    if (type === 'garees') { if (o.pris || o.parti) return null; type = o.m ? 'garee' : o.P ? 'figee' : null; if (!type) return null; }
     let c = o.corps;
     if (!c || c.src !== o) { c = o.corps = new Corps(type, o); this.mesurer(c); }
     if (S) c.S = S;

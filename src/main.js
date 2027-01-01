@@ -70,7 +70,7 @@ import { Services } from './services-vie.js';
 import { VieClos } from './clos.js';
 import { VieIlot } from './ilot.js';
 import { VieLoire } from './loire.js'; // (la Loire : les bateaux qui dansent, la gerbe d'eau et le frein de qui y entre)
-import { Quartier } from './quartier.js';
+import { Quartier, ouvertQ } from './quartier.js';
 import { Chariots } from './chariots.js';
 import { Souterrain } from './souterrain.js';
 import { Rive } from './rive.js'; // la rive sud : la Loire et la falaise qu'on entend, les lanternes la nuit
@@ -615,7 +615,45 @@ function effacerDuDecor(P) {
 }
 // les voitures garées du quartier des Varennes, figées dans le décor (quartier.js : le parking du supermarché, la rue)
 L.quartier.garees.forEach((g, i) => { g.id = 'q' + i; });
-const SRC_QUARTIER = sourceGarees({ liste: () => L.quartier.garees, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
+const SRC_QUARTIER = sourceGarees({ liste: () => L.quartier.garees, prise(g) { g.pris = true; if (g.parti) g.parti = false; else effacerDuDecor(g.P); } }); // (partie à la fermeture : déjà effacée, elle ne reviendra pas)
+/* Le parking du Grand Panier, magasin fermé (01/01/2027 : il gardait ses sept voitures toute la nuit). Les voitures des
+   clients (quartier.js : client, de 1 à 5 ; deux restent, ou celles qui sont branchées : le personnel) repartent une à une
+   dans le dernier quart d'heure et reviennent dans la première heure, loin du joueur ou hors de sa vue (comme
+   laisserVoitures), une par seconde au plus. Partie, elle n'est ni prise ni poussée : rien dans la sauvegarde (ot), son
+   nom (q0...) ne bouge pas ; effacée comme une voiture prise, mais ce qu'effacerDuDecor écrase est gardé (P.sauf, une fois)
+   pour la remettre. Prise ou poussée (pris), elle ne revient pas ; sa place occupée (un véhicule du joueur, une voiture
+   laissée là), elle attend. */
+function cacherFigee(P) {
+  const ao = monde.parvis4.ao && monde.parvis4.ao.geometry.attributes.color;
+  if (!P.sauf) P.sauf = {
+    ix: P.morceaux.map(mo => mo.m.geometry.index.array.slice(mo.i0, mo.i0 + mo.n)),
+    vi: P.vitres.morceaux.map(mo => mo.m.geometry.attributes.position.array.slice(mo.i0 * 3, (mo.i0 + mo.n) * 3)),
+    ao: ao && P.contact ? Array.from({ length: P.contact[1] - P.contact[0] }, (_, i) => ao.array[(P.contact[0] + i) * ao.itemSize + 3]) : null,
+  };
+  effacerDuDecor(P);
+}
+function remettreFigee(P) {
+  const S = P.sauf;
+  P.morceaux.forEach((mo, k) => { const ix = mo.m.geometry.index; ix.array.set(S.ix[k], mo.i0); ix.addUpdateRange(mo.i0, mo.n); ix.needsUpdate = true; });
+  P.vitres.morceaux.forEach((mo, k) => { const at = mo.m.geometry.attributes.position; at.array.set(S.vi[k], mo.i0 * 3); at.addUpdateRange(mo.i0 * 3, mo.n * 3); at.needsUpdate = true; });
+  if (P.boite) col.remettre(P.boite);
+  const at = monde.parvis4.ao && monde.parvis4.ao.geometry.attributes.color;
+  if (at && S.ao) { const a0 = P.contact[0], s = at.itemSize; S.ao.forEach((v, i) => { at.array[(a0 + i) * s + 3] = v; }); at.addUpdateRange(a0 * s, S.ao.length * s); at.needsUpdate = true; }
+}
+function parkingMagasin(ego, cp, VUE) {
+  for (const g of L.quartier.garees) {
+    if (!g.client || g.pris) continue;
+    const la = ouvertQ(jeu.minutes + 3 * g.client, 'supermarche') && ouvertQ(jeu.minutes - 11 * g.client, 'supermarche');
+    if (la !== g.parti) continue;
+    const d = Math.hypot(g.x - ego.x, g.z - ego.z), dc = Math.hypot(g.x - cp.x, g.z - cp.z), vu = dc < 8 || ((g.x - cp.x) * VUE.x + (g.z - cp.z) * VUE.z) / dc > 0.45;
+    if (d < 50 || (d < 120 && vu)) continue;
+    if (la) {
+      if (VEHICULES.some(v => Math.hypot(v.p.pos.x - g.x, v.p.pos.z - g.z) < 4.5) || GAREES.some(o => Math.hypot(o.x - g.x, o.z - g.z) < 4.5)) continue;
+      remettreFigee(g.P); g.parti = false;
+    } else { cacherFigee(g.P); g.parti = true; }
+    return;
+  }
+}
 // celles de la coopérative, figées de même (cooperative.js : devant le caveau, le parking du personnel)
 L.cooperative.garees.forEach((g, i) => { g.id = 'k' + i; }); // (k : la première lettre de chaque source est à elle, reprendreMonde)
 const SRC_COOP = sourceGarees({ liste: () => L.cooperative.garees, prise(g) { g.pris = true; effacerDuDecor(g.P); } });
@@ -1819,7 +1857,7 @@ chocs.source('car', () => quartier.cars);
 // joueur qu'on n'a pas encore conduit
 const bornes = new Bornes({ scene, lod, son, garees: () => [].concat(...SOURCES_GAREES.map(S => S.liste())) }); // (les câbles des bornes de recharge)
 function convertirFigee(g, S) {
-  if (g.pris) return null;
+  if (g.pris || g.parti) return null;
   const { couleur, nom } = g;
   S.prise(g);
   if (g.modele || g.genre === 'camion') {
@@ -2136,7 +2174,7 @@ function voitureProche() {
   // garées : à moins de 2,3 m de leur carrosserie (comptées comme une voiture arrêtée, 2,2 m plus loin)
   const x = joueur.pos.x, z = joueur.pos.z;
   for (const S of SOURCES_GAREES) for (const g of S.liste()) {
-    if (g.pris || Math.abs(g.x - x) > 9 || Math.abs(g.z - z) > 9) continue;
+    if (g.pris || g.parti || Math.abs(g.x - x) > 9 || Math.abs(g.z - z) > 9) continue;
     const d = auBord(g, x, z) + 2.2;
     if (d < dmin) { dmin = d; best = g; g.src = S; }
   }
@@ -2320,6 +2358,7 @@ function laisserVoitures(dt) {
   tLaisser = 1;
   const ego = jeu.auVolant ? tr.pos : joueur.pos, cp = camera.position;
   camera.getWorldDirection(VUE);
+  parkingMagasin(ego, cp, VUE);
   let n = 0, loin = null, dLoin = 0;
   for (const v of VEHICULES) {
     if (!v.prise || v.genre !== 'voiture') continue;
