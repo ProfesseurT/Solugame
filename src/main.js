@@ -4119,7 +4119,13 @@ function lancer(m) { // 'tournee', 'traitement', 'habillage', 'portes', 'vrac', 
   else if (m === 'portes') { jourPortes(); mission4 = false; jeu.minutes = 3 * 1440 + 420; horloge(0); portesOuvertes.demarrer(); voirPortes(); } // le lendemain de l'habillage, 7 h
   else if (m === 'vrac') lancerVrac(); // le lundi après les portes ouvertes, 7 h
   else if (m === 'mise') lancerMise(); // le mardi, 7 h
-  else mission.demarrer();
+  else {
+    mission.demarrer();
+    // (01/01/2027) la première image d'une partie neuve : le van du domaine devant soi, à son nom (avant, le tronc du
+    // chêne ; le van, et la balise qui s'y pose une fois les commandes signées, restaient hors du cadre, à droite)
+    const v = VEHICULES.find(x => x.genre === 'van');
+    if (v) { joueur.placer(L.depart.x, L.depart.z, Math.atan2(v.p.pos.x - L.depart.x, v.p.pos.z - L.depart.z)); cam.yaw = joueur.h; cam.pret = false; }
+  }
   // (la taille et la galerie murée : acquises au domaine, quelle que soit la partie lancée, rejouée ou reprise)
   reprendreAcquis(m === 'reprendre' ? SAUVE.partie && SAUVE.partie.monde : m === 'domaine' ? SAUVE.libre && SAUVE.libre.monde : null);
   dernier = performance.now();
