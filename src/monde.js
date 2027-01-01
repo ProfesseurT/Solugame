@@ -5329,6 +5329,10 @@ export function* construireMonde(scene, col, opts) {
       // étendrait la tache à tout le carré, et CustomToneMapping bleuit le noir de ses bords, qui dessinerait le carré)
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
       const G = F.map(([x, z, r, , y = 0.1]) => new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2).translate(x, sol(x, z) + y, z));
+      // (01/01/2027) les deux lanternes de la grande porte du chai éclairent aussi leur mur (la façade ouest, à 26 cm
+      // derrière elles) : vues de nuit, deux verres allumés sur un mur noir, leur flaque seule trois mètres plus bas ;
+      // une lueur de plus chacune, debout contre le mur, à la fin du maillage (les plages des flaques ne bougent pas)
+      for (const [x, z] of F) if (Math.abs(x + 76.26) < 0.12 && z > -58 && z < -46) G.push(new THREE.PlaneGeometry(2.5, 4.7).rotateY(-Math.PI / 2).translate(x + 0.235, 2.4, z)); // (plus haute que large, son cœur sous la lanterne : la lumière coule le long du mur jusqu'à la flaque)
       flaquesNuit = new THREE.Mesh(fusion(G), new THREE.MeshBasicMaterial({ map: tex, color: '#ffd49a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       flaquesNuit.renderOrder = 4; flaquesNuit.visible = false; flaquesNuit.matrixAutoUpdate = false; flaquesNuit.name = 'flaques des réverbères';
       scene.add(flaquesNuit);

@@ -1566,6 +1566,10 @@ vec3 cl_hiver(vec3 col, inout vec3 cl_bosse, inout float cl_brille) {
   else if (m == 10 || m == 19) { kn = 0.42; kg = 0.2; }
   else if (m == 3 || m == 20) { kn = 0.1; kg = 0.1; }
   if (kn == 0.0) return col;
+  // (01/01/2027) un chemin de gravier (son type porte la distance à son axe, CHEMIN) : la neige tient sur ses bords comme
+  // sur l'herbe qui le longe, le passage la défait au milieu (avant, la plaque nue s'arrêtait net au bord du chemin, un
+  // rectangle brun dans le pré blanc, vu sur l'allée du domaine au format téléphone)
+  if (vMat > ${CHEMIN.min.toFixed(1)} && vMat < 249.5) kn = mix(kn, 1.0, smoothstep(0.5, 1.7, abs(vMat - mix(${CHEMIN.allee.toFixed(1)}, ${CHEMIN.champs.toFixed(1)}, step(${((CHEMIN.allee + CHEMIN.champs) / 2).toFixed(1)}, vMat))) / ${CHEMIN.k.toFixed(1)}));
   // (01/01/2027) le terrain a des normales lissées : la normale de ses grandes facettes, autour du seuil, sortait la
   // colline en triangles gris et blancs
   vec3 nW = (uCl.x > 0.5 || dot(cl_nS, cl_nS) < 0.01) ? normaleMonde() : normalize((vec4(cl_nS, 0.0) * viewMatrix).xyz) * ((uCl.w > 0.5 && !gl_FrontFacing) ? -1.0 : 1.0);
