@@ -17834,7 +17834,7 @@ if (scenario === 'quartier') {
   });
   for (const [msg, c] of r) ok(c, msg);
   // la vie, un mardi matin
-  r = await ev(() => {
+  r = await ev(DEF => {
     const J = CL.jeu, L = J.lieux.quartier, log = [], Q = CL.quartier;
     try {
       CL.agir(); CL.finirGeste(); CL.step(5);
@@ -17844,10 +17844,16 @@ if (scenario === 'quartier') {
       log.push([`un mardi, 10 h 30 : ${n} personnes dans le quartier (${hab} habitants, ${cli.length} clients du supermarché dont ${chariots} poussent un chariot, ils vont et viennent : ${bouge}), ${TQ.presents('banc')} sur les bancs du square, ${TQ.presents('lecteur')} lecteur au tabac`,
         n >= 10 && hab >= 5 && cli.length >= 2 && chariots >= 1 && bouge && TQ.presents('banc') === 2 && TQ.presents('lecteur') === 1]);
       log.push(['les vitrines allumées : le supermarché et le tabac sont ouverts', L.vitrines.etat.super === 1 && L.vitrines.etat.tabac === 1]);
+      // (01/01/2027) l'heure saute à 22 h sous nos yeux (on a dormi, l'heure posée) : plus un client devant le Grand Panier fermé,
+      // plus un chariot poussé ; DEFAUT=saut : comme avant, ils ne partent que hors de la vue
+      { const cl = () => Q.gens.filter(g => g.genre === 'client' && g.present).length, ch = () => CL.chariots.clients.filter(c => !c.cache).length, m0 = J.minutes, vus = Q.gens.filter(g => g.genre === 'client' && g.present && Q.vu(g.p.pos.x, g.p.pos.z, 90)).length;
+        J.minutes = 22 * 60; if (DEF === 'saut') Q.mPres = J.minutes; CL.step(30); const nuit = [cl(), ch()];
+        J.minutes = m0; CL.step(30);
+        log.push([`à 22 h, l'heure sautée sous nos yeux (${vus} clients en vue) : ${nuit[0]} client et ${nuit[1]} chariot poussé devant le Grand Panier fermé ; à 10 h 30 ils sont revenus (${cl()})`, vus >= 1 && nuit[0] === 0 && nuit[1] === 0 && cl() >= 2]); }
       const p = J.joueur.pos; log.push([`personne au milieu de la chaussée de la rue ni dans un bâtiment`, Q.gens.filter(g => g.present && !g.p.assis).every(g => { const q = { x: g.p.pos.x, z: g.p.pos.z }; return !CL.col.resoudre(q, 0.2) || Math.hypot(q.x - g.p.pos.x, q.z - g.p.pos.z) < 0.25; })]);
     } catch (e) { log.push(['scénario interrompu : ' + e.message + ' ' + (e.stack || '').split('\n')[1], false]); }
     return log;
-  });
+  }, process.env.DEFAUT || '');
   for (const [msg, c] of r) ok(c, msg);
   await ev(() => { CL.photo(-20, 22, -104, -50, 0, -150); CL.step(2); });
   await capture('quartier-ensemble');

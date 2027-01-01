@@ -1322,7 +1322,7 @@ export class Quartier {
   // c : { scene, camera, hud, lieux, son(nom), unPassant(extra, r, oa), passantVit(p, dt, danger, ecraseur), conducteur(vo,
   // tenue) : assis au volant du car, autres() : les voitures du château, voitures : celles de la départementale } (main.js)
   constructor(c) {
-    this.c = c; this.L = c.lieux.quartier; this.gens = []; this.file = []; this.prepare = false; this.vus = false; this.n = 0; this.r = hasard(4207);
+    this.c = c; this.L = c.lieux.quartier; this.gens = []; this.file = []; this.prepare = false; this.vus = false; this.n = 0; this.mPres = -1e9; this.r = hasard(4207);
     this.centre = { x: -45, z: -150 }; this.minute = -1; this.pos = [];
     // les deux cars de la ligne 12 (un même chemin), leur conducteur ; ceux qui en sont descendus ; ceux qui arrivent par le car
     const C = cheminCar();
@@ -1539,6 +1539,9 @@ export class Quartier {
     if (!pres) return;
     for (let k = 0; k < 2 && this.file.length; k++) this.file.shift()();
     const sup = ouvertQ(c.minutes, 'supermarche'), tab = ouvertQ(c.minutes, 'tabac'), mn = m % 60;
+    // (01/01/2027) l'heure a sauté (on a dormi, derrière un fondu), ou l'on revient de loin : chacun est aussitôt où son heure le
+    // veut, même sous les yeux ; à 22 h, après la nuit, des clients au chariot restaient devant le Grand Panier fermé
+    const saut = Math.abs(c.minutes - this.mPres) > 5; this.mPres = c.minutes;
     this.n++;
     for (let gi = 0; gi < this.gens.length; gi++) {
       const g = this.gens[gi], p = g.p;
@@ -1550,7 +1553,7 @@ export class Quartier {
       else if (g.genre === 'fumeur' || g.genre === 'lecteur') voulu = tab && (g.genre === 'lecteur' || mn % 20 < 11);
       else voulu = m >= 9 * 60 && m < 17 * 60 + 30;
       // ils arrivent et partent hors de la vue
-      if (g.present !== voulu && !this.vu(p.pos.x, p.pos.z, 90)) { g.present = voulu; p.m.groupe.visible = voulu; if (voulu && g.t && g.t.nouvelleCible) g.t.nouvelleCible(); if (voulu && g.genre === 'voyageur' && !g.assis) p.placer(g.place.x, g.place.z, g.place.h); }
+      if (g.present !== voulu && (saut || !this.vu(p.pos.x, p.pos.z, 90))) { g.present = voulu; p.m.groupe.visible = voulu; if (voulu && g.t && g.t.nouvelleCible) g.t.nouvelleCible(); if (voulu && g.genre === 'voyageur' && !g.assis) p.placer(g.place.x, g.place.z, g.place.h); }
       if (!g.present) continue;
       // de près, à chaque image ; plus loin, une image sur trois ; au-delà de 85 m, ni dessiné ni animé (de la cour du
       // domaine, à 80 m et plus, ce n'était qu'une poignée de pixels dans la brume : 16 appels de dessin pour rien)
