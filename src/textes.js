@@ -802,7 +802,7 @@ export const FIN = {
   texte: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM : deux outils de Solumatic, comme ce jeu. Les commandes signées par vos clients sont arrivées dans Vitisoft sans ressaisie. Il est tard : rentrez dormir, la journée de traitement vous attend au réveil.',
   // (la tournée finie en journée, le lendemain matin d'une nuit dormie : main.js finDemo)
   // (la tournée finie un matin, après une nuit : la journée de traitement commence tout de suite ; main.js finDemo)
-  texteMatin: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM : deux outils de Solumatic, comme ce jeu. Les commandes signées par vos clients sont arrivées dans Vitisoft sans ressaisie. La tournée a pris la soirée et la matinée : la journée de traitement commence ce matin, Claire vous écrit.',
+  texteMatin: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM : deux outils de Solumatic, comme ce jeu. Les commandes signées par vos clients sont arrivées dans Vitisoft sans ressaisie. La tournée a débordé sur la matinée : la journée de traitement commence ce matin, Claire vous écrit.',
   texteJour: 'Le bureau dans la poche pour vendre et livrer, Vitisoft au domaine pour les règlements, les factures et la DRM : deux outils de Solumatic, comme ce jeu. Les commandes signées par vos clients sont arrivées dans Vitisoft sans ressaisie. La journée de traitement, c\'est demain : rentrez dormir, elle vous attend au réveil.',
   h: 'La suite',
   suite: [

@@ -359,6 +359,12 @@
 //             de Paris ; après, plus un mot de la prévente (l'accueil, l'appli du téléphone avant et pendant la mission 2,
 //             la carte de fin de la mission 2), le lien vers soluphyto.fr avec sa source ; avant, l'inverse
 //             (DEFAUT=prevente|apres : une bascule qui ne se ferait pas)
+//   demo      « Demander une démonstration » (01/01/2027 ; demo.js) : le formulaire Tally QodWaX dans une carte du jeu, Tally
+//             remplacé par une page d'essai (aucun envoi) : pas de bouton sans ?demo, « À propos », la dernière carte, la borne
+//             (source, joueur), l'envoi et le merci, Tally muet, hors des adresses du jeu (390x844)
+//   mesure    la mesure d'audience (01/01/2027 ; mesure.js) : éteinte, ni balise ni requête ; allumée (une page construite à
+//             part, un faux script et une fausse adresse d'envoi locaux), rien avant « Jouer », puis les événements, sans
+//             donnée personnelle, sous la politique de la page ; rien sous ?fin (390x844)
 //   outils    le parcours vers nos outils (31/12/2026) : la signature de l'accueil, « À propos » (l'accueil, les Réglages), le
 //             lien de l'appli Viticode, les six cartes de fin (un lien sourcé chacune, la dernière : la conclusion), tous
 //             les liens sortants avec la source du jeu ; captures (390x844 et 1280x720 ; LIENS=1 : chaque adresse appelée ;
@@ -4301,11 +4307,14 @@ if (scenario === 'securite') {
   const releverCsp = async () => { try { REFUS.push(...await ev(() => (window.__csp || []).splice(0))); } catch (_) { /* la page change */ } };
   // 0. la page construite
   {
+    // (01/01/2027) la mesure d'audience (src/mesure.js) : éteinte, la politique est celle d'avant ; allumée (UMAMI_ID rempli), le
+    // script d'Umami et son adresse d'envoi s'y ajoutent, eux seuls
+    const cste = n => (new RegExp(`^export const ${n} = '([^']*)';$`, 'm').exec(SRC.find(([f]) => f === 'mesure.js')[1]) || [])[1] || '', UMAMI = { id: cste('UMAMI_ID'), script: cste('UMAMI_SCRIPT'), envoi: cste('UMAMI_ENVOI') };
     const csp = (/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html) || [])[1] || '', D = Object.fromEntries(csp.split(';').map(d => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
     const scripts = [...html.matchAll(/<script>([^]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
-    ok(html.indexOf('Content-Security-Policy') < html.indexOf('<script') && String(D['default-src']) === '\'none\'' && scripts.length === 2 && scripts.every(h => (D['script-src'] || []).includes(h)) && (D['script-src'] || []).length === 2
-      && !/unsafe-eval/.test(csp) && String(D['frame-src']) === 'https://tally.so' && String(D['connect-src']) === '\'none\'' && String(D['base-uri']) === '\'none\'' && String(D['object-src']) === '\'none\'' && String(D['form-action']) === '\'none\'',
-    `la politique de sécurité du contenu, avant tout script : rien par défaut, les ${scripts.length} scripts de la page par leur empreinte et rien d'autre (ni unsafe-inline, ni eval), un seul cadre (Tally), aucune requête, ni base, ni greffon, ni formulaire`);
+    ok(html.indexOf('Content-Security-Policy') < html.indexOf('<script') && String(D['default-src']) === '\'none\'' && scripts.length === 2 && scripts.every(h => (D['script-src'] || []).includes(h)) && (D['script-src'] || []).length === (UMAMI.id ? 3 : 2) && (!UMAMI.id || D['script-src'][2] === new URL(UMAMI.script).origin)
+      && !/unsafe-eval/.test(csp) && String(D['frame-src']) === 'https://tally.so' && String(D['connect-src']) === (UMAMI.id ? new URL(UMAMI.envoi).origin : '\'none\'') && String(D['base-uri']) === '\'none\'' && String(D['object-src']) === '\'none\'' && String(D['form-action']) === '\'none\'',
+    `la politique de sécurité du contenu, avant tout script : rien par défaut, les ${scripts.length} scripts de la page par leur empreinte et rien d'autre (ni unsafe-inline, ni eval)${UMAMI.id ? ', plus le script de la mesure d\'audience' : ''}, un seul cadre (Tally), ${UMAMI.id ? 'une seule adresse de requête (la mesure)' : 'aucune requête'}, ni base, ni greffon, ni formulaire`);
     const liens = SRC.flatMap(([f, t]) => [...t.matchAll(/<a\b[^>]*target="?_blank[^>]*>/g)].map(m => [f, m[0]]));
     ok(liens.length >= 4 && liens.every(([, a]) => /rel="noopener/.test(a)) && !SRC.some(([, t]) => /window\.open\(/.test(t)), `les ${liens.length} liens sortants (target=_blank) ont tous rel=noopener ; aucun window.open`);
     // les endroits où du HTML s'écrit : comptés (un de plus : le relire, l'échapper, puis corriger ce compte)
@@ -4320,8 +4329,8 @@ if (scenario === 'securite') {
       `le cadre de Tally : sandbox « ${bac} » (il ne peut pas changer l'adresse du jeu) ; ses messages reconnus à leur origine et à leur fenêtre`);
     // (01/01/2027) la démonstration passe par le même cadre et la même écoute ; la mesure d'audience éteinte ne charge rien
     const demoJs = SRC.find(([f]) => f === 'demo.js')[1], mesureJs = SRC.find(([f]) => f === 'mesure.js')[1], cadres = SRC.filter(([, t]) => /createElement\('iframe'\)/.test(t)).map(([f]) => f), balisesScript = SRC.filter(([, t]) => /createElement\('script'\)/.test(t)).map(([f]) => f);
-    ok(String(cadres) === 'inscription.js' && /cadreTally\(DEMO_TALLY/.test(demoJs) && /ecouterTally\(f, DEMO_TALLY/.test(demoJs) && !/innerHTML|sandbox/.test(demoJs) && String(balisesScript) === 'mesure.js' && /^export const UMAMI_ID = '';$/m.test(mesureJs) && !/umami/i.test(csp),
-      `un seul endroit fabrique un cadre (${cadres}) : la démonstration (demo.js) prend celui de l'inscription, son bac à sable et son écoute ; un seul endroit ajoute un script (${balisesScript}), éteint : la politique ne nomme pas Umami`);
+    ok(String(cadres) === 'inscription.js' && /cadreTally\(DEMO_TALLY/.test(demoJs) && /ecouterTally\(f, DEMO_TALLY/.test(demoJs) && !/innerHTML|sandbox/.test(demoJs) && String(balisesScript) === 'mesure.js' && /^https:\/\/cloud\.umami\.is\/script\.js$/.test(UMAMI.script) && UMAMI.envoi === 'https://gateway.umami.is' && (UMAMI.id ? /^[0-9a-f-]{36}$/.test(UMAMI.id) : !/umami/i.test(csp)) && !!mesureJs,
+      `un seul endroit fabrique un cadre (${cadres}) : la démonstration (demo.js) prend celui de l'inscription, son bac à sable et son écoute ; un seul endroit ajoute un script (${balisesScript}) : la mesure d'audience, ${UMAMI.id ? 'allumée (la politique autorise le script et l\'envoi d\'Umami, eux seuls)' : 'éteinte (la politique ne nomme pas Umami)'}`);
     const mails = [...new Set(html.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[a-z]{2,}/g) || [])];
     const secrets = html.match(/sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|xox[bap]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]+|eyJhbGciOi[\w-]+|AIza[\w-]{35}|sk_live_[A-Za-z0-9]+/g) || [];
     ok(!mails.length && !secrets.length, `la page construite : aucune adresse e-mail (${mails.length}), aucune clé ni jeton (${secrets.length})`);
@@ -5375,7 +5384,7 @@ if (scenario === 'nuit') {
       const course = CL.joueur.v;
       touche('keyup', 'ShiftLeft', 'Shift'); touche('keyup', 'ArrowUp'); CL.step(30);
       log.push(['au clavier : la flèche fait marcher (' + marche.toFixed(1) + ' m/s), Maj courir (' + course.toFixed(1) + ' m/s)', Math.abs(marche - 1.6) < 0.15 && course > 5]);
-      log.push(['17 h 40 : la lumière dorée', nuit() === 0]);
+      log.push(['le départ (15 h depuis le 01/01/2027) : le jour, pas la nuit', nuit() === 0 && CL.jeu.minutes >= 900 && CL.jeu.minutes < 930]);
       // l'heure de l'écran et celle du téléphone suivent l'heure du jeu (figées à 17:40 du 09/12 au 18/12/2026 : hud.heure
       // remplacé par la fonction du « Bonsoir ») ; le « Bonsoir » des répliques écrites d'avance, le soir
       {
@@ -8343,7 +8352,7 @@ if (scenario === 'chat') {
   const r1 = await ev(() => {
     const J = CL.jeu, C = CL.chat, T = window.TCH, log = [];
     try {
-      CL.jouer(); CL.step(120);
+      CL.jouer(); CL.jeu.minutes = 17 * 60 + 40; CL.step(120); // (01/01/2027 : la tournée part à 15 h ; ce banc garde l'heure pour laquelle il a été écrit, 17 h 40)
       log.push([`le chat est là, dessiné (${C.m && C.m.nTri} triangles, ${C.m && C.m.os.length} os), sur le muret à 17 h 40 (${C.sur && C.sur.nom}, y ${C.y.toFixed(2)})`,
         !!C.m && C.g.visible && C.m.nTri < 10000 && C.m.os.length === 30 && C.sur && C.sur.nom === 'muret' && Math.abs(C.y - 1.1) < 0.01]);
       // sa vie, quatre minutes de jeu sans personne autour : ce qu'il fait, ses perchoirs ; jamais dans une boîte du décor au
@@ -8704,7 +8713,7 @@ if (scenario === 'velos') {
   // assistée double un cycliste sans choc ; le phare la nuit
   const r = await ev(() => {
     const log = [], V = CL.velos, J = CL.jeu, C = V.cyclistes, V3 = CL.camera.position.constructor;
-    CL.jouer(); CL.step(120);
+    CL.jouer(); CL.jeu.minutes = 17 * 60 + 40; CL.step(120); // (01/01/2027 : la tournée part à 15 h ; ce banc garde l'heure pour laquelle il a été écrit, 17 h 40)
     // la caméra suit un cycliste (il est créé en approchant : le vélo, puis le cycliste)
     const suivre = (c, n, dx = 2.6, dy = 1.1) => { for (let k = 0; k < n; k++) { const s = Math.sin(c.h), co = Math.cos(c.h); CL.photo(c.x + co * dx, c.y + dy, c.z - s * dx, c.x, c.y + 0.8, c.z); CL.step(1); } };
     // (les voitures au loin ; les cars de la ligne 12 aussi, partis, la ligne reprend dans deux minutes : autocar.js)
@@ -12272,6 +12281,11 @@ if (scenario === 'portesordi') {
     log.push(['pc.appliPortes() dit Vitisoft', pc.appliPortes() === 'vitisoft']);
     CLIC('[data-a="lancer:vitisoft"]');
     log.push(['Vitisoft s\'ouvre sur Clients / contacts : la recherche multi-critères, la consigne, « Particuliers » mis en évidence', pc.vue === 'clients' && PC().includes('Recherche multi-critères') && !!Q('.vs-consigne') && GUIDE().join() === 'po-filtre:categorie:particulier']);
+    // (01/01/2027) l'écran DRM pendant la mission 4 (du 11 au 20 décembre) : novembre est validée, son tableau reste ; plus
+    // de « prête à valider », de « avant le 10 » ni de bouton « Calculer la DRM »
+    CLIC('[data-a="vue:drm"]');
+    { const d = PC(); log.push([`l'écran DRM pendant les portes ouvertes : « ${(d.match(/DRM du mois dernier[^.]*\.[^.]*\./) || [''])[0]} », le tableau de novembre, rien à valider`, d.includes('Novembre 2026') && d.includes('Calculée par Vitisoft, validée par vous dans CIEL') && d.includes('Stock à la fin du mois') && !d.includes('prête à valider') && !d.includes('avant le 10') && !/transm/i.test(d) && !Q('[data-a="drm"]')]); }
+    CLIC('[data-a="vue:clients"]');
     CLIC('[data-a="vue:accueil"]');
     log.push(['ailleurs dans Vitisoft : la consigne dit le menu, « Clients / contacts » mis en évidence', Q('.vs-consigne').textContent.includes('Clients / contacts') && GUIDE().includes('vue:clients')]);
     CLIC('[data-a="vue:clients"]');
@@ -19225,7 +19239,7 @@ if (scenario === 'travaux') {
       const n0 = S.children.length;
       CL.jouer(); X.step(90);
       const debut = X.vus(), t0 = X.app('missions', '*'), n5 = document.querySelectorAll('#app .ms').length, bu = X.app('bureau', '*'); X.fermer();
-      log.push([`au départ (17 h 40, le premier soir) : l'app Missions a les six missions et rien d'autre (${n5}), Le bureau ne parle pas encore des travaux, seuls le rang au palissage cassé et le nettoyeur sont posés (${debut}), le tableau (${!!T.tableau}), pas de visiteurs le premier soir (${!T.caveau.present})`, !/Travaux du domaine|Hors mission|\?\?\?/.test(t0) && n5 === 6 && !bu.includes('Au domaine') && debut === 'palissage,lavage' && !!T.tableau && !T.caveau.present]);
+      log.push([`au départ (15 h, le premier jour) : l'app Missions a les six missions et rien d'autre (${n5}), Le bureau ne parle pas encore des travaux, seuls le rang au palissage cassé et le nettoyeur sont posés (${debut}), le tableau (${!!T.tableau}), pas de visiteurs le premier soir (${!T.caveau.present})`, !/Travaux du domaine|Hors mission|\?\?\?/.test(t0) && n5 === 6 && !bu.includes('Au domaine') && debut === 'palissage,lavage' && !!T.tableau && !T.caveau.present]);
       // loin du domaine : rien de construit, presque rien de calculé
       CL.teleporter(95, -14, 0); X.step(60);
       const n1 = S.children.length; let t = performance.now();
@@ -23841,10 +23855,12 @@ if (scenario === 'mesure') {
 
   // A. éteinte : la page du jeu
   const csp0 = cspDe(pageHtml), src = readFileSync(join(root, 'src', 'mesure.js'), 'utf8');
-  ok(/^export const UMAMI_ID = '';$/m.test(src) && !/umami/i.test(csp0) && /connect-src 'none'/.test(csp0) && (csp0.match(/script-src ([^;]*)/)[1].trim().split(/\s+/)).every(x => /^'sha256-/.test(x)), 'éteinte (UMAMI_ID vide) : la politique de la page n\'a pas changé (les scripts par leur empreinte seulement, connect-src \'none\')');
+  const allumee = !/^export const UMAMI_ID = '';$/m.test(src), ss0 = csp0.match(/script-src ([^;]*)/)[1].trim().split(/\s+/);
+  if (!allumee) ok(!/umami/i.test(csp0) && /connect-src 'none'/.test(csp0) && ss0.every(x => /^'sha256-/.test(x)), 'éteinte (UMAMI_ID vide) : la politique de la page n\'a pas changé (les scripts par leur empreinte seulement, connect-src \'none\')');
+  else ok(ss0.length === 3 && ss0[2] === 'https://cloud.umami.is' && /connect-src https:\/\/gateway\.umami\.is(;|$)/.test(csp0), 'allumée dans le jeu (UMAMI_ID rempli) : la politique autorise le script et l\'envoi d\'Umami, eux seuls ; en local et piloté, rien ne part quand même (la suite)');
   await aller('?demo'); await lienOutil(); await clic('#jouer'); await ev(() => { CL.step(5); CL.jeu.finDemo(); }); await pause(600);
   let B = await balises(); const dehors = demandes.filter(a => !a.startsWith(oP) && !/fonts\.(googleapis|gstatic)\.com/.test(a) && !a.startsWith('data:') && !a.startsWith('blob:'));
-  ok(!B.n.length && B.umami === 'undefined' && !scripts.length && !recus.length && !dehors.length, `éteinte : une partie lancée, un lien touché, une mission gagnée : aucune balise script ajoutée, aucune requête (${dehors.length ? dehors.slice(0, 3).join(' ; ') : 'rien hors de la page et des polices'})`);
+  ok(!B.n.length && B.umami === 'undefined' && !scripts.length && !recus.length && !dehors.length, `${allumee ? 'en local, dans un navigateur piloté' : 'éteinte'} : une partie lancée, un lien touché, une mission gagnée : aucune balise script ajoutée, aucune requête (${dehors.length ? dehors.slice(0, 3).join(' ; ') : 'rien hors de la page et des polices'})`);
 
   // B. allumée, sur de fausses adresses : la page construite à part
   execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs')], { cwd: root, env: { ...process.env, MESURE_ESSAI: `essai-0000,${oS}/script.js,${oE}` }, stdio: 'pipe' });
