@@ -15657,7 +15657,10 @@ if (scenario === 'lissage-rendu') {
   const E = async (etape, f, n = 40) => { try { await ev((etape, f, n) => { (0, eval)('(' + f + ')')(); window.__LR.n(etape, n); }, etape, f.toString(), n); } catch (e) { ok(false, `${etape} : ${String(e.message).split('\n')[0]}`); } };
   await E('jouer', () => { CL.jouer(); }, 60);
   await E('domaine', () => { CL.jeu.minutes = 600; CL.teleporter(-95, -30, Math.PI); });
+  // (01/01/2027) PROFIL_ROUTE=1 : qui prend le temps de l'étape « route » (le profil du processeur, les fonctions en tête)
+  if (process.env.PROFIL_ROUTE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
   await E('route', () => { CL.teleporter(-30, 10.5, Math.PI / 2); });
+  if (process.env.PROFIL_ROUTE) { const { profile } = await cdp.send('Profiler.stop'), soi = new Map(), N = new Map(profile.nodes.map(n => [n.id, n])); profile.samples.forEach((id, i) => { const f = N.get(id).callFrame, k = (f.functionName || '(anonyme)') + ':' + f.lineNumber; soi.set(k, (soi.get(k) || 0) + profile.timeDeltas[i] / 1000); }); console.log('  profil de « route » : ' + [...soi].sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k} ${v.toFixed(0)} ms`).join(' ; ')); }
   await E('bourg', () => { CL.teleporter(62, 10.5, Math.PI / 2); });
   await E('place', () => { CL.teleporter(95, -30, Math.PI); });
   await E('église, dehors', () => { const L = CL.jeu.lieux.eglise; CL.teleporter(L.dehors.x - 8, L.dehors.z, -Math.PI / 2); });

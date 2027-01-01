@@ -2065,3 +2065,5 @@ Huit audits en lecture seule (rapports gardés hors dépôt), puis sept lots de 
 
 **Laissé** : les spots de l'auvent et les voitures du supermarché fermé, le caveau de la coopérative allumé à 22 h, les façades nord de la Levée ; la vue des fenêtres de Solumatic sans neige ni brume ; les enfants de l'école qui se fondent à midi ; MOT-2 (iPhone).
 
+
+**`npm run verifie` au calme (01/01/2027, 4 h 30)** : 120 bancs verts sur 125. Rejoués seuls, `partage`, `musique`, `carfluide`, `carrosseries` sont verts (tombés à trois de front). `lissage-rendu` : l'image « route » de 600 ms au processeur ne vient qu'avec la machine chargée (trois bancs de front, ou un agent au travail) ; seul et au calme, 28 ms et le banc est vert (`MINUTES=8`). Non reproduit hors du banc (19 à 50 ms, trois essais). `PROFIL_ROUTE=1` : le profil de cette étape. À garder en tête : sous `PARALLELE=3`, ce contrôle peut tomber sans défaut du jeu.
