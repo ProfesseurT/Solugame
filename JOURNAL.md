@@ -2049,3 +2049,19 @@ Huit audits en lecture seule (rapports gardés hors dépôt), puis sept lots de 
 
 
 **`npm run verifie` au calme, après les sept lots (01/01/2027, 0 h 30)** : 115 bancs verts sur 123. Rejoués seuls : `portesordi`, `noel`, `carrosseries` verts (tombés à trois de front). Trois contrôles de banc alignés sur les lots fusionnés, le jeu avait raison : `traitement` (les étoiles cachées par `visibility`), `embouteillage` (l'objectif du domaine remplace « les six missions sont finies »), `souterrain` façades (le monde vide ne garde plus rien : la galerie est à part). Restent rouges, déjà avant l'audit : `scintille` sans anticrénelage au domaine (2,12 pour 2,05 au plus ; pareil sur la page du 31/12 au matin) et `lissage-rendu` (un intervalle de 283 ms pour 250). À reprendre à part.
+
+## 01/01/2027 · Après l'audit : les décisions de Teddy et les défauts restés ouverts
+
+**Demandes de Teddy** : la tournée part à 15 h (« perso j'ai déjà tout terminé en temps voulu ») ; un Tally pour la démonstration, intégré au jeu ; Umami pour l'audience ; supprimer les copies de travail (« fait un max de place ») ; « corrige les non corrigés aussi », en autonomie ; soluphyto.fr qui dit encore « prévente » : « pas notre problème, les dev changeront ».
+
+- **Ménage** : 63 copies de travail et leurs branches fusionnées retirées, les captures des bancs aussi : le dépôt passe de plus de 9 Go à 312 Mo. Gardée : la branche `midi-avant-services` (non fusionnée).
+- **Démonstration** : formulaire Tally `QodWaX` (espace Solucorp, publié), dans une carte du jeu (demo.js) ; boutons dans « À propos », la dernière carte, la borne de Solumatic.
+- **Tournée à 15 h** : la conduite assistée finit vers 17 h 30 le jour même ; 9 minutes de vraie partie avant la fermeture de 19 h 30.
+- **Umami** : mesure.js, éteint (`UMAMI_ID` vide). Pour l'allumer : créer le site dans Umami Cloud, coller l'identifiant, build, bancs `mesure` et `securite`, pousser, publier.
+- **DRM en mission 4** : « Calculée par Vitisoft, validée par vous dans CIEL. »
+- **Image** : neige sur la colline (normale lissée) et les haies, blancs à l'ombre, granit de l'église, supermarché fermé à 3 %, chaises des terrasses (l'artefact des Merisiers), vigne vierge, barriques bombées, gravier qui scintillait (banc `scintille` : 1,998).
+- **Solumatic** : le jour par les fenêtres (une seule boîte d'intérieur, en `vie` ; une vue peinte), lampes à détection de présence, « Parler à », le casque ôté hors du poste, repas à huit, colis du hall ; l'enrobé sans reflet crème (`RUGO_M[20]`).
+- **Passants et caméra** : écartement entre passants, passants débloqués, caméra du chai (pressoir), `col.masque`, le joueur dans le cadre dos à un angle, les véhicules du joueur ne le masquent plus ; envois.js ne peint plus deux fois les textures peintes.
+
+**Laissé** : les spots de l'auvent et les voitures du supermarché fermé, le caveau de la coopérative allumé à 22 h, les façades nord de la Levée ; la vue des fenêtres de Solumatic sans neige ni brume ; les enfants de l'école qui se fondent à midi ; MOT-2 (iPhone).
+
