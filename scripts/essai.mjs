@@ -7812,6 +7812,14 @@ if (scenario === 'restaurateurs') {
     ok(v.statut === 'rencontre', `Enzo, à la pizzeria : la dégustation, noté (${v.gout})`);
     const n = await relance('bellavigna');
     ok(n.st === 'a_rappeler' && n.notif === 'bureau' && n.resto, 'sa relance : « ' + n.msg + ' »');
+    // (01/01/2027) une nouvelle du bureau pas encore ouverte ne retient plus la suivante : elle la suit, la pastille compte
+    // (DEFAUT=retenue : comme avant, rien tant que le téléphone n'est pas ouvert)
+    { const d = await ev(DEF => { const R = CL.restos, T = CL.jeu.tel, m0 = R.message, f = R.notifier; if (DEF === 'retenue') R.notifier = function (dt) { if (T.notif) { this.tNotif = 0; return; } return f.call(this, dt); };
+        // (la relance de la tournée, mission.js, passe devant celle d'un prospect : écartée le temps de l'essai)
+        CL.mission.tRelance = -60; T.notifier('bureau', true); R.tNotif = 0;
+        R.file.push({ r: R.get('mariniers'), msg: 'Brasserie des Mariniers : une seconde nouvelle.' }); CL.step(60 * 5); const n5 = T.notifN; CL.step(60 * 4); CL.mission.tRelance = 0;
+        return { m0, n5, n: T.notifN, msg: R.message, badge: document.querySelector('#badge').textContent, reste: R.file.length }; }, process.env.DEFAUT || '');
+      ok(d.n5 === 1 && d.n === 2 && d.msg !== d.m0 && d.badge === '2' && !d.reste, `la relance pas encore ouverte, une autre nouvelle arrive : elle la suit au bout de 8 s (« ${d.msg} »), la pastille en compte ${d.badge}`); }
     const c = await appeler('bellavigna');
     ok(c.statut === 'commande' && c.app === 'restoCmd' && c.numero === 'C-1197', `l'appel finit par une commande (${c.demande} cartons), préparée pendant l'appel : ${c.numero}`);
   }

@@ -453,8 +453,11 @@ export class Restaurateurs {
   get reseau() { const R = this.j.traitement; return !R || !R.actif || R.reseau; }
   notifier(dt) {
     const j = this.j, tel = j.tel;
-    if (!this.file.length || tel.ouvert || tel.notif || j.pc.ouvert || j.gestes.actif || j.finVue || j.mission.appelEnCours || j.mission.attenteBL || !this.reseau) { this.tNotif = 0; return; }
-    if ((this.tNotif += dt) < 3) return;
+    // (01/01/2027) une nouvelle du bureau restée sans qu'on ouvre le téléphone (« Chez Paulette a signé ») ne retient plus la
+    // suivante (le rappel de l'auberge) : au bout de 8 s elle la suit, et la pastille les compte ; celle d'une mission, si
+    const attend = !!(tel.notif && tel.notifResto);
+    if (!this.file.length || tel.ouvert || (tel.notif && !attend) || j.pc.ouvert || j.gestes.actif || j.finVue || j.mission.appelEnCours || j.mission.attenteBL || !this.reseau) { this.tNotif = 0; return; }
+    if ((this.tNotif += dt) < (attend ? 8 : 3)) return;
     this.tNotif = 0;
     // (une tournée en route : le réassort attendra qu'on soit rentré)
     const k = j.mission.tour.length ? this.file.findIndex(y => !(y.relance && this.reassort(y.r))) : 0;
@@ -466,7 +469,7 @@ export class Restaurateurs {
     if (x.cmd && x.cmd.statut !== 'signee') return; // (déjà chargée ou livrée quand le téléphone se libère : plus la peine)
     if (x.relance) { r.notifie++; r.tVu = 0; }
     this.message = x.msg;
-    tel.notifier('bureau', true); son.jouer('vibre');
+    tel.notifier('bureau', true, attend ? (tel.notifN || 1) + 1 : 1); son.jouer('vibre');
   }
   // quelque chose a changé : la sauvegarde, et l'écran du bureau s'il est affiché (téléphone ou portable)
   changer() {
