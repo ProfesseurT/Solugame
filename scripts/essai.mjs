@@ -13864,7 +13864,7 @@ if (scenario === 'solumatic') {
     if (J.dedans === 'solumatic') { CL.teleporter(S.L.dedans.x, S.L.dedans.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); }
     J.minutes = 2 * 1440 + 22 * 60; CL.step(60);
     return { avant, vus: [...vus], apres: S.gens.filter(g => g.etat !== 'absent').length, ouverte: quelquun,
-      lum: S.lum, dalles: S.voileD.visible, eteints: Object.values(S.allumes).filter(v => !v).length, ecrans: Object.keys(S.ecransDe).length };
+      lum: S.lum, dalles: Object.values(S.dallesOn).every(v => !v), eteints: Object.values(S.allumes).filter(v => !v).length, ecrans: Object.keys(S.ecransDe).length };
   });
   ok(r.avant.length >= 1 && r.vus.length >= 1, `18 h 25 : encore là ${r.avant.join(', ')} ; on voit partir vers la porte : ${r.vus.join(', ')}`);
   ok(r.apres === 0 && !r.ouverte, '18 h 50 : plus personne, le bureau se vide');
@@ -13898,6 +13898,90 @@ if (scenario === 'solumatic') {
     return { ouverte, la, visite, dehors: !J.dedans };
   });
   ok(r.ouverte && r.la === 0 && !r.visite && r.dehors, `23 h, les bureaux vides (${r.la} personne) : la borne s'ouvre quand même (${r.ouverte}), sans proposer de visite (${r.visite})`);
+  // 10 c. (01/01/2027) le jour par les fenêtres, les lampes pièce par pièce, le casque posé, les huit de Mars, les colis.
+  // DEFAUT=vue (le décor peint caché), jour (la lumière sans l'heure), lampes (les pièces sans interrupteur), casque (gardé
+  // à table), mars (une chaise de moins), colis (sans sa boîte) : le banc le voit.
+  r = await ev((DEFAUT) => {
+    const S = CL.solu, LS = CL.monde.lieux.solumatic, J = CL.jeu, R = CL.renderer, gl = R.getContext(), B = S.bits, L = S.lumiere, P = S.P, res = {};
+    const entrer = () => { CL.photo(); CL.teleporter(LS.dehors.x + 0.6, LS.dehors.z, -Math.PI / 2); CL.step(40); CL.agir(); CL.finirGeste(); CL.step(30); };
+    const sortir = () => { CL.photo(); CL.teleporter(S.L.dedans.x, S.L.dedans.z, Math.PI / 2); CL.step(5); CL.agir(); CL.finirGeste(); CL.step(30); };
+    const a = (j, h) => { J.minutes = j * 1440 + h * 60; S.horaires(true); CL.step(90); };
+    const moy = (fx0, fy0, fx1, fy1) => {
+      R.render(CL.scene, CL.camera); const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, w = Math.max(1, Math.round((fx1 - fx0) * W)), h = Math.max(1, Math.round((fy1 - fy0) * H)), b = new Uint8Array(w * h * 4);
+      gl.readPixels(Math.round(fx0 * W), Math.round(fy0 * H), w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); let r = 0, g = 0, bl = 0; for (let i = 0; i < b.length; i += 4) { r += b[i]; g += b[i + 1]; bl += b[i + 2]; }
+      const n = b.length / 4; return [Math.round(r / n), Math.round(g / n), Math.round(bl / n)];
+    };
+    const bit = k => (S.masque >> B[k] & 1) === 1, lu = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    if (DEFAUT === 'jour') S.jour = () => {};
+    if (DEFAUT === 'lampes') S.eclairage = function () { this.masque = 0x1ffff; if (this.vu) CL.meteo.uni.uLampes.value = this.masque; };
+    if (DEFAUT === 'casque') S.casques = () => {};
+    if (DEFAUT === 'mars') { const pr = S.prendre.bind(S); S.prendre = (cle, liste, g) => pr(cle, cle === 'repas' ? liste.slice(0, 5) : liste, g); }
+    if (DEFAUT === 'colis') S.V.boites.splice(S.V.boites.indexOf(S.V.colis), 1);
+    // le samedi à 12 h 30, seul : l'entrée et les couloirs s'allument, Atlas reste au jour ; on y va, elle s'allume
+    a(4, 12.5); entrer(); CL.step(40);
+    if (DEFAUT === 'vue') { const v = S.vue; S.vue = null; v.visible = false; }
+    const at = P.atlas, cx = (at.x0 + at.x1) / 2, cz = (at.z0 + at.z1) / 2, baie = L.table.jours.map(j => j[1]).sort((p, q) => p[1] - q[1])[0];
+    res.seul = { hall: bit('hall'), couloirs: bit('couloirs'), atlas: bit('atlas'), atelier: bit('atelier'), dalles: !!S.dallesOn.atlas, veille: bit('veille'), sources: L.table.jours.length, soleil: L.table.jours.filter(j => j[1][4]).length };
+    // Atlas éteinte, au jour : sa lumière à midi, à l'heure dorée, la nuit (la moyenne de l'image, d'un angle de la pièce)
+    const vueAtlas = () => { CL.photo(at.x1 - 0.8, 2.0, at.z0 + 0.8, cx - 1, 1.0, cz + 1); CL.step(70); return moy(0.05, 0.05, 0.95, 0.95); };
+    res.midi = vueAtlas(); res.uL = CL.meteo.uni.uLampes.value; res.masque = S.masque;
+    // par la baie d'Atlas, à 1,6 m : le ciel en haut, la route en bas
+    const parBaie = () => { CL.photo(S.bords.x0 + 1.6, 1.5, baie[2], S.bords.x0 - 10, 1.5, baie[2]); CL.step(70); return { ciel: moy(0.4, 0.62, 0.46, 0.7), sol: moy(0.4, 0.25, 0.46, 0.35) }; };
+    res.baieJour = parBaie(); res.vue = { vue: !!(S.vue && S.vue.visible), vitres: CL.monde.vitresSolu.visible, nuit: !!(S.vueN && S.vueN.visible) };
+    CL.photo(); CL.teleporter(cx, cz, 0); CL.step(40);
+    res.dans = { atlas: bit('atlas'), dalles: !!S.dallesOn.atlas, atelier: bit('atelier') };
+    CL.teleporter(S.L.dedans.x - 1, S.L.dedans.z, Math.PI / 2); CL.step(10);
+    a(4, 17.3); CL.step(60); res.dore = vueAtlas();
+    a(4, 23); CL.step(60); res.nuit = vueAtlas(); res.baieNuit = parBaie(); res.vueN = !!(S.vueN && S.vueN.visible);
+    sortir(); res.loin = CL.meteo.uni.uLampes.value;
+    // le jeudi à 12 h 40 : à table à Mars, personne à son poste en état « repas », et sans casque ; au poste, le casque porté
+    res.repas = [];
+    for (const j of [0, 1, 2, 3]) {
+      a(j, 12 + 38 / 60); entrer(); CL.step(60);
+      const G = S.gens, rp = G.filter(g => g.etat === 'repas'), porte = g => g.p.m.maillage.geometry.drawRange.count === Infinity;
+      res.repas.push({ n: rp.length, poste: rp.filter(g => g.siege === g.home).length, table: rp.filter(g => S.V.repas.includes(g.siege)).length,
+        casques: rp.filter(g => g.casque && porte(g)).length });
+      sortir();
+    }
+    // le casque-micro : à 10 h 30, porté par ceux des plateaux assis à leur poste ; l'un d'eux mis à table à Mars le pose
+    // (la plage de dessin de son maillage s'arrête avant le casque), rassis à son poste, il le remet
+    {
+      a(2, 10.5); entrer(); CL.step(60);
+      const G = S.gens.filter(g => g.casque), porte = g => g.p.m.maillage.geometry.drawRange.count === Infinity, assis = G.filter(g => g.mode === 'assis' && g.siege === g.home), g = assis[0];
+      res.casque = { n: G.length, fin: G.every(g => g.p.m.maillage.geometry.userData.fin > 100), assis: assis.length, portes: assis.filter(porte).length };
+      if (g) { const geo = g.p.m.maillage.geometry; S.placerSelon(g, 'repas'); S.casques(); res.casque.table = S.V.repas.includes(g.siege); res.casque.pose = !porte(g) && geo.drawRange.count === geo.index.count - geo.userData.fin; S.placerSelon(g, 'poste'); S.casques(); res.casque.remis = porte(g); }
+      // « Parler à ... », à Terre (personne n'y guide de visite) : derrière Jessica, l'étiquette nomme le plus proche, une
+      // fois les bonjours dits ; il se présente (son métier), puis répond par une réplique de son rôle, en nous regardant
+      if (DEFAUT === 'parler') S.parler = () => {};
+      const je = S.gens.find(o => o.id === 'jessica'), etq = () => [...document.querySelectorAll('.etiquette.action')].filter(e => !e.hidden).map(e => e.textContent).find(t => t.startsWith('Parler')) || '';
+      S.placerSelon(je, 'poste'); CL.teleporter(je.home.x - Math.sin(je.home.h) * 1.1, je.home.z - Math.cos(je.home.h) * 1.1, je.home.h);
+      const attendre = () => { for (let i = 0; i < 1500 && !S.etq.parler.vu; i++) CL.step(1); CL.step(2); return S.proche; };
+      const v = attendre(); res.parler = { etq: etq(), l: [], qui: v && v.e.prenom, veut: v && ['Parler à ' + v.e.prenom, v.e.prenom + ' : ' + S.txt.presente(v.e)], role: v && (S.txt[v.role] || S.txt.bonjour).map(t => v.e.prenom + ' : ' + t) };
+      // (au casque, en ligne, il fait patienter : d'abord cela, puis les appels coupés le temps du contrôle)
+      if (v) { const ap = S.appels; S.appels = () => {}; v.parle = true; CL.agir(); CL.step(2); res.parler.ligne = S.txt.enLigne.map(t => v.e.prenom + ' : ' + t).includes(v.etq.el.textContent); v.parle = false; setTimeout(() => { S.appels = ap; }, 0);
+        for (let i = 0; i < 2; i++) { attendre(); if (S.proche !== v) break; v.parle = false; CL.agir(); CL.step(2); res.parler.l.push(v.etq.el.textContent || ''); CL.step(8); res.parler.regard = !!v.p.regard && v.p.regard === v.rg; } }
+      sortir();
+    }
+    // les colis de l'entrée : leur boîte, dans le renfoncement, arrête
+    const c = S.V.colis; res.colis = !!c && S.V.boites.includes(c) && c[0] > P.hall.x0 && c[2] < P.hall.x1;
+    a(2, 10); CL.step(30);
+    return res;
+  }, process.env.DEFAUT || '');
+  {
+    const lu = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], s = r.seul, d = r.dans;
+    ok(s.hall && s.couloirs && !s.atlas && !s.atelier && !s.dalles && !s.veille && r.masque > 1 && r.uL === r.masque, `samedi, 12 h 30, seul dans l'entrée : elle et les couloirs allumés, Atlas et le plateau éteints, leurs dalles aussi (masque ${r.masque}, UNI.uLampes ${r.uL})`);
+    ok(d.atlas && d.dalles && !d.atelier, `on entre dans Atlas : ses lampes et ses dalles s'allument (${d.atlas}, ${d.dalles}), le plateau reste éteint`);
+    ok(s.sources >= 8 && s.soleil >= 3 && s.soleil < s.sources, `${s.sources} fenêtres donnent du jour (volets baissés exclus), dont ${s.soleil} au soleil (sud et ouest)`);
+    ok(r.vue.vue && !r.vue.vitres && !r.vue.nuit && r.baieJour.ciel.reduce((t, v, i) => t + Math.abs(v - r.baieJour.sol[i]), 0) > 60 && r.baieJour.ciel[2] > r.baieJour.ciel[0] + 12 && Math.abs(r.baieJour.sol[2] - r.baieJour.sol[0]) < 45, `par la baie d'Atlas, à midi : le ciel (${r.baieJour.ciel}) au-dessus de la route (${r.baieJour.sol}), plus un blanc uni`);
+    ok(lu(r.midi) > lu(r.nuit) * 2.2 && lu(r.midi) > 70 && lu(r.nuit) < 60, `Atlas éteinte : éclairée par le jour à midi (${r.midi}), sombre la nuit (${r.nuit})`);
+    ok(r.dore[0] / r.dore[2] > r.midi[0] / r.midi[2] * 1.06, `la lumière suit l'heure : plus chaude à 17 h 20 (${r.dore}) qu'à midi (${r.midi})`);
+    ok(r.vueN && lu(r.baieNuit.ciel) < 45 && lu(r.baieNuit.sol) < 45, `la nuit, par la baie : le ciel (${r.baieNuit.ciel}) et la route (${r.baieNuit.sol}) sombres, les lanternes allumées (${r.vueN})`);
+    ok(r.loin >= 0 && r.loin <= 1, `ressorti : UNI.uLampes rendu à l'ancienne valeur, de 0 à 1 (${r.loin})`);
+    ok(r.repas.every(q => q.n >= 3 && q.n <= 8 && q.poste === 0 && q.table === q.n), `12 h 38, du mardi au vendredi : ${r.repas.map(q => q.n).join(', ')} à table à Mars, aucun ne déjeune à son poste (${r.repas.map(q => q.poste).join(', ')})`);
+    { const k = r.casque; ok(k.n === 8 && k.fin && k.assis >= 3 && k.portes === k.assis && k.table && k.pose && k.remis && r.repas.every(q => q.casques === 0), `le casque-micro : porté au poste (${k.portes} sur ${k.assis} assis), posé à table à Mars (${k.pose}), remis au poste (${k.remis})`); }
+    { const p = r.parler; ok(!!p.qui && p.etq.startsWith(p.veut[0]) && p.l[0] === p.veut[1] && /^\S+ : Moi, c'est \S+\. J/.test(p.l[0]) && p.role.includes(p.l[1]) && p.regard && p.ligne, `« ${p.etq} » : en ligne, on fait patienter (${p.ligne}) ; sinon on se présente (« ${p.l[0]} »), puis on répond (« ${p.l[1]} »), en nous regardant`); }
+    ok(r.colis, 'les colis du matin dans le renfoncement de l\'entrée : leur boîte arrête');
+  }
   // 11. le bâtiment d'après les photos de Teddy (18/12/2026), relevé dans ce qui est dessiné (les sommets, leur couleur,
   // leur matière) : dehors, l'enduit crème (crepi) de la façade nord et ses lés en relief (une bande entre deux fenêtres,
   // et aux deux bouts) ; au sud, le parement de pierre (tuffeau) de l'angle à la cloison de Soleil, l'enseigne ; dedans,

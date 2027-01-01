@@ -916,12 +916,17 @@ function assembler(G, W, kj, ka) {
   const SI = new Uint8Array(nv * 4), SW = new Uint8Array(nv * 4), IDX = new Uint32Array(nv);
   let nu = 0, ni = 0;
   const q16 = v => { v *= kuv; return v >= 32767 ? 32767 : v <= -32767 ? -32767 : Math.round(v); }, q8 = v => Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * 127);
-  for (let i = 0; i < G.length; i++) {
+  // (01/01/2027) deux passes : les pièces marquées `fin` (le casque-micro) vont au bout de l'index, où une plage de dessin
+  // plus courte les cache sans rien d'autre (geo.userData.fin : leur nombre d'indices ; solumatic.js, le casque posé)
+  let nFin = 0;
+  for (let passe = 0; passe < 2; passe++) for (let i = 0; i < G.length; i++) {
     if (!G[i].length) continue;
     const wx = W[i][0], wy = W[i][1], wz = W[i][2];
     // (les seuils des jointures, pour des membres de longueur d'adulte : ceux d'un enfant, plus courts, sont ramenés)
     const ky = i >= OS.cuisseG && i !== OS.piedG && i < OS.piedD ? kj : i === OS.brasG || i === OS.coudeG || i === OS.brasD || i === OS.coudeD ? ka : 1;
     for (const g of G[i]) {
+      if (!!g.userData.fin !== (passe === 1)) continue;
+      if (passe) nFin += g.index ? g.index.count : g.attributes.position.count;
       MARQUE++;
       const p = g.attributes.position.array, n = g.attributes.normal.array, u = g.attributes.uv.array, cnt = p.length / 3;
       const c0 = octets(g.userData.c), zone = g.userData.z, cs = g.userData.cs, pm = g.userData.paume;
@@ -964,6 +969,7 @@ function assembler(G, W, kj, ka) {
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(SI.slice(0, nu * 4), 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(SW.slice(0, nu * 4), 4, true));
   geo.setIndex(new THREE.BufferAttribute(nu < 65536 ? Uint16Array.from(IDX.subarray(0, ni)) : IDX.slice(0, ni), 1));
+  geo.userData.fin = nFin;
   return geo;
 }
 
@@ -1590,7 +1596,7 @@ export function* persoPas(o0) {
   // coiffure : posé sur le dessus de la couche la plus épaisse), deux oreillettes et leurs coussinets, la perche du micro
   // qui part de l'oreillette gauche et vient devant la bouche, la mousse du micro
   if (o.casque) {
-    const kc = o.casque === true ? '#2b2d31' : o.casque, mousse = '#3a3d44', zA = zc - 0.012;
+    const kc = o.casque === true ? '#2b2d31' : o.casque, mousse = '#3a3d44', zA = zc - 0.012, nCasque = G[T].length;
     // la surface (cheveux compris) dans la direction (x, y, z) de la sphère unité, à e de plus
     const dessus = (x, y, z, e) => {
       const l = Math.hypot(x, y, z), ux = x / l, uy = y / l, uz = z / l;
@@ -1614,6 +1620,7 @@ export function* persoPas(o0) {
     const pts = [[xg, yc - 0.02, zA + 0.012], [xg - 0.004, yc - 0.05, zA + 0.05], [rx * 0.82, yc - 0.07, surface(rx * 0.7, -0.07) + 0.012], pb];
     for (let i = 0; i < 3; i++) add(T, barre(pts[i], pts[i + 1], 0.0055, 0.0055, kc, Z.uni, 0.002));
     add(T, boulette(0.009, mousse, Z.crepu, pb[0] - 0.004, pb[1], pb[2], 1.3, 1, 1, 1));
+    for (let i = nCasque; i < G[T].length; i++) G[T][i].userData.fin = true; // (au bout de l'index : il s'ôte, assembler)
   }
   const cc = o.chapeauC || '#1f2a44';
   if (o.chapeau === 'casquette') {

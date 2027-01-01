@@ -90,3 +90,5 @@ Bancs du lot (la page finale, deux à la fois, aux tailles de verifie.mjs) : `bu
 (29/12/2026, rive sud) Le quai : 133 appels, 521 k triangles au palier moyen, 50 et 236 k au faible ; textures 113,7 et 109,7 Mo. Plafonds remontés.
 
 (31/12/2026, la robustesse) Aucun temps mesuré (machine chargée). Des comptes : la remontée de palier ne recompile rien (banc `panne` : compilations 1 puis 1, 76 programmes avant et après) ; le garde-fou de la boucle n'alloue rien par image (un `try`, un compteur).
+
+(01/01/2027, les bureaux de Solumatic : le jour par les fenêtres) Aucun temps mesuré (machine partagée). Des comptes : dedans, 19 appels de dessin au plus au palier moyen (19 avant ; plafond 34), 13 au téléphone, 105 k triangles au plus (105 k avant ; plafond 250 k) ; banc `budget` : textures 115,8 -> 116,5 Mo au palier moyen (plafond 117), 111,8 -> 112,5 au faible (113) : la bande de la vue, 640 x 224 dans la texture des écrans (à 1024 x 224, 117,2 : dépassé) ; 72 programmes comme avant (banc `premiere` : aucun programme refait) ; les plafonds n'ont pas bougé. La table des intérieurs garde ses 31 places : les bureaux y sont une seule boîte, passée en `vie`.

@@ -1493,6 +1493,18 @@ export const SOLUMATIC = {
   // l'entrée. Règle de vérité : chaque ligne vient de CLAUDE.md (Vitisoft : la DRM calculée, les DAE sur GAMMA 2, les
   // factures en Factur-X ; Le bureau : qui rappeler, quoi proposer, ni prix, ni date, ni « IA ») ou des blocs VITICODE et
   // PHYTO (qui bascule seul avec EN_PREVENTE) ; les deux chiffres sur deux affiches distinctes, jamais additionnés.
+  // (01/01/2027) « Parler à ... » (touche E, ou l'étiquette) : la première fois, chacun se présente, d'après son titre (EQUIPE)
+  // ou son rôle ; ensuite, ses répliques de rôle, plus haut. Rien sur les produits : des métiers. En ligne, on attend.
+  parler: prenom => `Parler à ${prenom}`,
+  enLigne: ['Un instant, je suis en ligne.', 'Je finis mon appel et je suis à vous.'],
+  presente: (e) => `Moi, c'est ${e.prenom}. ${SOLUMATIC.metier[e.titre] || SOLUMATIC.metier[e.role]}`,
+  metier: {
+    'Président de Solugroup': 'Je préside Solugroup.', 'Associé, directeur marketing commercial': 'Je suis associé : le marketing et le commerce, c\'est chez moi.',
+    commerciale: 'Je suis commerciale : j\'appelle les domaines, je leur montre nos outils.', Facturation: 'Je tiens la facturation.',
+    'Manager dév. logiciel': 'Je mène l\'équipe qui développe le logiciel.', 'Dév. logiciel': 'Je développe le logiciel.', 'Dév. Web': 'Je développe pour le Web.',
+    'Responsable partenariats': 'Je m\'occupe des partenariats.', 'Manager dév. Web': 'Je mène l\'équipe du Web.', 'Intégratrice de données': 'J\'intègre les données des nouveaux clients.',
+    Formatrice: 'Je suis formatrice : je forme les domaines à nos outils.', 'Manager support': 'Je mène l\'équipe du support.', 'Opérateurs de maintenance': 'Je suis au support : quand un domaine appelle, je décroche.',
+  },
   plaque: ['Accueil', 'Entrez'],
   affiches: {
     vitisoft: { titre: 'Vitisoft', lignes: ['La DRM calculée, les DAE sur GAMMA 2, les factures en Factur-X.'], pied: '2 000 domaines chez Vitisoft' },

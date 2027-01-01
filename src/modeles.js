@@ -601,7 +601,7 @@ const vec2 GRAIN_M[21] = vec2[21](vec2(1.0, 0.05), vec2(2.1, 0.17), vec2(2.2, 0.
 const float GRAIN_N[21] = float[21](0.0, 0.3, 0.12, 0.42, 0.3, 0.0, 0.5, 0.14, 0.0, 0.0, 0.3, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.5, 0.2, 0.32, 0.36);
 // La rugosité de chaque matière, par type (0 un miroir, 1 mate : aucun reflet du soleil) ; la carte (tGrain, A) la fait
 // varier d'un point à l'autre : les gravillons usés, les pierres polies par les pas accrochent la lumière, pas leurs voisines
-const float RUGO_M[21] = float[21](1.0, 0.86, 0.6, 0.66, 0.9, 0.84, 0.92, 0.7, 0.74, 1.0, 0.58, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.86, 0.9, 0.54, 0.6);
+const float RUGO_M[21] = float[21](1.0, 0.86, 0.6, 0.66, 0.9, 0.84, 0.92, 0.7, 0.74, 1.0, 0.58, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.86, 0.9, 0.54, 0.86); // (01/01/2027 : l'enrobé, le dernier, de 0,6 à 0,86 : à contre-jour, le reflet rasant du soleil en faisait un aplat crème sans grain, devant Solumatic)
 float cl_rug = 1.0; // (posée par cl_detail, lue par RE_Direct_CL)
 /* Le relief simulé et le brillant (le tour des matières, 01/12/2026). cl_detail ne change pas que la couleur : il penche la
    normale (cl_bosse, la pente du relief dans le monde, en mètres de relief par mètre : les joints creusés, les pierres
@@ -2020,6 +2020,18 @@ export function compacter(g) {
 // les faces tournées vers le haut un peu plus claires que celles d'en dessous (les meubles ont du modelé). Un seul appel,
 // avec toutes les boîtes, avant la compilation des shaders. boites : [{ min, max, lampes, couleur, fond, force, portee,
 // pieces, relief, nuit, vie }].
+let TABLE = null;
+// (01/01/2027) La lumière du jour d'une boîte `vie` retouchée en jeu (les bureaux de Solumatic : elle suit l'heure et le
+// temps) : on récrit dans la table ce que le shader y lit, sans toucher à son texte. fond : [r, v, b] (le jour) ; couleur(p) :
+// la couleur de la source p (celle donnée dans jours), ou rien pour la laisser. La table n'est renvoyée que si elle change.
+export function jourInterieur(table, fond, couleur) {
+  if (!TABLE || table.boite === undefined) return;
+  const D = TABLE.D; let change = false;
+  const poser = (o, c) => { for (let i = 0; i < 3; i++) { const v = Math.round(c[i] * 100) / 100; if (D[o + i] !== v) { D[o + i] = v; change = true; } } };
+  if (fond) poser((table.boite * 4 + 1) * 4, fond);
+  for (const [l, p] of table.jours) { const c = couleur(p); if (c) poser((TABLE.lum + l * 3 + 1) * 4, c); }
+  if (change) TABLE.t.needsUpdate = true;
+}
 export function definirInterieur(toutes) {
   // (b.sommet : une boîte éclairée au sommet, les Caves du domaine, souterrain-plan.js glsl : rien au pixel qu'un produit
   // scalaire ; dedans : la part du dedans, cl_vE.a, interpolée d'un sommet à l'autre)
@@ -2043,13 +2055,16 @@ export function definirInterieur(toutes) {
        lumière : [x, y, z, force] [couleur, portée] [sorte (0 : lampe, 1 : jour, 2 : feu), 2^bit, 0, 0] */
   const T_B = [], T_P = [], T_L = [], n2 = L => L.map(n => +n.toFixed(2)), n3 = n => +n.toFixed(3); let maxP = 1, maxL = 1;
   const lampe = (p, k, col, por, sorte = 0, bit = 1) => T_L.push([...n2(p.slice(0, 3)), n3(k)], [...n2(col), n3(por)], [sorte, bit, 0, 0]);
+  // (b.table : un objet que la boîte donne pour retoucher sa lumière du jour en jeu, jourInterieur : le rang de la boîte, et
+  // pour chaque source du jour, sa place dans les lumières et la source elle-même)
   const enTable = b => {
+    if (b.table) { b.table.boite = T_B.length / 4; b.table.jours = []; }
     const p0 = T_P.length / 2, coul = b.couleur || [1.0, 0.86, 0.68];
     for (const q of [...(b.pieces || []), b]) {
       const def = q === b, l0 = T_L.length / 3, bit = b.vie ? 2 ** q.bit : 1;
       if (b.vie) {
         for (const p of q.lampes || []) lampe(p, p[3] ?? b.force ?? 1.2, coul, b.portee ?? 0.4, 0, p[4] === undefined ? bit : 2 ** p[4]);
-        for (const p of q.jours || []) lampe(p, p[3] ?? 1, b.jour, b.porteeJ ?? 0.22, 1);
+        for (const p of q.jours || []) { if (b.table) b.table.jours.push([T_L.length / 3, p]); lampe(p, p[3] ?? 1, b.jour, b.porteeJ ?? 0.22, 1); }
         if (q.feu) lampe(q.feu, q.feu[3] ?? 1.6, [1.0, 0.5, 0.2], 0.3, 2);
       } else for (const p of q.lampes) lampe(p, b.force ?? 1.5, coul, b.portee ?? 0.05);
       const nl = T_L.length / 3 - l0; maxL = Math.max(maxL, nl);
@@ -2130,6 +2145,7 @@ ${tab('cl_cL', b.lampes)}
     const T = [...T_B, ...T_P, ...T_L], h = Math.ceil(T.length / 64), D = new Float32Array(64 * h * 4); T.forEach((q, i) => D.set(q, i * 4));
     const t = new THREE.DataTexture(D, 64, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; t.clone = () => t; // (une seule pour toutes les matières)
     THREE.ShaderLib.lambert.uniforms.tPieces = { value: t };
+    TABLE = { D, t, lum: T_B.length + T_P.length };
     C.lights_pars_begin = 'uniform highp sampler2D tPieces;\nvec4 cl_tp( int i ) { return texelFetch( tPieces, ivec2( i & 63, i >> 6 ), 0 ); }\n' + C.lights_pars_begin;
   }
   // (sous un toit, ni neige ni givre : cl_hiver ; les boîtes à forme, le tunnel, n'ont que de la chaussée)
